@@ -35,9 +35,9 @@ main.home-view { padding-top:15px }
   background:linear-gradient(90deg,var(--ivoire) 0% 42%,transparent 63%);
 }
 .hero-copy { padding:34px 42px 38px }
-.hero .eyebrow { color:#437264; font-size:12px; font-weight:700; letter-spacing:1.8px }
-.hero h1 { padding-bottom:.16em; margin:12px 0 calc(14px - .16em); font-size:clamp(39px,3.9vw,50px); letter-spacing:-.04em; line-height:1.06 }
-.hero p { max-width:330px; color:#3b554e; font-size:16px; line-height:1.45 }
+.hero .eyebrow { color:#437264; font-size:calc(12px * var(--text-scale,1)); font-weight:700; letter-spacing:1.8px }
+.hero h1 { padding-bottom:.16em; margin:12px 0 calc(14px - .16em); font-size:calc(clamp(39px,3.9vw,50px) * var(--text-scale,1)); letter-spacing:-.04em; line-height:1.06 }
+.hero p { max-width:330px; color:#3b554e; font-size:calc(16px * var(--text-scale,1)); line-height:1.45 }
 .launch { gap:12px; margin-top:23px }
 .launch .primary { background:#08624f; color:white }
 .launch .secondary { color:#155c4c; background:#ffffffd6; border:1px solid #abc4b9 }
@@ -46,8 +46,8 @@ main.home-view { padding-top:15px }
 .collection { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px }
 .journey { text-align:left; justify-content:flex-start; padding:16px; gap:12px }
 .journey .caption { flex:1; min-width:0; justify-content:space-between; gap:8px }
-.journey .caption b { font-size:15px; line-height:1.32 }
-.journey .caption small { font-size:13px }
+.journey .caption b { font-size:calc(15px * var(--text-scale,1)); line-height:1.32 }
+.journey .caption small { font-size:calc(13px * var(--text-scale,1)) }
 
 @media(max-width:895px) {
   .hero-copy { padding:27px 28px }
@@ -77,27 +77,27 @@ main.home-view { padding-top:15px }
   .visuel { bottom:56px; top:5px; right:5px; background-position:right 50% }
   .visuel::after { background:linear-gradient(0deg,var(--ivoire),transparent 10%),linear-gradient(90deg,var(--ivoire) 0% 22%,transparent 52%) }
   .hero-copy { padding:21px 17px 16px }
-  .hero h1 { font-size:clamp(27px,7.4vw,35px); margin:10px 0 calc(12px - .16em) }
-  .hero p { font-size:14px; max-width:51%; line-height:1.42 }
-  .hero .eyebrow { font-size:10px }
+  .hero h1 { font-size:calc(clamp(27px,7.4vw,35px) * var(--text-scale,1)); margin:10px 0 calc(12px - .16em) }
+  .hero p { font-size:calc(14px * var(--text-scale,1)); max-width:51%; line-height:1.42 }
+  .hero .eyebrow { font-size:calc(10px * var(--text-scale,1)) }
   .launch { gap:9px }
-  .launch .btn { min-height:44px; gap:6px; padding:9px 6px; flex:1 1 auto; max-width:190px; font-size:13.5px }
+  .launch .btn { min-height:44px; gap:6px; padding:9px 6px; flex:1 1 auto; max-width:190px; font-size:calc(13.5px * var(--text-scale,1)) }
 }
 @media(max-width:480px) {
   .visuel { width:95%; height:auto; aspect-ratio:2.01/1; left:auto; right:1px; bottom:auto; top:12px; background-size:100% 301% }
   .visuel::after { background:linear-gradient(0deg,var(--ivoire) 0%,transparent 10%),linear-gradient(90deg,var(--ivoire) 0% 24%,transparent 52%) }
   .hero-copy { padding:19px 16px 16px }
-  .hero h1 { font-size:clamp(26px,7vw,33px); max-width:56% }
+  .hero h1 { font-size:calc(clamp(26px,7vw,33px) * var(--text-scale,1)); max-width:56% }
   .hero p { max-width:50% }
   .launch { gap:8px }
 }
 @media(max-width:365px) {
   .hero-copy { padding:17px 12px 13px }
-  .hero h1 { font-size:clamp(21px,7vw,25px) }
-  .hero p { font-size:13px; max-width:51% }
+  .hero h1 { font-size:calc(clamp(21px,7vw,25px) * var(--text-scale,1)) }
+  .hero p { font-size:calc(13px * var(--text-scale,1)); max-width:51% }
   .visuel { top:20px }
   .launch { gap:6px; margin-top:20px }
-  .launch .btn { font-size:13px }
+  .launch .btn { font-size:calc(13px * var(--text-scale,1)) }
 }
 
 /* L’intitulé complet reste visible dans la navigation sur petit écran. */

@@ -1,3 +1,4 @@
+import {displayKey,readDisplay,saveDisplay,paintDisplay,openDisplay} from './affichage.js';
 import {I,seal} from './icons.js';
 import {installPrivacy,privacyLink} from './confidentialite.js';
 import {vault} from './vault.js';
@@ -39,6 +40,14 @@ function isCurrent(p){
 }
 const ui={isCurrent,read,write,dialog,close,say,refresh,esc,btn,mainBtn,link,row,group,note,kind,dict,heading,tag,icon};
 const teamUI=team(ui),owner=settingsUI(ui),admin=adminUI(ui),rights=rightsUI(ui);
+let displayId=null;
+async function setPerson(snapshot,t){
+  const key=await displayKey(snapshot);
+  checkEpoch(t);
+  person=snapshot;
+  displayId=key;
+  paintDisplay(document.documentElement,readDisplay(key));
+}
 let person=null,view='home',prefs=null,ready=false,epoch=0,noticeTimer,delay,deadline=0,idleDeadline=0,busy=false;
 let plan=null,search='',offset=0n,feed=null,conversation=[],openedAt=0;
 const assistanceLabel='Assistance IA';
@@ -58,6 +67,7 @@ modal.addEventListener('cancel',event=>{event.preventDefault();if(!busy)close()}
 function finish(reason=''){
   ++epoch;clearTimeout(delay);deadline=idleDeadline=0;openedAt=0;
   const wasOpen=!!person;
+  displayId=null;paintDisplay(document.documentElement,readDisplay(null));
   person=null;logout();if(vault.status().unlocked||wasOpen)vault.lock();
   close();conversation=[];search='';offset=0n;feed=null;
   toast.hidden=true;
@@ -168,8 +178,7 @@ async function refresh(page=view,options={}){
   if(enabled){
     await configure();
     const snapshot=await inspect();
-    checkEpoch(t);
-    person=snapshot;
+    await setPerson(snapshot,t);
     if(person?.ii&&!deadline){
       openedAt=Date.now();deadline=openedAt+30*60*1000;touch();
     }
@@ -261,6 +270,7 @@ function dashboard(){
   const access={independent:'Secours personnel',sponsored:'Compte rattaché',open:'Compte libre'}[kind(p.access)];
   const level={declared:'Non confirmé',confirmed:'Confirmé par une agence',verified:'Vérifié'}[kind(p.phone?.level)];
   const main=`<section class="paper dash"><div class="profile">${symbol('user','large')}<div class="grow"><small>${p.ii?'Internet Identity':'Clé de cet appareil'}</small><h2>${esc(badge)}</h2></div>${access?tag(access):''}</div>`+
+    btn('display','<span class="symbol aa-mark" aria-hidden="true">Aa</span><span class="grow"><b>Préférences d’affichage</b><small>Taille et police du texte</small></span>'+I('next',16),'row')+
     (p.admin?row('settings','grid','Réglages du propriétaire','Inscriptions, accès et assistance'):'')+
     (p.ii&&!p.account&&!p.admin?
       note('Pour administrer le registre avec cette identité, gardez-la libre. Ne créez pas de compte de direction et ne l’utilisez pas comme secours.')+
@@ -304,7 +314,7 @@ async function ask(q){
   q=q.trim();check(q&&q.length<=160,'Écrivez une courte question sur Labbayk.');
   check(!/\d|@|\b[A-HJ-NP-Z]{8}\b/.test(q),'Gardez vos codes et vos données personnelles confidentiels.');
   if(enabled){
-    await configure();person=await inspect();
+    const t=epoch;await configure();await setPerson(await inspect(),t);
     if(!helpOpen()){conversation=[];await refresh('home');return say('L’aide est fermée aux visiteurs.')}
     if(visitor()){
       const {used,id}=quota();
@@ -335,6 +345,7 @@ async function action(k,v){
   if(k==='refresh')return refresh();
   if(k==='home'){conversation=[];search='';return refresh('home')}
   if(k==='account')return person?refresh('account'):access();
+  if(k==='display'&&isCurrent(person))return openDisplay(dialog,readDisplay(displayId));
   if(k==='countries')return countries();
   if(k==='guide')return guide(v);
   if(k==='agencies'){search='';offset=0n;return refresh('agencies')}
@@ -370,6 +381,13 @@ async function action(k,v){
   if(k.startsWith('cfg-'))return owner.action(k,v,person);
 }
 async function submit(id,fd){
+  if(id==='displayForm'){
+    check(isCurrent(person),closedMessage);
+    const choice={size:fd.get('size'),font:fd.get('font')};
+    check(saveDisplay(displayId,choice),'Enregistrement impossible. Vérifiez le stockage de ce navigateur.');
+    paintDisplay(document.documentElement,choice);
+    close();say('Préférences enregistrées sur cet appareil.');return;
+  }
   if(id==='find'){search=String(fd.get('q')||'').trim().slice(0,70);offset=0n;return refresh('agencies')}
   if(id==='askForm')return ask(String(fd.get('question')||''));
   check(ready&&enabled,offline());

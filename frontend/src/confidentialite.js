@@ -24,7 +24,7 @@ export function installPrivacy(enabled,start){
         <p>Tous peuvent lire les fiches d’agence publiées. Les accès privés dépendent des droits de chacun.</p>
       </section>
       <section><h3>Dans ce navigateur</h3>
-        <p>Votre code secret reste sur cet appareil. Le navigateur peut garder une clé chiffrée et un compteur de questions. L’Assistance IA répond localement, sans modèle externe.</p>
+        <p>Votre code secret reste sur cet appareil. Le navigateur peut garder une clé chiffrée, un compteur de questions et vos préférences de taille et de police. L’Assistance IA répond localement, sans modèle externe.</p>
       </section>
       <section><h3>Effacement</h3>
         <p>Les comptes et le journal ne s’effacent pas automatiquement. Demandez l’effacement au propriétaire par réponse privée à votre invitation, sans joindre de code.</p>
