@@ -42,9 +42,12 @@ Ce point est attendu comme une limite : la version en ligne ne contient pas enco
 | Geste | À relever |
 |---|---|
 | Dans Chrome, comme `Chef` : émettre une invitation pour un employé | Un code s'affiche-t-il ? Sa durée de validité est-elle indiquée ? |
-| Dans le **second navigateur** : ouvrir l'adresse, « J'ai un code », saisir le code | L'entrée est-elle acceptée ? |
+| Dans le **second navigateur** : ouvrir l'adresse, « J'ai un code », saisir le code | L'écran « Protéger cet appareil » s'affiche-t-il, avec l'avertissement sur les codes ? |
+| Sur ce même écran, choisir un code secret, le saisir deux fois, puis accepter | Combien de chiffres sont exigés ? L'entrée est-elle acceptée ? |
 | Revenir dans Chrome, actualiser l'équipe | Le nouvel employé apparaît-il ? |
 | Réessayer le même code dans le second navigateur | Est-il bien refusé la seconde fois ? |
+
+Le code secret se choisit ici, au moment d'accepter l'invitation, et non plus tard : le retenir, il sert au parcours 4. Ne pas le noter sur une capture.
 
 C'est le parcours que l'essai 1C n'a pas pu couvrir.
 
@@ -52,7 +55,7 @@ C'est le parcours que l'essai 1C n'a pas pu couvrir.
 
 | Geste | À relever |
 |---|---|
-| Dans le second navigateur, créer le code secret demandé | Combien de chiffres sont exigés ? |
+| Dans le second navigateur, avec le code secret choisi au parcours 3 : rien à créer de nouveau | L'espace de l'employé est-il bien ouvert ? |
 | Laisser le téléphone sans y toucher plus de 5 minutes, puis revenir | L'application demande-t-elle le code secret ? |
 | Saisir un mauvais code, puis le bon | Le mauvais est-il refusé, le bon accepté ? |
 | Fermer complètement le second navigateur, le rouvrir | L'accès est-il retrouvé avec le code secret, sans nouvelle invitation ? |
