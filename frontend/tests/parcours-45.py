@@ -1,0 +1,76 @@
+"""Écrans réels, registre Wasm 45B en mémoire et trois identités simulées. Aucun serveur HTTP."""
+import os,subprocess,json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+here=Path(__file__).resolve().parent
+cmd=['node',str(here/'parcours-45.cjs')]
+html=subprocess.check_output(cmd+['--html'])
+assert b"connect-src 'none'" in html
+url='https://parcours.invalid/'
+shots=os.environ.get('CAPTURES_45B')
+def scenario(browser,width,height):
+    proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    ctx=browser.new_context(offline=True,service_workers='block',viewport={'width':width,'height':height})
+    errors=[]
+    def route(r):
+        if r.request.url==url and r.request.resource_type=='document':return r.fulfill(body=html,content_type='text/html')
+        errors.append(r.request.url)
+        r.abort()
+    ctx.route('**/*',route)
+    def send(data):
+        proc.stdin.write(json.dumps(data)+'\n');proc.stdin.flush()
+        return json.loads(proc.stdout.readline())
+    def state():return send({'inspect':True})
+    def ready(p):
+        p.wait_for_selector('body:not([aria-busy])')
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    def click(p,name,pre=''):
+        ready(p)
+        p.locator(pre+' [data-act="'+name+'"]:visible').first.click()
+        ready(p)
+    def enter(n):
+        page=ctx.new_page();page.set_default_timeout(4000)
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.add_init_script('window.testPerson='+str(n))
+        page.expose_function('testCall',lambda req:send(dict(req,n=n if req['signed'] else 0)))
+        page.goto(url)
+        ready(page)
+        assert not page.locator('[data-act=signup]').count()
+        click(page,'account','header');click(page,'ii')
+        return page
+    def toggle(on):
+        admin.locator('[data-act="cfg-edit"][data-v="signup.free"]').click()
+        ready(admin)
+        assert ('fermeture est manuelle' if on else 'nouvelles agences') in admin.locator('#panel').inner_text()
+        if on and shots and width==390:admin.screenshot(path=str(Path(shots)/'ouverture-simulee-390.png'))
+        admin.click('#submit');ready(admin)
+        assert ('Inscription libre ouverte' if on else 'Inscription libre fermée') in admin.locator('main').inner_text()
+        assert state()['open']==int(on)
+    try:
+        admin=enter(2);chief=enter(3);other=enter(4)
+        click(admin,'settings')
+        assert 'Inscription libre fermée' in admin.locator('main').inner_text()
+        assert 'inscriptions sont fermées' in chief.locator('main').inner_text()
+        assert state()['count']==0 and not state()['writes']
+        toggle(True)
+        # Un deuxième visiteur reste sur un formulaire périmé, sans valider.
+        for p in (other,chief):
+            click(p,'refresh','main');click(p,'register')
+        chief.click('#submit');ready(chief)
+        toggle(False)
+        assert 'Compte nº' in chief.locator('main').inner_text()
+        other.click('#submit');ready(other)
+        assert 'inscriptions sont fermées' in other.locator('main').inner_text()
+        s=state()
+        assert s['open']==0 and s['count']==1 and s['chief'],s
+        assert s['writes']==[[2,'setSetting',1],[3,'register',None],[2,'setSetting',0]],s
+        assert s['events'][-3:]==['setting.signup.free','account.registered','setting.signup.free'],s
+        assert not errors,errors
+        print(width,'px • 3 sessions simulées, registre Wasm 45B. Fermé, ouverture confirmée, création du chef seul, fermeture confirmée. Ancien formulaire bloqué sans écriture. Aucun réseau.')
+    finally:
+        ctx.close();proc.stdin.close();proc.wait(timeout=6)
+        assert not proc.returncode
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None,headless=True,args=['--no-sandbox','--disable-gpu','--disable-background-networking','--disable-dev-shm-usage'])
+    for wh in ((390,844),(820,1080),(1366,870)):scenario(b,*wh)
+    b.close()

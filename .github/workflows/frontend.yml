@@ -1,0 +1,35 @@
+name: Interface 45B hors production
+on:
+  push:
+    paths: ['frontend/**', '.github/workflows/frontend.yml', 'contrat/**', 'backend/**']
+  pull_request:
+    paths: ['frontend/**', '.github/workflows/frontend.yml', 'contrat/**', 'backend/**']
+permissions:
+  contents: read
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Construire la version verrouillée et vérifier son empreinte
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Vérifier le contrat et les modules si le backend est intégré
+        if: ${{ hashFiles('backend/build.cjs') != '' }}
+        run: |
+          npm ci
+          npm run build
+          npm run empreintes
+          cd frontend
+          node tests/contrat.mjs
+          node tests/wasm-check.cjs
+          node inscription/verifier.cjs

@@ -1,0 +1,676 @@
+type Version = nat;
+type Time = int;
+type Sponsor = 
+ record {
+   account: AccountId;
+   agency: AgencyId;
+ };
+type SettingInfo = 
+ record {
+   default: nat;
+   key: text;
+   max: nat;
+   min: nat;
+   value: nat;
+ };
+type Setting = 
+ record {
+   key: text;
+   value: nat;
+ };
+type Role = 
+ variant {
+   accounting;
+   chief;
+   files;
+   logistics;
+   readOnly;
+   sales;
+ };
+type Result_9 = 
+ variant {
+   err: Error;
+   ok: PolicyStatus;
+ };
+type Result_8 = 
+ variant {
+   err: Error;
+   ok: NominationId;
+ };
+type Result_7 = 
+ variant {
+   err: Error;
+   ok: AccountId;
+ };
+type Result_6 = 
+ variant {
+   err: Error;
+   ok: AgencyId;
+ };
+type Result_5 = 
+ variant {
+   err: Error;
+   ok: Page;
+ };
+type Result_4 = 
+ variant {
+   err: Error;
+   ok: int;
+ };
+type Result_3 = 
+ variant {
+   err: Error;
+   ok: bool;
+ };
+type Result_26 = 
+ variant {
+   err: Error;
+   ok: AgencyRecord;
+ };
+type Result_25 = 
+ variant {
+   err: Error;
+   ok: vec AgencyHint;
+ };
+type Result_24 = 
+ variant {
+   err: Error;
+   ok: Decision;
+ };
+type Result_23 = 
+ variant {
+   err: Error;
+   ok: Page_10;
+ };
+type Result_22 = 
+ variant {
+   err: Error;
+   ok: Page_9;
+ };
+type Result_21 = 
+ variant {
+   err: Error;
+   ok: Page_8;
+ };
+type Result_20 = 
+ variant {
+   err: Error;
+   ok: Meta;
+ };
+type Result_2 = 
+ variant {
+   err: Error;
+   ok: nat;
+ };
+type Result_19 = 
+ variant {
+   err: Error;
+   ok: Page_7;
+ };
+type Result_18 = 
+ variant {
+   err: Error;
+   ok: Page_6;
+ };
+type Result_17 = 
+ variant {
+   err: Error;
+   ok: Page_5;
+ };
+type Result_16 = 
+ variant {
+   err: Error;
+   ok: record {
+         settings: vec Setting;
+         verifiers: vec principal;
+       };
+ };
+type Result_15 = 
+ variant {
+   err: Error;
+   ok: Page_4;
+ };
+type Result_14 = 
+ variant {
+   err: Error;
+   ok: Issued;
+ };
+type Result_13 = 
+ variant {
+   err: Error;
+   ok: Page_3;
+ };
+type Result_12 = 
+ variant {
+   err: Error;
+   ok: AccountView;
+ };
+type Result_11 = 
+ variant {
+   err: Error;
+   ok: opt Nomination;
+ };
+type Result_10 = 
+ variant {
+   err: Error;
+   ok: Page_2;
+ };
+type Result_1 = 
+ variant {
+   err: Error;
+   ok: vec AccountId;
+ };
+type Result = 
+ variant {
+   err: Error;
+   ok: Version;
+ };
+type RegistryQuery = 
+ record {
+   country: opt text;
+   descending: bool;
+   limit: nat;
+   offset: nat;
+   sort: variant {
+           id;
+           name;
+           validUntil;
+         };
+   state: opt AgencyState;
+   "text": opt text;
+ };
+type RecordUpdate = 
+ record {
+   city: text;
+   name: text;
+   reference: text;
+   validUntil: Time;
+ };
+type PublicQuery = 
+ record {
+   country: opt text;
+   limit: nat;
+   offset: nat;
+   "text": opt text;
+ };
+type PublicAgency = 
+ record {
+   about: text;
+   city: text;
+   contact: opt text;
+   country: text;
+   id: AgencyId;
+   name: text;
+   reference: text;
+ };
+type PolicyVersion = 
+ record {
+   at: Time;
+   documentHash: text;
+   policyLabel: text;
+   version: nat;
+ };
+type PolicyStatus = 
+ record {
+   accepted: opt record {
+                   at: Time;
+                   version: nat;
+                 };
+   current: nat;
+ };
+type PhoneRow = 
+ record {
+   account: AccountId;
+   at: Time;
+   level: PhoneLevel;
+   phone: text;
+ };
+type PhoneLevel = 
+ variant {
+   confirmed: AgencyId;
+   declared;
+   verified;
+ };
+type Permission = 
+ variant {
+   acceptPolicy;
+   decide;
+   deleteDoc;
+   depositDoc;
+   editProfile;
+   exportFiles;
+   manageTasks;
+   manageTeam;
+   readFiles;
+   readLog;
+   readOffers;
+   readProfile;
+   readRequests;
+   safety;
+   safetyRead;
+   sell;
+   supportManage;
+   supportReply;
+   verifyDoc;
+ };
+type PendingReason = 
+ variant {
+   chiefSuspended;
+   neverActivated;
+   noActingChief;
+ };
+type Page_9 = 
+ record {
+   changeSeq: nat;
+   items: vec AgencyRow;
+   total: nat;
+ };
+type Page_8 = 
+ record {
+   changeSeq: nat;
+   items: vec MemberRow;
+   total: nat;
+ };
+type Page_7 = 
+ record {
+   changeSeq: nat;
+   items: vec NominationRow;
+   total: nat;
+ };
+type Page_6 = 
+ record {
+   changeSeq: nat;
+   items: vec PhoneRow;
+   total: nat;
+ };
+type Page_5 = 
+ record {
+   changeSeq: nat;
+   items: vec PolicyVersion;
+   total: nat;
+ };
+type Page_4 = 
+ record {
+   changeSeq: nat;
+   items: vec Sponsor;
+   total: nat;
+ };
+type Page_3 = 
+ record {
+   changeSeq: nat;
+   items: vec Member;
+   total: nat;
+ };
+type Page_2 = 
+ record {
+   changeSeq: nat;
+   items: vec Event;
+   total: nat;
+ };
+type Page_10 = 
+ record {
+   changeSeq: nat;
+   items: vec Account;
+   total: nat;
+ };
+type Page_1 = 
+ record {
+   changeSeq: nat;
+   items: vec PublicAgency;
+   total: nat;
+ };
+type Page = 
+ record {
+   changeSeq: nat;
+   items: vec AgencyRecord;
+   total: nat;
+ };
+type Operation = 
+ variant {
+   cancelRequest;
+   createDraft;
+   decideRequest;
+   deleteDoc;
+   depositDoc;
+   editOffer;
+   exportFiles;
+   manageTasks;
+   manageTeam;
+   publishOffer;
+   readFiles;
+   readOffers;
+   readRequests;
+   resumeOffer;
+   safetyRead;
+   submitOffer;
+   supportManage;
+   supportReply;
+   suspendOffer;
+   verifyDoc;
+ };
+type NominationRow = 
+ record {
+   agency: AgencyId;
+   candidate: AccountId;
+   expiresAt: Time;
+   id: NominationId;
+   key: text;
+   status: variant {
+             accepted;
+             cancelled;
+             declined;
+             open;
+           };
+ };
+type NominationId = nat;
+type Nomination = 
+ record {
+   agency: AgencyId;
+   candidate: AccountId;
+   expiresAt: Time;
+   id: NominationId;
+ };
+type Meta = 
+ record {
+   changeSeq: nat;
+   contract: nat;
+   decisionTtl: int;
+   nextAccount: nat;
+   nextAgency: nat;
+   nextEvent: nat;
+   nextNomination: nat;
+   schema: nat;
+   services: vec principal;
+   unlogged: nat;
+   writeLimit: nat;
+ };
+type Membership = 
+ record {
+   active: bool;
+   agency: AgencyId;
+   agencySeq: nat;
+   agencyState: AgencyState;
+   name: text;
+   permissions: vec Permission;
+   role: Role;
+ };
+type MembersQuery = 
+ record {
+   activeOnly: bool;
+   limit: nat;
+   offset: nat;
+   role: opt Role;
+ };
+type MemberRow = 
+ record {
+   account: AccountId;
+   active: bool;
+   agency: AgencyId;
+   role: Role;
+   since: Time;
+   version: Version;
+ };
+type Member = 
+ record {
+   account: AccountId;
+   active: bool;
+   role: Role;
+   since: Time;
+   version: Version;
+ };
+type Issued = 
+ record {
+   code: text;
+   expiresAt: Time;
+ };
+type Event = 
+ record {
+   action: text;
+   agency: opt AgencyId;
+   at: Time;
+   author: opt AccountId;
+   ref: nat;
+   seq: nat;
+ };
+type Error = 
+ variant {
+   alreadyLinked;
+   conflict;
+   expired;
+   forbidden;
+   invalid: text;
+   limit;
+   notFound;
+   notOperational;
+   policyRequired;
+   recoveryRequired;
+   stale;
+   suspended;
+   unauthenticated;
+   unavailable;
+ };
+type Entreprise = 
+ service {
+   acceptAdmin: () -> (Result_3);
+   acceptChief: (n: NominationId) -> (Result_3);
+   acceptPolicy: (a: AgencyId, version: nat) -> (Result_3);
+   activate: (a: AgencyId, expected: Version) -> (Result);
+   addKey: (p: principal) -> (Result);
+   agency: (a: AgencyId) -> (Result_26) query;
+   agencyHints: (a: AgencyId) -> (Result_25) query;
+   agencyLog: (a: AgencyId, offset: nat, limit: nat) -> (Result_10) query;
+   cancelAdminProposal: () -> (Result_3);
+   cancelNomination: (n: NominationId) -> (Result_3);
+   changes: () -> (nat) query;
+   closeAgency: (a: AgencyId, expected: Version) -> (Result);
+   confirmPhone: (a: AgencyId, who: AccountId, phone: text) -> (Result_3);
+   currentPolicy: () -> (opt PolicyVersion) query;
+   decide: (a: AgencyId, who: principal, op: Operation) -> (Result_24) query;
+   declarePhone: (phone: text) -> (Result_7);
+   declineChief: (n: NominationId) -> (Result_3);
+   exportAccounts: (offset: nat, limit: nat) -> (Result_23) query;
+   exportAgencies: (offset: nat, limit: nat) -> (Result_22) query;
+   exportEvents: (offset: nat, limit: nat) -> (Result_10) query;
+   exportMembers: (offset: nat, limit: nat) -> (Result_21) query;
+   exportMeta: () -> (Result_20) query;
+   exportNominations: (offset: nat, limit: nat) -> (Result_19) query;
+   exportPhones: (offset: nat, limit: nat) -> (Result_18) query;
+   exportPolicies: (offset: nat, limit: nat) -> (Result_17) query;
+   exportSettings: () -> (Result_16) query;
+   exportSponsors: (offset: nat, limit: nat) -> (Result_15) query;
+   info: () -> (record {
+                  contract: nat;
+                  schema: nat;
+                  "service": text;
+                }) query;
+   inviteMember: (a: AgencyId, r: Role) -> (Result_14);
+   issueDeviceCode: () -> (Result_14);
+   issueRelink: (a: AgencyId, who: AccountId) -> (Result_14);
+   liftChiefSuspension: (a: AgencyId, expected: Version) -> (Result);
+   members: (a: AgencyId, q: MembersQuery) -> (Result_13) query;
+   myAccess: () -> (Access) query;
+   myAccount: () -> (Result_12) query;
+   myAdmin: () -> (bool) query;
+   myHints: () -> (vec AccountHint) query;
+   myMemberships: () -> (vec Membership) query;
+   myNominations: () -> (vec Nomination) query;
+   myPhone: () -> (opt record {
+                         level: PhoneLevel;
+                         phone: text;
+                       }) query;
+   pendingNomination: (a: AgencyId) -> (Result_11) query;
+   phoneSignIn: (phone: text, device: principal) -> (Result_7);
+   platformLog: (offset: nat, limit: nat) -> (Result_10) query;
+   policy: (version: nat) -> (opt PolicyVersion) query;
+   policyStatus: (a: AgencyId) -> (Result_9) query;
+   proposeAdmin: (p: principal) -> (Result_3);
+   proposeChief: (a: AgencyId, who: AccountId, key: text) -> (Result_8);
+   publicAgencies: (q: PublicQuery) -> (Page_1) query;
+   publicAgency: (a: AgencyId) -> (opt PublicAgency) query;
+   publishPolicy: (policyLabel: text, documentHash: text) -> (Result_2);
+   recover: (newKey: principal) -> (Result_7);
+   redeem: (code: text) -> (Result_7);
+   register: () -> (Result_7);
+   registerAgency: (i: AgencyInput) -> (Result_6);
+   registry: (q: RegistryQuery) -> (Result_5) query;
+   removeKey: (p: principal) -> (Result);
+   removeRecovery: (p: principal) -> (Result);
+   restoreAccounts: (xs: vec Account) -> (Result_2);
+   restoreAgencies: (xs: vec AgencyRow) -> (Result_2);
+   restoreBegin: (schema: nat) -> (Result_3);
+   restoreEvents: (xs: vec Event) -> (Result_2);
+   restoreFinish: (m: Meta) -> (Result_3);
+   restoreMember: (a: AgencyId, who: AccountId, expected: Version) ->
+    (Result);
+   restoreMembers: (xs: vec MemberRow) -> (Result_2);
+   restoreNominations: (xs: vec NominationRow) -> (Result_2);
+   restorePhones: (xs: vec PhoneRow) -> (Result_2);
+   restorePolicies: (xs: vec PolicyVersion) -> (Result_2);
+   restoreSettings: (xs: vec Setting, vs: vec principal) -> (Result_2);
+   restoreSponsors: (xs: vec Sponsor) -> (Result_2);
+   restrictMember: (a: AgencyId, who: AccountId, expected: Version) ->
+    (Result);
+   revokeMember: (a: AgencyId, who: AccountId, expected: Version) -> (Result);
+   setDecisionTtl: (ns: int) -> (Result_4);
+   setHold: (a: AgencyId, suspended: bool, expected: Version) -> (Result);
+   setMember: (a: AgencyId, who: AccountId, r: Role, expected: Version) ->
+    (Result);
+   setRecovery: (p: principal) -> (Result);
+   setService: (p: principal, enabled: bool) -> (Result_3);
+   setSetting: (key: text, value: nat) -> (Result_2);
+   setVerifier: (p: principal, enabled: bool) -> (Result_3);
+   setWriteLimit: (n: nat) -> (Result_2);
+   settings: () -> (vec SettingInfo) query;
+   sponsored: (a: AgencyId) -> (Result_1) query;
+   suspendChief: (a: AgencyId, expected: Version) -> (Result);
+   updateProfile: (a: AgencyId, expected: Version, about: text, contact:
+    text) -> (Result);
+   updateRecord: (a: AgencyId, expected: Version, u: RecordUpdate) ->
+    (Result);
+ };
+type Direction = 
+ variant {
+   acting;
+   none;
+   suspended;
+ };
+type Decision = 
+ record {
+   allowed: bool;
+   blockedBy: opt Error;
+   decidedAt: Time;
+   stateSeq: nat;
+   validUntil: Time;
+ };
+type AgencyState = 
+ variant {
+   active;
+   closed;
+   expired;
+   pending;
+   suspended;
+ };
+type AgencyRow = 
+ record {
+   about: text;
+   activated: bool;
+   chiefSuspended: bool;
+   city: text;
+   closed: bool;
+   contact: text;
+   country: text;
+   createdAt: Time;
+   hold: bool;
+   id: AgencyId;
+   key: text;
+   name: text;
+   policyAccepted: opt record {
+                         at: Time;
+                         version: nat;
+                       };
+   reference: text;
+   seq: nat;
+   validUntil: Time;
+   version: Version;
+ };
+type AgencyRecord = 
+ record {
+   about: text;
+   activated: bool;
+   chief: opt AccountId;
+   city: text;
+   closed: bool;
+   contact: text;
+   country: text;
+   createdAt: Time;
+   direction: Direction;
+   expired: bool;
+   hold: bool;
+   id: AgencyId;
+   name: text;
+   operational: bool;
+   pendingReason: opt PendingReason;
+   reference: text;
+   seq: nat;
+   state: AgencyState;
+   validUntil: Time;
+   version: Version;
+ };
+type AgencyInput = 
+ record {
+   city: text;
+   country: text;
+   key: text;
+   name: text;
+   reference: text;
+   validUntil: Time;
+ };
+type AgencyId = nat;
+type AgencyHint = 
+ variant {
+   chiefSuspended;
+   closed;
+   expired;
+   expiresSoon;
+   inactiveMembers;
+   noChief;
+   noTeam;
+   nominationPending;
+   notActivated;
+   onHold;
+   policyNotAccepted;
+ };
+type AccountView = 
+ record {
+   createdAt: Time;
+   id: AccountId;
+   keys: vec principal;
+   recovery: vec principal;
+   recoveryReady: bool;
+   version: Version;
+ };
+type AccountId = nat;
+type AccountHint = 
+ variant {
+   noAccount;
+   noMembership;
+   noRecovery;
+   nominationWaiting;
+   singleKey;
+ };
+type Account = 
+ record {
+   createdAt: Time;
+   id: AccountId;
+   keys: vec principal;
+   recovery: vec principal;
+   version: Version;
+ };
+type Access = 
+ variant {
+   independent;
+   none;
+   open;
+   sponsored: AgencyId;
+ };
+service : (installer: principal) -> Entreprise
