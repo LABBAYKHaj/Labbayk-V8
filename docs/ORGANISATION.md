@@ -80,7 +80,7 @@ Son avis en une fois : ce qu'il accepte, ce qu'il modifierait, et s'il peut trav
 
 **Branches**, sur proposition de ChatGPT : `main` versions validées ; `develop` intégration ; `frontend` travaux de ChatGPT ; `backend` travaux de Claude. Aucune modification directe de `main`.
 
-**Niveau orange : proposé, en attente de la validation écrite du propriétaire.**
+**Niveau orange : validé par le propriétaire le 29 décembre 2026 à 16 h 58, heure de Bangui**, dans les limites du tableau ci-dessous, pour la tranche en cours.
 
 | Point | Proposition |
 |---|---|
@@ -94,3 +94,12 @@ Son avis en une fois : ce qu'il accepte, ce qu'il modifierait, et s'il peut trav
 **Archives** : conservées hors dépôt jusqu'à validation complète du fonctionnement GitHub.
 
 **Relecture de ChatGPT du 29 décembre, demande n° 2** : le niveau orange reste à préciser tranche par tranche.
+
+## Décisions du propriétaire du 29 décembre 2026, 16 h 58, heure de Bangui
+
+1. **Niveau orange : oui.** Autorisé d'avance pour la tranche en cours, dans les limites du tableau ci-dessus : les trois canisters d'essai seulement, 0,5 T par tranche, données fictives, ouverture brève de l'inscription refermée aussitôt.
+2. **Étape 1D : oui.** Essai sur téléphone Android réel, en conservant les trois canisters d'essai et le manifeste. Cette décision lève, pour la 1D seulement, la limite « aucun essai sur téléphone physique ».
+
+**Restent soumis à un accord écrit, à chaque fois** : la production, les données réelles, tout envoi réel de message, l'argent et les cycles, les contrôleurs, la création, l'arrêt ou la suppression d'un canister, tout autre canister que les trois d'essai, les sauvegardes réelles et leur assistant, la V7, Omra et Commerce V8.
+
+**Non autorisé** : la tranche 2. Production NO-GO.
