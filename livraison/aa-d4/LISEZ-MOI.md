@@ -33,6 +33,8 @@ Puis `icp project bundle --output LBK8-AaD4-interface.tar.gz`, outil `@icp-sdk/i
 | Contenu TAR, après décompression — **référence commune** | `9b1200305b717e946222190447e6f10d2c37dcfeea9fcbfd2b61583dbec2b54a` |
 | Fichier `.tar.gz` obtenu chez Claude | `8cef00d35a2503203258ae2c7a50485f791a85a3f8bcfa3f18a25da76fd7408a` |
 
+Le paquet est aussi déposé ici, à la demande du propriétaire : `livraison/aa-d4/LBK8-AaD4-interface.tar.gz`. Vérifier son empreinte avant tout usage.
+
 Comme en 1C, l'empreinte du `.tar.gz` peut varier selon la bibliothèque de compression : c'est celle du TAR qui fait foi.
 
 ## Retour arrière
