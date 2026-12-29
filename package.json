@@ -1,0 +1,21 @@
+{
+  "name": "labbayk-v8",
+  "private": true,
+  "description": "Labbayk V8 - registre, services et essais. Hors production.",
+  "scripts": {
+    "build": "node backend/build.cjs && node backend/idl-gen.cjs && node backend/essai-1c/construire.cjs",
+    "empreintes": "node backend/verifier-empreintes.cjs",
+    "test:t1": "node backend/t1-tests.cjs resultats-t1.json",
+    "test:regressions": "node essais/regressions.cjs --pocketic",
+    "test:quota": "node essais/quota-retrait.cjs --pocketic",
+    "test:codes": "node essais/invariants-codes.cjs --pocketic",
+    "test:criteres": "node backend/criteres-34b.cjs backend/Entreprise/build/Entreprise.wasm",
+    "test:essai-1c": "node backend/essai-1c/ferme.cjs backend/essai-1c && node backend/essai-1c/ordre-etapes-4-5.cjs backend/essai-1c && node backend/essai-1c/ajout-direct.cjs backend/essai-1c",
+    "test": "npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c"
+  },
+  "devDependencies": {
+    "@dfinity/pic": "0.25.0",
+    "@icp-sdk/core": "6.1.5",
+    "motoko": "5.12.0"
+  }
+}
