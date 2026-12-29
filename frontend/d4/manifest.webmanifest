@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Labbayk · Essai",
+  "short_name": "Labbayk Essai",
+  "description": "Espace d’essai Hajj et Omra — données fictives uniquement.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#065548",
+  "background_color": "#fafbfa",
+  "prefer_related_applications": false,
+  "icons": [
+    {"src": "/labbayk-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/labbayk-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/labbayk-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

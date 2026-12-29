@@ -36,3 +36,20 @@ Aucune mesure de délai ICP, authentification réelle ou validation Android phys
 ## Essais négatifs demandés en revue nº 3
 
 Après la construction, lancer `node --test tests/negatifs.test.mjs` pour isoler les trois cas. Ils font aussi partie de `npm test` et du contrôle GitHub Actions. Chaque processus reçoit une copie temporaire avec un octet supplémentaire dans une référence IDL ou Candid. Le test exige le code 1, une erreur d’assertion et les deux empreintes attendues. Les échecs de lancement et les fichiers manquants ne valident pas le test. Les trois contrôles nominaux restent exécutés séparément avec le backend compilé.
+
+## D4 — Installation Android de l’interface d’essai avec Aa
+
+Exécuter depuis frontend avec les dépendances installées :
+
+    npm run build:d4
+    npm test
+    CHROMIUM=/chemin/chromium python tests/d4.py
+
+Le contrôle Aa dans `dist/` conserve son empreinte et son fichier unique. Le dossier séparé `dist-d4/` contient cinq fichiers de contrôle verrouillés, sans authentification réseau. Ne pas le publier tel quel. Les icônes reprennent le dessin vectoriel de `seal` dans `src/icons.js`, avec un fond opaque et une marge pour le masque Android. Aucun service worker ni cache applicatif. Le mode autonome vise une fenêtre sans barre d’adresse, sans promettre un accès hors connexion.
+
+### Contrôles avant et après livraison
+
+1. Avant toute installation, attendre la relecture croisée. Pour la future construction ciblée Aa + D4, appeler `packageD4(htmlCible)` de `d4/build.mjs` sur le HTML d’essai vérifié. Vérifier les cinq noms, types et empreintes. L’empreinte HTML ciblée doit être établie séparément, les quatre autres doivent correspondre à `d4/empreintes.json`. Ne jamais substituer le paquet local au site connecté.
+2. Vérifier la prise en charge des types et chemins sur l’hébergement d’essai avant de le modifier. Conserver les certificats, en-têtes, le chemin de retour Internet Identity et le fichier séparé `/.well-known/ic-architecture`. Toute politique CSP livrée en en-tête doit autoriser le manifeste et les PNG de même origine. Préparer une restauration vérifiée des anciens fichiers avant la mise à jour.
+3. Limiter la livraison à l’interface d’essai. Contrôler ensuite par HTTPS les réponses 200 et les types de la racine, de `/manifest.webmanifest` (application/manifest+json) et des trois PNG (image/png), sans substitution par le HTML. Comparer les octets aux empreintes ciblées.
+4. Sur Android, ouvrir le site d’essai en navigation normale dans Chrome. Distinguer l’ancien raccourci de l’application « Labbayk Essai ». Vérifier l’installation puis la réouverture par son icône sans barre d’adresse, la connexion, le retour d’Internet Identity et Aa après fermeture. Ne pas effacer les données du navigateur. Garder le ticket D4 ouvert jusqu’à confirmation sur téléphone.
