@@ -25,3 +25,7 @@ Quand les deux dossiers sont réunis, le dernier argument devient facultatif. Le
 Relecture du 29 décembre 2026 avec les dépendances de compilation disponibles localement. Les 29 tests unitaires, 27 signatures, 111 réponses positives Wasm et 11 scénarios d’inscription ont passé les contrôles. Parcours Chromium hors ligne avec notice, verrouillage, coffre, gestion des droits, réponses perdues et reprise. La CI exécute le volet autonome, puis le volet contractuel si les sources backend sont présentes. Les parcours Playwright restent à lancer séparément.
 
 Aucune mesure de délai ICP, authentification réelle ou validation Android physique. L’étape 1D reste distincte. La revue technique du backend est portée par la demande de fusion nº 2.
+
+## Essais négatifs demandés en revue nº 3
+
+Après la construction, lancer `node --test tests/negatifs.test.mjs` pour isoler les trois cas. Ils font aussi partie de `npm test` et du contrôle GitHub Actions. Chaque processus reçoit une copie temporaire avec un octet supplémentaire dans une référence IDL ou Candid. Le test exige le code 1, une erreur d’assertion et les deux empreintes attendues. Les échecs de lancement et les fichiers manquants ne valident pas le test. Les trois contrôles nominaux restent exécutés séparément avec le backend compilé.
