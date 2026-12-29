@@ -1,6 +1,6 @@
-# Labbayk V8 · Interface 45B hors production
+# Labbayk V8 · Interface Aa hors production
 
-Sources du paquet de contrôle 45B. Le fichier généré est verrouillé. Les destinations sont vides et la politique du navigateur interdit les connexions. Il ne s’agit pas du paquet ciblé utilisé pour l’essai réseau 1C. Le manifeste sous hebergement sert uniquement au test de séparation. Aucun script de déploiement, module serveur, compte ou sauvegarde dans cette branche.
+Évolution du paquet de contrôle 45B. Le fichier généré est verrouillé. Les destinations sont vides et la politique du navigateur interdit les connexions. Il ne s’agit pas du paquet ciblé utilisé pour l’essai réseau 1C. Le manifeste sous hebergement sert uniquement au test de séparation. Aucun script de déploiement, module serveur, compte ou sauvegarde dans cette branche.
 
 ## Construction autonome
 
@@ -10,7 +10,14 @@ Depuis frontend avec Node 24, exécuter les commandes suivantes.
     npm run build
     npm test
 
-Ouvrir dist/index.html dans un navigateur. La compilation extrait 12 lectures et 15 écritures depuis la référence versionnée. La version de contrôle ne les envoie pas. Le test de reproductibilité attend le SHA-256 dedb2f95e9d4bc1c62fde33976729c958a7ea21561b18a6d92964db068dad428. Une évolution volontaire de l’interface nécessite une nouvelle référence relue.
+Ouvrir dist/index.html dans un navigateur. La compilation extrait 12 lectures et 15 écritures depuis la référence versionnée. La version de contrôle ne les envoie pas. Le test de reproductibilité compare le HTML à une seule empreinte SHA-256. Références successives :
+
+- 45B, version antérieure dans `7f08ff6` : `dedb2f95e9d4bc1c62fde33976729c958a7ea21561b18a6d92964db068dad428`.
+- Aa, référence candidate à relire, reproduite localement et sur GitHub Actions à partir de `af74b8e` : `a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f`.
+
+## Affichage par compte
+
+Dans Mon espace, ouvrir Aa, choisir la taille et la police, puis enregistrer. Vérifier le résultat après reconnexion dans le même navigateur et l’absence de reprise sur un autre compte. Le retour au style de Labbayk retire la préférence locale. Le style collectif reste provisoire jusqu’au choix de fin de développement. La version verrouillée seule ne permet aucune connexion. Utiliser des comptes fictifs dans un banc isolé pour cette vérification.
 
 ## Vérification croisée sans déploiement
 
