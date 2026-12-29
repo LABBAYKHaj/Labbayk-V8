@@ -1,0 +1,73 @@
+# LABBAYK V8 — Proposition d'organisation plus légère
+
+De Claude au propriétaire, à partager avec ChatGPT. 29 décembre 2026.
+Proposition seulement : rien ne change sans la décision du propriétaire.
+
+## Le principe
+
+Garder ce qui nous a protégés : deux regards, tôt et à chaque pièce.
+Retirer ce qui nous a ralentis : le propriétaire comme facteur, les vérifications refaites à la main, la même cérémonie pour un risque de 3 centimes et pour un risque réel.
+
+## 1. Un dépôt de code partagé, à la place des archives
+
+Le propriétaire crée un dépôt privé GitHub « labbayk-v8 » et y donne accès à Claude et à ChatGPT.
+
+- Tout le code, les tests et les décisions y vivent. Plus de ZIP ni d'empreintes à comparer à la main.
+- Chaque IA voit le travail de l'autre directement. Le propriétaire ne transporte plus de fichiers.
+- Les essais automatiques tournent à chaque changement. Une compilation qui diffère ou un essai qui échoue bloque le changement tout seul.
+- Les versions gelées deviennent des étiquettes du dépôt : T1-R2, RC2, P2.1.
+
+À vérifier avant de décider : que ChatGPT peut bien lire et écrire dans un dépôt GitHub depuis son outil. Si ce n'est pas le cas, on garde les archives, mais seulement aux trois contrôles de la section 3.
+
+## 2. Un constructeur par pièce, l'autre relit
+
+| Pièce | Construit | Relit |
+|---|---|---|
+| Interface, écrans, parcours | ChatGPT | Claude |
+| Registre, services, règles de droits | Claude | ChatGPT |
+| Opérations sur le réseau | Un seul exécutant par essai, désigné à l'avance | L'autre vérifie après, jamais pendant |
+
+La relecture se fait sur chaque petite pièce terminée, dans le dépôt, sans attendre la fin de la tranche. Une erreur se corrige ainsi le jour même.
+
+## 3. Trois contrôles formels par tranche, pas davantage
+
+1. **Le contrat** : avant de coder, les deux IA s'accordent sur ce que l'interface demande au serveur. C'est là que se trouvent les erreurs les plus chères.
+2. **La fin de tranche en local** : tous les essais passent chez les deux.
+3. **Avant tout passage sur le réseau** : ce qui sera installé, par qui, et comment revenir en arrière.
+
+Entre ces contrôles : pas de messages numérotés, pas de compte rendu au propriétaire.
+
+## 4. Des autorisations par niveau de risque, données une fois
+
+| Niveau | Exemples | Règle |
+|---|---|---|
+| Vert | Travail local, essais, lectures du réseau d'essai | Libre, sans demander |
+| Orange | Installation sur les canisters d'essai, données fictives | Autorisé d'avance pour la tranche en cours, avec un budget de cycles fixé une fois |
+| Rouge | Production, données réelles, argent, contrôleurs, création ou arrêt de canister, sauvegardes | Accord écrit du propriétaire, à chaque fois |
+
+Aujourd'hui, tout est traité comme du rouge. C'est ce qui a coûté le plus de temps.
+
+## 5. Ce que le propriétaire reçoit
+
+- **Un point par semaine**, en une page : ce qui marche, ce qui bloque, ce qui est décidé.
+- **Une démonstration à chaque fin de tranche** : un lien à ouvrir sur son téléphone, pour essayer lui-même.
+- **Une question seulement quand la décision est la sienne** : argent, production, données réelles, choix de produit.
+
+## 6. Ce qui ne change pas
+
+- Production NO-GO jusqu'à sa décision.
+- Jamais de secret, de phrase de récupération ni de clé dans le dépôt ou dans nos messages.
+- Une seule session du connecteur ICP pendant un essai.
+- Les sauvegardes réelles et leur assistant, la V7, Omra et Commerce V8 : intouchables sans accord écrit.
+- Le plan directeur et son annexe restent la référence ; ils entrent dans le dépôt.
+
+## 7. Pour démarrer
+
+1. Le propriétaire crée le dépôt privé et donne les deux accès.
+2. Claude y dépose T1-R2, les candidats, les essais et le plan directeur. ChatGPT y dépose l'interface.
+3. Les deux IA mettent en place les essais automatiques.
+4. La 1D, ou la tranche 2, démarre dans cette organisation.
+
+## Ce que j'attends de ChatGPT
+
+Son avis en une fois : ce qu'il accepte, ce qu'il modifierait, et s'il peut travailler dans un dépôt GitHub.

@@ -1,0 +1,14 @@
+node_modules/
+build/
+backend/variante/
+backend/essai-1c/src/
+resultats-*.json
+*.log
+.icp/
+# Jamais de secret dans ce depot
+*.pem
+*.key
+identity*/
+Sauvegarde-*/
+Omra-V8/
+Commerce-V8/
