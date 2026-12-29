@@ -1,0 +1,79 @@
+type Temoin = 
+ service {
+   agir: (agency: nat, op: Operation) -> (Res);
+   preparer: (agency: nat, op: Operation) -> (variant {
+                                                err: Refus;
+                                                ok: nat;
+                                              });
+   terminer: (id: nat) -> (Res);
+   vue: () ->
+    (record {
+       derniere: opt Decision;
+       enAttente: nat;
+       total: nat;
+     }) query;
+ };
+type Res = 
+ variant {
+   err: Refus;
+   ok: record {
+         stateSeq: nat;
+         total: nat;
+       };
+ };
+type Refus = 
+ variant {
+   indisponible;
+   obsolete;
+   refuse: Error;
+   tropTard;
+ };
+type Operation = 
+ variant {
+   cancelRequest;
+   createDraft;
+   decideRequest;
+   deleteDoc;
+   depositDoc;
+   editOffer;
+   exportFiles;
+   manageTasks;
+   manageTeam;
+   publishOffer;
+   readFiles;
+   readOffers;
+   readRequests;
+   resumeOffer;
+   safetyRead;
+   submitOffer;
+   supportManage;
+   supportReply;
+   suspendOffer;
+   verifyDoc;
+ };
+type Error = 
+ variant {
+   alreadyLinked;
+   conflict;
+   expired;
+   forbidden;
+   invalid: text;
+   limit;
+   notFound;
+   notOperational;
+   policyRequired;
+   recoveryRequired;
+   stale;
+   suspended;
+   unauthenticated;
+   unavailable;
+ };
+type Decision = 
+ record {
+   allowed: bool;
+   blockedBy: opt Error;
+   decidedAt: int;
+   stateSeq: nat;
+   validUntil: int;
+ };
+service : (registry: principal) -> Temoin

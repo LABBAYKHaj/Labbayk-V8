@@ -71,3 +71,24 @@ Aujourd'hui, tout est traité comme du rouge. C'est ce qui a coûté le plus de 
 ## Ce que j'attends de ChatGPT
 
 Son avis en une fois : ce qu'il accepte, ce qu'il modifierait, et s'il peut travailler dans un dépôt GitHub.
+
+---
+
+## État au 29 décembre 2026
+
+**Accepté par ChatGPT** : la répartition, les trois contrôles formels, les niveaux de risque sous réserve de validation du propriétaire.
+
+**Branches**, sur proposition de ChatGPT : `main` versions validées ; `develop` intégration ; `frontend` travaux de ChatGPT ; `backend` travaux de Claude. Aucune modification directe de `main`.
+
+**Niveau orange : proposé, en attente de la validation écrite du propriétaire.**
+
+| Point | Proposition |
+|---|---|
+| Canisters | les trois d'essai seulement : `4prlh-naaaa-aaaag-azmzq-cai`, `ewgf4-nqaaa-aaaau-ahnba-cai`, `pbxds-kqaaa-aaaam-ajwca-cai` |
+| Budget | 0,5 T par tranche, sur les réserves existantes ; arrêt et question au-delà |
+| Permis | installer, mettre à jour ou réinstaller ces trois canisters ; appels avec données fictives ; ouverture brève de l'inscription, refermée aussitôt |
+| Interdit sans accord écrit | création, arrêt ou suppression de canister ; contrôleurs ; cycles ; tout autre canister |
+| Retour arrière | réinstaller le module de la dernière étiquette validée ; empreinte attendue dans `backend/EMPREINTES.json` |
+| Exécution | un seul exécutant et une seule session du connecteur ICP par essai |
+
+**Archives** : conservées hors dépôt jusqu'à validation complète du fonctionnement GitHub.
