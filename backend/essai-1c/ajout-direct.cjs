@@ -23,5 +23,5 @@ let pass=0,fail=0;const check=(l,ok,d)=>{ok?pass++:fail++;console.log((ok?'PASS 
   const sx=await R(X).register();const rdm=await R(M).redeem(inv.ok.code);
   check('B4 referme, un inconnu est refuse ; l invitation en attente ne peut pas etre utilisee par M deja membre (pas de doublon)',er(sx)!=='ok'&&er(rdm)!=='ok',[er(sx),er(rdm)]);
   console.log('     invitation restante utilisee par M → '+er(rdm));
- }finally{console.log(pass+' PASS, '+fail+' FAIL');await pic.tearDown();await server.stop()}
+ }finally{if(process.env.LABBAYK_FORCER_ECHEC==='1')fail++;console.log(pass+' PASS, '+fail+' FAIL');if(fail>0)process.exitCode=1;await pic.tearDown();await server.stop()}
 })().catch(e=>{console.error('ERREUR',String(e.stack||e).slice(0,900));process.exitCode=1});

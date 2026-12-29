@@ -88,7 +88,9 @@ Son avis en une fois : ce qu'il accepte, ce qu'il modifierait, et s'il peut trav
 | Budget | 0,5 T par tranche, sur les réserves existantes ; arrêt et question au-delà |
 | Permis | installer, mettre à jour ou réinstaller ces trois canisters ; appels avec données fictives ; ouverture brève de l'inscription, refermée aussitôt |
 | Interdit sans accord écrit | création, arrêt ou suppression de canister ; contrôleurs ; cycles ; tout autre canister |
-| Retour arrière | réinstaller le module de la dernière étiquette validée ; empreinte attendue dans `backend/EMPREINTES.json` |
+| Retour arrière | **Une réinstallation efface l'état du canister.** Elle ne vaut retour arrière que pour un canister sans donnée à conserver. Sinon : exporter l'état, vérifier l'export, puis réinstaller le module de la dernière étiquette validée et restaurer, en contrôlant les compteurs. Aucune opération destructive avant une restauration vérifiée. Empreintes attendues dans `backend/EMPREINTES.json` |
 | Exécution | un seul exécutant et une seule session du connecteur ICP par essai |
 
 **Archives** : conservées hors dépôt jusqu'à validation complète du fonctionnement GitHub.
+
+**Relecture de ChatGPT du 29 décembre, demande n° 2** : le niveau orange reste à préciser tranche par tranche.

@@ -32,5 +32,5 @@ let pass=0,fail=0;const check=(id,l,ok,d)=>{ok?pass++:fail++;console.log((ok?'PA
   const rv=await I(chef).revokeMember(ag.ok,m.account,m.version);const a1=await T(membre).agir(ag.ok,{readOffers:null});
   check('F7','Parcours de l essai sur 45B : le temoin accepte le membre, puis le refuse des le retrait',er(a0)==='ok'&&er(rv)==='ok'&&er(a1)!=='ok',J([a0,er(rv),a1]));
   const n3=await comptes();check('F8','Bilan : exactement deux comptes, le chef et le membre invite',n3===n0+2n,J([n0,n3]));
- }finally{console.log(pass+' PASS, '+fail+' FAIL');await pic.tearDown();await server.stop()}
+ }finally{if(process.env.LABBAYK_FORCER_ECHEC==='1')fail++;console.log(pass+' PASS, '+fail+' FAIL');if(fail>0)process.exitCode=1;await pic.tearDown();await server.stop()}
 })().catch(e=>{console.error('ERREUR',String(e.stack||e).slice(0,900));process.exitCode=1});

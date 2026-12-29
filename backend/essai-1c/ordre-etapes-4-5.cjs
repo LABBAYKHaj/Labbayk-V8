@@ -32,5 +32,5 @@ let pass=0,fail=0;const check=(l,ok,d)=>{ok?pass++:fail++;console.log((ok?'PASS 
    if(i===1)console.log('     formes : agir refuse =',er(a1),'· terminer refuse =',er(t1),'· evenement =',ev.action,'· derniere =',JSON.stringify(d1,(k,v)=>typeof v==='bigint'?v.toString():v).slice(0,150));
   }
   check('5 trois cycles retrait/retablissement : derniere decision acceptee AVANT l evenement, premier refus APRES, preparation refusee, pas de retour apres 2 min, retablissement effectif ; delais mesures '+delais.join(' s, ')+' s (4 s simules)',tous&&delais.every(d=>d>=3.9&&d<=4.1),delais);
- }finally{console.log(pass+' PASS, '+fail+' FAIL');await pic.tearDown();await server.stop()}
+ }finally{if(process.env.LABBAYK_FORCER_ECHEC==='1')fail++;console.log(pass+' PASS, '+fail+' FAIL');if(fail>0)process.exitCode=1;await pic.tearDown();await server.stop()}
 })().catch(e=>{console.error('ERREUR',String(e.stack||e).slice(0,900));process.exitCode=1});
