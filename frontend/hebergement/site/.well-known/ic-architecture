@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "canisters": [
+    {
+      "id": "4prlh-naaaa-aaaag-azmzq-cai",
+      "name": "frontend",
+      "role": "Interface d’essai LABBAYK V8 et connexion Internet Identity"
+    },
+    {
+      "id": "ewgf4-nqaaa-aaaau-ahnba-cai",
+      "name": "registre",
+      "role": "Registre d’essai des comptes, des agences et des droits du personnel"
+    },
+    {
+      "id": "pbxds-kqaaa-aaaam-ajwca-cai",
+      "name": "temoin",
+      "role": "Service témoin pour vérifier le retrait des droits dans l’environnement d’essai"
+    }
+  ]
+}

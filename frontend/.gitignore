@@ -1,0 +1,8 @@
+node_modules/
+dist/
+preuves/
+src/registry.cjs
+inscription/Entreprise.mo
+inscription/Entreprise-45B.wasm
+reference/Temoin-43.wasm
+__pycache__/
