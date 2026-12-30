@@ -2,6 +2,7 @@ import {displayKey,readDisplay,saveDisplay,paintDisplay,openDisplay} from './aff
 import {I,seal} from './icons.js';
 import {installPrivacy,privacyLink} from './confidentialite.js';
 import {vault} from './vault.js';
+import {deviceCodes, browserHint, codeField, warning} from './rattachement.js';
 import {adminUI} from './admin.js';
 import {rightsUI} from './rights.js';
 import {team} from './team.js';
@@ -40,6 +41,7 @@ function isCurrent(p){
 }
 const ui={isCurrent,read,write,dialog,close,say,refresh,esc,btn,mainBtn,link,row,group,note,kind,dict,heading,tag,icon};
 const teamUI=team(ui),owner=settingsUI(ui),admin=adminUI(ui),rights=rightsUI(ui);
+const codes=deviceCodes({...ui,vault,connectDevice,logout,roles});
 let displayId=null;
 async function setPerson(snapshot,t){
   const key=await displayKey(snapshot);
@@ -59,6 +61,7 @@ const visitor=()=>!person?.account&&!person?.admin;
 const closedMessage='Votre compte est verrouillé. Reconnectez-vous pour continuer.';
 const offline=()=>enabled?'Connexion indisponible. Actualisez l’accès au registre.':waiting;
 function close(){
+  codes.end();
   plan=null;admin.clear();rights.clear();
   if(modal.open)modal.close();
   modal.replaceChildren();
@@ -74,7 +77,10 @@ function finish(reason=''){
   show('home',home());
   if(reason)say(reason);
 }
-vault.onLock(()=>{if(person&&!person.ii)finish(closedMessage)});
+vault.onLock(reason=>{
+  if(person&&!person.ii)finish(closedMessage);
+  else if(!person && !['release','discard'].includes(reason) && modal.open)finish(closedMessage);
+});
 function touch(){
   if(!person?.ii)return;
   if(Date.now()>=deadline||idleDeadline&&Date.now()>=idleDeadline){finish(closedMessage);return}
@@ -85,7 +91,7 @@ function touch(){
 for(const key of ['keydown','pointerdown','input','wheel'])addEventListener(key,e=>{if(e.isTrusted)touch()},{capture:true,passive:true});
 addEventListener('pagehide',()=>finish());
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(person)close();return}
+  if(document.hidden){if(person||vault.status().provisional)close();return}
   if(person?.ii)touch();
   if(person&&!busy)run(refresh);
 });
@@ -154,6 +160,7 @@ async function configure(){
   prefs=s;ready=true;vault.setIdle(s['lock.idleSeconds']);
 }
 async function inspect(){
+  check(!vault.status().provisional,'Terminez la vérification de l’accès.');
   const s=session();
   if(!s)return null;
   const [admin,account]=await Promise.all([read('myAdmin'),read('myAccount').catch(e=>{if(e.code==='notFound')return null;throw e})]);
@@ -202,21 +209,24 @@ function access(){
     privacyLink+(enabled?mainBtn('refresh','Réessayer','rotate')+row('identify','shield','Lire mon identifiant d’essai','Internet Identity uniquement, sans inscription'):mainBtn('close','Compris','check')));
   const v=vault.status();
   dialog('Se connecter',
-    (v.exists?row('unlock','lock','Ouvrir mon espace','Code secret de cet appareil'):
+    (v.pending?codes.resumeButton():'')+
+    (v.exists?row('unlock','lock','Ouvrir mon espace','Code secret de ce navigateur'):v.pending?'':
       (signupOpen()?row('signup','mobile','Créer mon compte','Avec un numéro d’essai'):'')+
        row('code','key','J’ai un code','Invitation, nouvel appareil ou rattachement'))+
-    row('ii','shield','Internet Identity','Direction, propriétaire ou identité de secours')+
+    row('ii','shield','Internet Identity','Direction ou propriétaire')+
     note('Les droits dépendent du registre Labbayk. Utilisez uniquement des données d’essai.')+privacyLink);
 }
 function unlock(){
   close();
   dialog('Ouvrir mon espace','<label>Code secret de cet appareil<input name="pin" type="password" class="digits" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="••••••" required></label>'+
-  '<small>Le code secret déverrouille votre clé sur cet appareil.</small>','unlock','Déverrouiller');
+  '<small>Utilisez le navigateur dans lequel vous avez ouvert votre compte.</small>'+
+  (vault.status().pending?codes.resumeButton():link('forgot','J’ai oublié mon code secret')),'unlock','Déverrouiller');
 }
 function deviceStart(){
   if(!ready||!enabled){access();return false}
   if(person){check(!person.ii,'Cette action est réservée aux comptes sur appareil.');return true}
   const v=vault.status();
+  if(v.pending){codes.resume();return false}
   if(v.exists){unlock();return false}
   check(v.available,'Stockage sécurisé indisponible. Utilisez un navigateur compatible.');
   return true;
@@ -232,7 +242,7 @@ function signup(){
 function enterCode(){
   if(!deviceStart())return;
   dialog('Utiliser un code','<p>Saisissez les huit caractères de votre invitation, du code pour un autre appareil ou du code de rattachement.</p>'+
-  '<label>Code à usage unique<input name="code" class="digits" spellcheck="false" autocomplete="off" autocapitalize="characters" required maxlength="11" placeholder="ABCD EFGH"></label>'+
+  codeField+
   '<small>Valable 24 heures. Les signes 0, O, 1 et I ne sont jamais utilisés.</small>'+privacyLink,'entry','Vérifier ma saisie');
 }
 function confirmDevice(request){
@@ -240,11 +250,11 @@ function confirmDevice(request){
   const n=prefs['pin.minDigits'];
   const input=(name,title)=>`<label>${esc(title)}<input type="password" name="${name}" class="digits" inputmode="numeric" required pattern="[0-9]{${n}}" minlength="${n}" maxlength="${n}" autocomplete="off" placeholder="${'•'.repeat(n)}"></label>`;
   plan={...request,create,n};
-  dialog(create?'Protéger cet appareil':code?'Valider ce code':'Confirmer le numéro',
-    (code?note('Acceptez uniquement un code attendu. Une invitation peut rattacher le compte à l’agence. Un rattachement pour appareil perdu retire tous les anciens accès.','warn'):
+  dialog(request.expected?'Choisir un nouveau code secret':create?'Protéger cet appareil':code?'Valider ce code':'Confirmer le numéro',
+    (request.expected?note('Compte nº '+request.expected+' · '+warning,'warn'):code?note('Acceptez uniquement un code attendu. Une invitation peut rattacher le compte à l’agence. Un rattachement pour appareil perdu retire tous les anciens accès.','warn'):
     '<p>Numéro d’essai <b>'+esc(request.value)+'</b>. Le numéro sera non confirmé.'+(person?.phone?' Ce changement remplace votre ancien numéro.':'')+'</p>')+
     (create?input('pin','Choisissez un code secret à '+n+' chiffres')+input('again','Confirmez ce code secret')+
-      '<small>Votre clé reste dans ce navigateur. Ajoutez un moyen de secours avant de changer d’appareil ou d’effacer le stockage.</small>':''),
+      '<small>'+esc(browserHint)+' Vérifiez votre moyen de secours avant d’effacer les données.</small>':''),
       'accept',code?'Accepter et utiliser le code':'Confirmer mon numéro');
 }
 async function commitDevice(fd){
@@ -254,11 +264,21 @@ async function commitDevice(fd){
     check(fd.get('pin')===fd.get('again'),'Les deux codes secrets ne correspondent pas.');
     await configure();
     check(req.n===prefs['pin.minDigits'],'La longueur du code a changé. Recommencez.');
+    if(req.method==='redeem'){
+      close();
+      return codes.start(fd.get('pin'),req);
+    }
     await vault.create(fd.get('pin'),{account:''},req.n);
     close();
     await connectDevice(vault.identity());
   }else close();
-  const id=await write(req.method,req.value);
+  let id;
+  try { id=await write(req.method,req.value); }
+  catch(e) {
+    if(req.method==='redeem'&&e.code==='notFound')return say('Code introuvable, expiré ou déjà utilisé. Demandez un nouveau code.');
+    if(req.method==='redeem'&&e.code==='alreadyLinked')return say('Ce navigateur ouvre déjà un compte. Pour un rattachement, verrouillez l’espace puis choisissez « J’ai oublié mon code secret ».');
+    throw e;
+  }
   await refresh('account');
   check(person?.account?.id===id,'Veuillez actualiser votre espace pour vérifier le résultat.');
   say(req.method==='redeem'?'Accès enregistré.':'Numéro d’essai enregistré.');
@@ -282,7 +302,7 @@ function dashboard(){
     (!p.ii?((!p.phone&&prefs['signup.phone']&&(p.account||signupOpen())?row('signup','mobile','Associer un numéro d’essai'):'')+row('code','key','Utiliser un code',p.account?'Rejoindre une agence':'Invitation ou rattachement')):'')+
     (kind(p.access)==='sponsored'?note('Votre agence d’origine peut rattacher ce compte tant qu’il n’a pas de moyen de secours personnel.'):'')+
     (p.account&&!p.account.recoveryReady&&kind(p.access)!=='sponsored'?note('Pensez à ajouter un moyen de secours indépendant pour ne pas perdre votre accès.','warn'):'')+'</section>';
-  const side='<section class="paper dash"><h2>Accès et sécurité</h2>'+teamUI.menu(p)+rights.menu(p)+
+  const side='<section class="paper dash"><h2>Accès et sécurité</h2>'+(!p.ii?note(browserHint):'')+teamUI.menu(p)+rights.menu(p)+
     row('principal','shield','Mon identifiant public','Valable pour cette interface d’essai')+
     row('lock','exit','Se déconnecter','Fermer cet espace sur cet appareil')+'</section>';
   return heading('Mon espace')+'<div class="two">'+main+side+'</div><div class="center-actions">'+link('refresh','Actualiser mes accès')+'</div>';
@@ -363,6 +383,9 @@ async function action(k,v){
   }
   check(ready&&enabled,offline());
   if(k==='unlock')return unlock();
+  if(k==='forgot'&&!person&&vault.status().exists)return codes.forgot();
+  if(k==='resume'&&!person&&vault.status().pending)return codes.resume();
+  if(k==='discard'&&!person&&vault.status().provisional)return codes.discardPrompt();
   if(k==='ii'&&!person){
     close();conversation=[];await signInII();return refresh('account');
   }
@@ -400,10 +423,16 @@ async function submit(id,fd){
     check(testNumber(value),'Utilisez un numéro d’essai.');
     return confirmDevice({method:'declarePhone',value});
   }
-  if(id==='entry'){
+  if(id==='resume'&&!person)return codes.continueWith(fd.get('pin'));
+  if(id==='replace'&&!person)return codes.replace();
+  if(id==='discard'&&!person)return codes.discard();
+  if(id==='entry'||id==='relink'||id==='retry'){
     const value=String(fd.get('code')).replace(/[\s-]/g,'').toUpperCase();
     check(/^[A-HJ-NP-Z2-9]{8}$/.test(value),'Entrez huit caractères, sans 0, O, 1 ni I.');
-    return confirmDevice({method:'redeem',value});
+    if(id==='retry'&&!person)return codes.resend(value);
+    const expected=id==='relink'?String(fd.get('expected')):'';
+    if(id==='relink')check(!person&&vault.status().exists&&/^[1-9][0-9]{0,4}$/.test(expected)&&Number(expected)<=20000,'Vérifiez le numéro de compte indiqué par votre chef.');
+    return confirmDevice({method:'redeem',value,expected});
   }
   if(id==='accept'){conversation=[];return commitDevice(fd)}
   check(person&&session()?.principal===person.principal,closedMessage);

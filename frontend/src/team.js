@@ -191,7 +191,7 @@ export function team({read, write, dialog, close, say, refresh, esc, mainBtn, ro
         note('Ce code annulera tout ancien code de rattachement. Son utilisation coupera immédiatement tous les anciens appareils du membre. L’opération sera journalisée.','warn'),
         'team-relink-ok','Identité contrôlée, créer le code');
       close();
-      return showCode(await write('issueRelink',m.agency,BigInt(who)),label(m)+' · '+target);
+      return showCode(await write('issueRelink',m.agency,BigInt(who)),'Rattachement · '+label(m)+' · '+target);
     }
     const phone = field('phone').replace(/\s/g,'');
     check(/^(?:\+2360{5}\d{3}|\+2370{6}\d{3})$/.test(phone), 'Utilisez uniquement un numéro fictif d’essai.');

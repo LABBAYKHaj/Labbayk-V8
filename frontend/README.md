@@ -1,4 +1,4 @@
-# Labbayk V8 · Interface Aa hors production
+# Labbayk V8 · Interface d’essai · Rattachement sur le même navigateur
 
 Évolution du paquet de contrôle 45B. Le fichier généré est verrouillé. Les destinations sont vides et la politique du navigateur interdit les connexions. Il ne s’agit pas du paquet ciblé utilisé pour l’essai réseau 1C. Le manifeste sous hebergement sert uniquement au test de séparation. Aucun script de déploiement, module serveur, compte ou sauvegarde dans cette branche.
 
@@ -13,7 +13,30 @@ Depuis frontend avec Node 24, exécuter les commandes suivantes.
 Ouvrir dist/index.html dans un navigateur. La compilation extrait 12 lectures et 15 écritures depuis la référence versionnée. La version de contrôle ne les envoie pas. Le test de reproductibilité compare le HTML à une seule empreinte SHA-256. Références successives :
 
 - 45B, version antérieure dans `7f08ff6` : `dedb2f95e9d4bc1c62fde33976729c958a7ea21561b18a6d92964db068dad428`.
-- Aa, référence candidate à relire, reproduite localement et sur GitHub Actions à partir de `af74b8e` : `a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f`.
+- Aa, référence antérieure, reproduite localement et sur GitHub Actions à partir de `af74b8e` : `a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f`.
+- Ticket nº 16, interface verrouillée `18ed38c229740b94f111c4322ad9bfbe28127a2ea62cc57f1332e9a06b56915b`, avec manifeste D4 `6b7aff1756d797d1b6dd0eb1d2fb182039b47296bc28e6d55e25559fe5f94093`.
+
+## Retrouver un accès · ticket nº 16
+
+Dans **Se connecter → Ouvrir mon espace → J’ai oublié mon code secret**, indiquer le numéro du compte et le code de rattachement remis par le chef de l’agence d’origine après vérification de l’identité. Choisir un nouveau code secret pour ce navigateur. Vérifier le compte, l’agence et le rôle avant de confirmer le remplacement. Sur un navigateur vierge, commencer par **J’ai un code**. Les comptes dotés d’un secours personnel ne relèvent plus du rattachement par l’agence. La méthode de récupération par Internet Identity reste hors des 27 méthodes de cette interface.
+
+**Avant l’envoi**, l’employé peut encore annuler. T1-R2 accepte les invitations, les ajouts d’appareil et les rattachements par la même méthode. Une invitation valide utilisée par erreur crée un autre compte et consomme le code. En cas de rattachement, le registre révoque les anciennes clés dès son acceptation. La dernière confirmation porte sur le remplacement local uniquement.
+
+**Après l’envoi**, la clé chiffrée reste à part dans le même magasin IndexedDB. L’application compare la nouvelle clé et, s’il existe, le reçu au résultat de `myAccount`. Pour remplacer un accès, elle exige aussi le numéro saisi, une version d’au moins 2, une clé unique et l’appartenance active à l’agence d’origine. Elle relit ces éléments à la confirmation. Le numéro saisi est une vérification humaine, le numéro de l’ancien coffre est illisible sans son secret. Le type de code est déduit des données relues, le registre ne le certifie pas.
+
+**Interruption ou refus**. Conserver le navigateur et les données du site. Choisir **Reprendre la vérification** et utiliser le nouveau secret. La lecture du compte précède toute nouvelle tentative. Après un refus explicite, demander un nouveau code si nécessaire. Si le résultat est inconnu et qu’aucun compte n’est visible, seul le même code peut être renvoyé, sur action explicite. Une empreinte de ce code est alors conservée dans le profil chiffré. Une fois le remplacement confirmé, il ne reste que le profil du compte. En cas de code inadapté, le chef doit vérifier les effets éventuels dans son équipe avant d’abandonner la tentative.
+
+### Contrôles locaux et essai restant
+
+Après la construction, avec Playwright et Chromium disponibles, lancer les commandes suivantes depuis `frontend`. La dernière utilise le module 45B préparé par `tests/contrat.mjs` et vérifie son empreinte avant exécution en mémoire.
+
+    CHROMIUM=/chemin/chromium python tests/test-vault.py
+    CHROMIUM=/chemin/chromium python tests/rattachement.py
+    CHROMIUM=/chemin/chromium python tests/rattachement-wasm.py
+
+Sur téléphone d’essai, après relecture et livraison distincte, utiliser un employé fictif et un second appareil déjà relié. Vérifier l’annulation avant envoi, le refus d’un code expiré, la récupération du même numéro et du même rôle, puis le refus des anciens appareils. Refaire un essai en fermant l’application avant la confirmation locale. Contrôler la reprise sans deuxième rattachement et la conservation de Aa.
+
+La CI compare toujours le paquet historique Aa + D4 aux sources de `5b9ee367f2345680862d9068df5b07407f037ddb`. Pour le reproduire manuellement, utiliser cette révision dans une copie séparée. Les empreintes ci-dessus concernent les contrôles hors ligne. La construction ciblée et la comparaison des empreintes avant installation sur l’interface d’essai restent une étape séparée.
 
 ## Affichage par compte
 
@@ -45,7 +68,7 @@ Exécuter depuis frontend avec les dépendances installées :
     npm test
     CHROMIUM=/chemin/chromium python tests/d4.py
 
-Le contrôle Aa dans `dist/` conserve son empreinte et son fichier unique. Le dossier séparé `dist-d4/` contient cinq fichiers de contrôle verrouillés, sans authentification réseau. Ne pas le publier tel quel. Les icônes reprennent le dessin vectoriel de `seal` dans `src/icons.js`, avec un fond opaque et une marge pour le masque Android. Aucun service worker ni cache applicatif. Le mode autonome vise une fenêtre sans barre d’adresse, sans promettre un accès hors connexion.
+Le contrôle dans `dist/` conserve un fichier HTML unique avec son empreinte propre. Le dossier séparé `dist-d4/` contient cinq fichiers de contrôle verrouillés, sans authentification réseau. Ne pas le publier tel quel. Les icônes reprennent le dessin vectoriel de `seal` dans `src/icons.js`, avec un fond opaque et une marge pour le masque Android. Aucun service worker ni cache applicatif. Le mode autonome vise une fenêtre sans barre d’adresse, sans promettre un accès hors connexion.
 
 ### Contrôles avant et après livraison
 
