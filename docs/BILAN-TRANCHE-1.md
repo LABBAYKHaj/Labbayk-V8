@@ -1,6 +1,6 @@
 # Bilan de la tranche 1 — Compte et agence
 
-**Projet de bilan. La tranche 1 n'est pas encore clôturée.** Le propriétaire avait demandé, le 30 décembre, de clôturer après ses essais puis après correction du point n° 13. Les essais sont faits et la correction est livrée et essayée : la clôture n'attend plus que sa décision. Rédigé par Claude, relu par ChatGPT. Environnement d'essai, données fictives. Production NO-GO.
+**Projet de bilan. La tranche 1 n'est pas encore clôturée.** Décisions du propriétaire du 30 décembre, 23 h 22 à 23 h 41 : corriger d'abord, côté interface, la version périmée après livraison, l'apparence par défaut et les détails d'affichage (ticket n° 15), puis clôturer. L'annulation d'une invitation n'est pas ajoutée au registre. La mesure sur un même sous-réseau et l'essai de panne sur le réseau sont acceptés sur le principe et renvoyés au début de la tranche 2 (ticket n° 19). Rédigé par Claude, relu par ChatGPT. Environnement d'essai, données fictives. Production NO-GO.
 
 ## Ce que la tranche devait prouver
 
