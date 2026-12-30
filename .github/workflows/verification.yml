@@ -27,6 +27,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      # Le paquet livré reste vérifié contre les sources de sa livraison,
+      # même après une évolution de l'interface sur develop.
+      - uses: actions/checkout@v4
+        with:
+          ref: 5b9ee367f2345680862d9068df5b07407f037ddb
+          path: historique
+          sparse-checkout: frontend
+          persist-credentials: false
+      - run: cp -R livraison historique/
       - run: npm ci
-        working-directory: frontend
+        working-directory: historique/frontend
       - run: node livraison/aa-d4/verifier.mjs
+        working-directory: historique
