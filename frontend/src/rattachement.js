@@ -28,7 +28,9 @@ const blocked = {
 export function deviceCodes({read, write, dialog, note, row, link, esc, refresh, say,
                              vault, connectDevice, logout, roles}) {
   const resumeButton = () => row('resume','restore','Reprendre la vérification','Avec le nouveau code secret');
+  let abandonAttempt = null;
   const end = () => {
+    abandonAttempt = null;
     if (vault.status().provisional) {
       logout();
       vault.release();
@@ -40,9 +42,29 @@ export function deviceCodes({read, write, dialog, note, row, link, esc, refresh,
       '<p>La clé provisoire est protégée dans ce navigateur. Reprenez avec le nouveau code secret, sans effacer les données.</p>' + resumeButton());
   }
   function resume() {
+    abandonAttempt = vault.prepareAbandonment();
     dialog('Reprendre la vérification',
       '<label>Nouveau code secret choisi lors de cet essai<input name="pin" type="password" class="digits" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" required></label>' +
-      '<small>Le compte sera vérifié avant tout autre envoi.</small>', 'resume', 'Vérifier mon accès');
+      '<small>Le compte sera vérifié avant tout autre envoi.</small>' +
+      link('forgot-pending','J’ai oublié ce nouveau code secret'), 'resume', 'Vérifier mon accès');
+  }
+  function abandonPrompt() {
+    dialog('Abandonner cette tentative ?',
+      '<p>La clé provisoire sera définitivement effacée de ce navigateur. Votre coffre principal, s’il existe, restera intact.</p>' +
+      note('Si le rattachement a déjà réussi, les anciens accès sont coupés. Vous risquez de perdre votre seul accès au compte. Vérifiez avec votre chef avant de continuer.','warn') +
+      '<label class="toggle">Je comprends que je peux avoir besoin d’un nouveau rattachement.<input type="checkbox" name="understood" value="yes" required></label>',
+      'abandon','Effacer la clé provisoire','resume');
+  }
+  async function abandon(fd) {
+    if (!abandonAttempt || fd.get('understood') !== 'yes') return;
+    await abandonAttempt(true);
+    end();
+    dialog('Tentative abandonnée',
+      '<p>Seule la clé provisoire a été effacée. Si le code à usage unique a déjà servi, demandez un nouveau code à votre chef.</p>' +
+      (vault.status().exists ?
+        row('forgot','restore','Recommencer le rattachement','Avec le numéro du compte et un nouveau code') +
+        row('unlock','lock','Ouvrir mon espace','Si votre ancien accès est encore valable') :
+        row('code','key','J’ai un code','Invitation, nouvel appareil ou rattachement')));
   }
   function forgot() {
     if (vault.status().pending) return resume();
@@ -155,7 +177,7 @@ export function deviceCodes({read, write, dialog, note, row, link, esc, refresh,
     await vault.prepare(pin,request.expected || '',request.n);
     return safely(async () => {
       await connectDevice(vault.identity());
-      await send(request.value);
+      await vault.withPendingLock(() => send(request.value));
     });
   }
   async function continueWith(pin) {
@@ -165,10 +187,10 @@ export function deviceCodes({read, write, dialog, note, row, link, esc, refresh,
       await verify(await lookup(),false);
     });
   }
-  const resend = value => safely(async () => {
+  const resend = value => safely(() => vault.withPendingLock(async () => {
     const account = await lookup();
     return account ? verify(account,false) : send(value);
-  });
+  }));
   const replace = () => safely(async () => {
     if (current().phase !== 'verified') throw new Error('Reprise requise');
     await verify(await lookup(),true);
@@ -183,5 +205,5 @@ export function deviceCodes({read, write, dialog, note, row, link, esc, refresh,
     await refresh('home');
     say('Tentative abandonnée.');
   }
-  return {forgot,resume,resumeButton,start,continueWith,resend,replace,discardPrompt,discard,end};
+  return {forgot,resume,resumeButton,abandonPrompt,abandon,start,continueWith,resend,replace,discardPrompt,discard,end};
 }

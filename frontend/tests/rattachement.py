@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = 'http://127.0.0.1/'
-PIN, NEW_PIN = '456789', '827364'
+PIN, NEW_PIN, RESTART_PIN = '456789', '827364', '537682'
 
 # Chaque contexte de test dispose de son propre registre fictif, persistant au
 # rechargement. Seules les identités publiques et les opérations y sont consignées.
@@ -158,7 +158,7 @@ def scenario(browser, content, label, width=360):
         ready(p)
         yield p
         assert not errors, errors
-        for pin in [PIN, NEW_PIN]:
+        for pin in [PIN, NEW_PIN, RESTART_PIN]:
             assert pin not in str(events(p)), 'Code secret communiqué au registre'
         print('OK', label, flush=True)
     except Exception:
@@ -204,7 +204,7 @@ def resume(p, pin=NEW_PIN):
     submit(p, 'resume', pin=pin)
 
 
-def confirm(p, old):
+def confirm(p, old, new_pin=NEW_PIN):
     expect(p.locator('#replace')).to_contain_text('Agence Essai')
     expect(p.locator('#replace')).to_contain_text('Commercial')
     assert key(p) == old
@@ -216,8 +216,51 @@ def confirm(p, old):
     click(p, 'lock', 'header')
     unlock(p, PIN)
     expect(p.locator('#unlock #error')).to_be_visible()
-    submit(p, 'unlock', pin=NEW_PIN)
+    submit(p, 'unlock', pin=new_pin)
     check_account(p)
+
+
+def forgotten_pending(browser, content):
+    # Même oubli après un refus et après une réponse perdue. Dans ce dernier
+    # cas, le registre a déjà coupé les anciennes clés du compte.
+    for existing, code in [(False, 'REFU2345'), (True, 'REFU2345'), (True, 'LATE2345')]:
+        label = 'Secret provisoire oublié · ' + ('coffre existant' if existing else 'navigateur vierge')
+        label += ' · réponse perdue' if code == 'LATE2345' else ' · refus'
+        with scenario(browser, content, label, 320) as p:
+            old = locked_account(p) if existing else None
+            if existing:
+                relink(p, code)
+            else:
+                first_code(p, code)
+            pending = key(p, 'en-attente')
+            assert pending and pending != old
+            sent = codes(p)
+            resume(p, '908374')
+            expect(p.locator('#resume #error')).to_be_visible()
+            click(p, 'forgot-pending', '#resume')
+            expect(p.locator('#abandon .warn')).to_be_visible()
+            click(p, 'close', 'dialog')
+            assert key(p, 'en-attente') == pending and key(p) == old
+            click(p, 'code', 'main')
+            click(p, 'forgot-pending', '#resume')
+            box = p.locator('#abandon [name=understood]')
+            assert box.evaluate('el => el.required && !el.checked && !el.checkValidity()')
+            assert not p.locator('#abandon [name=pin]').count()
+            box.check()
+            submit(p, 'abandon')
+            assert key(p, 'en-attente') is None and key(p) == old
+            assert codes(p) == sent and not p.locator('main .profile').count()
+            click(p, 'forgot' if existing else 'code', 'dialog')
+            if existing:
+                submit(p, 'relink', expected='2', code='RELK2345')
+            else:
+                submit(p, 'entry', code='ABCD2345')
+            submit(p, 'accept', pin=RESTART_PIN, again=RESTART_PIN)
+            if existing:
+                confirm(p, old, RESTART_PIN)
+            check_account(p)
+            assert key(p) != pending and key(p, 'en-attente') is None
+            assert codes(p) == sent + [['RELK2345' if existing else 'ABCD2345']]
 
 
 def run_tests(browser, content):
@@ -324,6 +367,8 @@ def run_tests(browser, content):
         assert codes(p) == [['ABCD2345'], ['RELK6789'], ['RELK6789']]
         assert key(p, 'en-attente') == pending
         confirm(p, old)
+
+    forgotten_pending(browser, content)
 
 
 if __name__ == '__main__':

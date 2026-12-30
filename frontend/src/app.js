@@ -385,6 +385,7 @@ async function action(k,v){
   if(k==='unlock')return unlock();
   if(k==='forgot'&&!person&&vault.status().exists)return codes.forgot();
   if(k==='resume'&&!person&&vault.status().pending)return codes.resume();
+  if(k==='forgot-pending'&&!person&&modal.querySelector('#resume'))return codes.abandonPrompt();
   if(k==='discard'&&!person&&vault.status().provisional)return codes.discardPrompt();
   if(k==='ii'&&!person){
     close();conversation=[];await signInII();return refresh('account');
@@ -425,6 +426,7 @@ async function submit(id,fd){
   }
   if(id==='resume'&&!person)return codes.continueWith(fd.get('pin'));
   if(id==='replace'&&!person)return codes.replace();
+  if(id==='abandon'&&!person&&modal.querySelector('#abandon'))return codes.abandon(fd);
   if(id==='discard'&&!person)return codes.discard();
   if(id==='entry'||id==='relink'||id==='retry'){
     const value=String(fd.get('code')).replace(/[\s-]/g,'').toUpperCase();

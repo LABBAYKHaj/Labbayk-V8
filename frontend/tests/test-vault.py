@@ -90,5 +90,30 @@ with sync_playwright() as pw:
     page2.wait_for_function('!v.status().unlocked',timeout=5000)
     ok('ancienne vérification fermée dans le deuxième onglet', not page2.evaluate('v.status().pending'))
     ok('remplacement atomique',val('!v.status().pending && nextId===v.identity().getPrincipal().toText() && v.profile().account==="26"'))
+    # Oubli du secret provisoire. Une confirmation vaut pour une seule
+    # révision, même si deux onglets utilisent ce navigateur.
+    val('v.lock()')
+    val('v.prepare("271828","26",6)')
+    val('v.release()')
+    val('window.abandon=v.prepareAbandonment(); void 0')
+    ok('abandon sans confirmation refusé',val('trap(()=>abandon(false))')=='stalePending')
+    page2.evaluate('v.resume("271828")')
+    page2.evaluate('v.savePending({...v.profile(),phase:"sent"})')
+    ok('ancienne confirmation refusée après modification',val('trap(()=>abandon(true))')=='stalePending')
+    ok('tentative plus récente conservée',val('v.status().pending'))
+    val('window.abandon=v.prepareAbandonment(); void 0')
+    page2.evaluate("""() => new Promise(ready => {
+        window.writing = v.withPendingLock(() => new Promise(done => {
+            window.finishWrite=done; ready();
+        }));
+    })""")
+    ok('abandon refusé pendant un envoi dans l’autre onglet',val('trap(()=>abandon(true))')=='busyPending')
+    page2.evaluate('finishWrite(); writing')
+    val('abandon(true)')
+    page2.wait_for_function('!v.status().unlocked && !v.status().pending',timeout=5000)
+    ok('aucun accès ouvert par abandon',val('!v.status().pending && !v.status().unlocked && v.status().exists'))
+    ok('confirmation non réutilisable',val('trap(()=>abandon(true))')=='stalePending')
+    val('v.unlock("739281")')
+    ok('coffre initial et identité conservés',val('nextId===v.identity().getPrincipal().toText() && v.profile().account==="26"'))
     ok('aucune tentative de sortie',not outgoing)
     browser.close()

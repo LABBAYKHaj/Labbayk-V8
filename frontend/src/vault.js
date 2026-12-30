@@ -11,7 +11,9 @@ const utf8 = new TextEncoder();
 const errors = {
   invalid: 'Vérifiez la longueur et les chiffres du code secret.',
   pin: 'Code secret incorrect ou coffre illisible. Si vous avez oublié le code, utilisez le secours personnel configuré ou demandez un code de rattachement au chef de votre agence d’origine.',
-  pendingPin: 'Code secret incorrect. Utilisez celui choisi au début de cette tentative.',
+  pendingPin: 'Code secret incorrect. Utilisez celui choisi au début de cette tentative ou choisissez « J’ai oublié ce nouveau code secret ».',
+  busyPending: 'Une opération est en cours dans un autre onglet. Attendez sa fin avant de reprendre.',
+  stalePending: 'La tentative a changé. Fermez cet écran et vérifiez votre accès. Aucune clé effacée.',
   delay: 'Trop d’essais. Attendez avant de réessayer.',
   exists: 'Une clé est déjà enregistrée dans ce navigateur.',
   empty: 'Aucune clé enregistrée dans ce navigateur.',
@@ -381,6 +383,33 @@ async function promote(account, confirmed) {
     return session(active, entry.key, entry.device, data, e, ENTRY, entry.identity);
   });
 }
+// Quand le navigateur le permet, empêcher l'abandon pendant l'envoi du
+// code dans un autre onglet, y compris entre l'appel et sa réponse.
+function withPendingLock(operation) {
+  if (!navigator.locks?.request) return operation();
+  return navigator.locks.request(DB + '/' + PENDING, {ifAvailable:true}, lock => {
+    need(lock, 'busyPending');
+    return operation();
+  });
+}
+
+// Le consentement vaut uniquement pour la tentative affichée. Aucun secret
+// n'est lu et la seule mutation permise ici est la suppression de PENDING.
+function prepareAbandonment() {
+  need(!opened && pendingRevision, 'stalePending');
+  const active = revision, pending = pendingRevision, generation = epoch;
+  return confirmed => withPendingLock(() => exclusive(async e => {
+    need(confirmed === true && !opened && e === generation, 'stalePending');
+    await transaction((row, rows) => {
+      need(!opened && e === epoch && tag(row) === pending &&
+        tag(rows[ENTRY]) === active, 'stalePending');
+      return { [PENDING]: undefined };
+    }, PENDING);
+    closeSession('discard');
+    signal('changed');
+  }));
+}
+
 async function discardPending() {
   return exclusive(async e => {
     need(checkTime() && opened.slot === PENDING, 'changed');
@@ -413,4 +442,4 @@ for (const event of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input']) 
 }
 
 function release() { if (opened?.slot === PENDING) closeSession('release'); }
-export const vault = Object.freeze({ release, init, create, unlock, update, prepare, resume, savePending, promote, discardPending, lock, status, touch, setIdle, onLock, profile, identity });
+export const vault = Object.freeze({ release, init, create, unlock, update, prepare, resume, savePending, promote, discardPending, prepareAbandonment, withPendingLock, lock, status, touch, setIdle, onLock, profile, identity });

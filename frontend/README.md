@@ -14,7 +14,8 @@ Ouvrir dist/index.html dans un navigateur. La compilation extrait 12 lectures et
 
 - 45B, version antérieure dans `7f08ff6` : `dedb2f95e9d4bc1c62fde33976729c958a7ea21561b18a6d92964db068dad428`.
 - Aa, référence antérieure, reproduite localement et sur GitHub Actions à partir de `af74b8e` : `a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f`.
-- Ticket nº 16, interface verrouillée `18ed38c229740b94f111c4322ad9bfbe28127a2ea62cc57f1332e9a06b56915b`, avec manifeste D4 `6b7aff1756d797d1b6dd0eb1d2fb182039b47296bc28e6d55e25559fe5f94093`.
+- Ticket nº 16, première relecture de `6cbf9ee`, interface verrouillée `18ed38c229740b94f111c4322ad9bfbe28127a2ea62cc57f1332e9a06b56915b`, avec manifeste D4 `6b7aff1756d797d1b6dd0eb1d2fb182039b47296bc28e6d55e25559fe5f94093`.
+- Ticket nº 16 après correction de l’oubli du secret provisoire, interface verrouillée `1db883d00e7835d17b8d4a3ebd420835844ef76b271c855fc445158d00c77574`, avec manifeste D4 `c0c2e955a63b3c8cb6a9a8d44b5352a9142969ee31e5fa7453828dde6ffc3cd2`.
 
 ## Retrouver un accès · ticket nº 16
 
@@ -26,6 +27,14 @@ Dans **Se connecter → Ouvrir mon espace → J’ai oublié mon code secret**, 
 
 **Interruption ou refus**. Conserver le navigateur et les données du site. Choisir **Reprendre la vérification** et utiliser le nouveau secret. La lecture du compte précède toute nouvelle tentative. Après un refus explicite, demander un nouveau code si nécessaire. Si le résultat est inconnu et qu’aucun compte n’est visible, seul le même code peut être renvoyé, sur action explicite. Une empreinte de ce code est alors conservée dans le profil chiffré. Une fois le remplacement confirmé, il ne reste que le profil du compte. En cas de code inadapté, le chef doit vérifier les effets éventuels dans son équipe avant d’abandonner la tentative.
 
+### Si le secret de la tentative est oublié
+
+Dans **Reprendre la vérification**, choisir **J’ai oublié ce nouveau code secret**. Fermer ou revenir en arrière conserve les deux entrées. Pour abandonner, lire l’avertissement, cocher la confirmation puis choisir **Effacer la clé provisoire**. Cette suppression ne demande aucun code secret. Elle ne déverrouille aucun compte, ne renvoie aucun code et ne modifie ni le coffre principal ni ses compteurs.
+
+**Vérifier avec le chef avant d’effacer la clé provisoire.** Le navigateur ne peut pas lire le résultat d’une tentative verrouillée. Si le registre l’a déjà acceptée, les anciens appareils peuvent être révoqués et la clé provisoire peut être le seul accès restant. L’effacement est définitif. Il faudra alors obtenir un nouveau rattachement pour le même compte. Sur un navigateur vierge, **J’ai un code** redevient accessible.
+
+La confirmation ne vaut que pour les deux révisions affichées au début de la reprise. IndexedDB les contrôle à nouveau dans la transaction de suppression. Les navigateurs disposant de Web Locks excluent aussi l’abandon pendant l’envoi d’un code dans un autre onglet.
+
 ### Contrôles locaux et essai restant
 
 Après la construction, avec Playwright et Chromium disponibles, lancer les commandes suivantes depuis `frontend`. La dernière utilise le module 45B préparé par `tests/contrat.mjs` et vérifie son empreinte avant exécution en mémoire.
@@ -34,7 +43,9 @@ Après la construction, avec Playwright et Chromium disponibles, lancer les comm
     CHROMIUM=/chemin/chromium python tests/rattachement.py
     CHROMIUM=/chemin/chromium python tests/rattachement-wasm.py
 
-Sur téléphone d’essai, après relecture et livraison distincte, utiliser un employé fictif et un second appareil déjà relié. Vérifier l’annulation avant envoi, le refus d’un code expiré, la récupération du même numéro et du même rôle, puis le refus des anciens appareils. Refaire un essai en fermant l’application avant la confirmation locale. Contrôler la reprise sans deuxième rattachement et la conservation de Aa.
+Le dixième scénario de `tests/rattachement.py` couvre l’oubli du nouveau secret après un refus avec et sans coffre existant, puis après une réponse perdue alors que le registre a traité le rattachement. `tests/test-vault.py` vérifie les confirmations périmées, les opérations entre onglets et la conservation de l’identité initiale.
+
+Sur téléphone d’essai, après relecture et livraison distincte, utiliser un employé fictif et un second appareil déjà relié. Vérifier l’annulation avant envoi, le refus d’un code expiré, la récupération du même numéro et du même rôle, puis le refus des anciens appareils. Refaire un essai en fermant l’application avant la confirmation locale. Contrôler la reprise sans deuxième rattachement et la conservation de Aa. Après un refus, oublier le secret provisoire, annuler l’abandon puis le confirmer. Vérifier la reprise avec un nouveau code remis par le chef.
 
 La CI compare toujours le paquet historique Aa + D4 aux sources de `5b9ee367f2345680862d9068df5b07407f037ddb`. Pour le reproduire manuellement, utiliser cette révision dans une copie séparée. Les empreintes ci-dessus concernent les contrôles hors ligne. La construction ciblée et la comparaison des empreintes avant installation sur l’interface d’essai restent une étape séparée.
 
