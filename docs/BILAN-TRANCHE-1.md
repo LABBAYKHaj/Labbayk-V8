@@ -23,7 +23,7 @@ Qu'une agence peut exister dans Labbayk avec son chef et son équipe, que chacun
 
 - Connexion du chef par Internet Identity, retour automatique dans Labbayk.
 - Invitation d'un employé par code, création de son code secret à l'acceptation.
-- Verrouillage et code secret.
+- Verrouillage et code secret. Le 30 décembre : le code à six chiffres ouvre, un code faux est refusé.
 - Retrait confirmé côté chef, « Accès restreint » côté employé, puis rétablissement.
 - Installation sur l'écran d'accueil et ouverture sans barre d'adresse, après la livraison Aa + D4 du 30 décembre.
 - Bouton « Aa » : taille et police modifiées dans « Mon espace ».
@@ -34,12 +34,12 @@ Qu'une agence peut exister dans Labbayk avec son chef et son équipe, que chacun
 
 ## Points ouverts
 
-Les n° 1 à 3 sont à lever avant la clôture, par les essais du propriétaire. Les autres restent à lever ou à décider.
+Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 2 non essayable, n° 3 sans retour à ce stade. Les autres restent à lever ou à décider.
 
 | N° | Réserve | Suite |
 |---|---|---|
-| 1 | **Mémorisation de « Aa » après fermeture complète de l'application : non confirmée.** Six observations sur sept au second passage | Essai de deux minutes par le propriétaire, ticket n° 9 |
-| 2 | Refus d'un code d'invitation déjà utilisé : non observé sur téléphone | Ticket n° 5 |
+| 1 | ~~Mémorisation de « Aa » après fermeture~~ **Levée le 30 décembre, 16 h 31** : le propriétaire rapporte « Aa reste », après la procédure de fermeture complète que Claude lui avait donnée. Capture jointe à Claude : taille « Standard · 100 % », police « Classique (sérif) », compte n° 1 | — |
+| 2 | Refus d'un code d'invitation déjà utilisé : **non essayable sur téléphone**, le propriétaire n'a plus les codes utilisés. Reste couvert par les seuls essais automatiques du dépôt | À décider : nouvel essai avec un code neuf, ou acceptation en l'état |
 | 3 | Sélecteur de compte : non relevé sur téléphone | Ticket n° 5 |
 | 4 | **Objectif de 5 s pour le retrait d'un droit : non démontré.** Mesuré à 6,1–6,5 s sur deux sous-réseaux | Mesure sur un même sous-réseau avant la construction de la tranche 2 |
 | 5 | Panne et reprise d'un canister : non essayées, aucun arrêt n'ayant été autorisé | À décider par le propriétaire |
