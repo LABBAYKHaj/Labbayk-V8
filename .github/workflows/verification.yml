@@ -40,3 +40,23 @@ jobs:
         working-directory: historique/frontend
       - run: node livraison/aa-d4/verifier.mjs
         working-directory: historique
+  livraison-acces-appareil:
+    # Paquet du ticket 16, comparé aux sources de sa livraison. Aucune installation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: 256d83b40f31104ce71d12fd6785d77b2067e2f7
+          path: historique-16
+          sparse-checkout: frontend
+          persist-credentials: false
+      - run: cp -R livraison historique-16/
+      - run: npm ci
+        working-directory: historique-16/frontend
+      - run: node livraison/acces-appareil/verifier.mjs
+        working-directory: historique-16
