@@ -1,4 +1,4 @@
-# Labbayk V8 · Interface d’essai · Rattachement sur le même navigateur
+# Labbayk V8 · Interface d’essai · Version, apparence et accès
 
 Évolution du paquet de contrôle 45B. Le fichier généré est verrouillé. Les destinations sont vides et la politique du navigateur interdit les connexions. Il ne s’agit pas du paquet ciblé utilisé pour l’essai réseau 1C. Le manifeste sous hebergement sert uniquement au test de séparation. Aucun script de déploiement, module serveur, compte ou sauvegarde dans cette branche.
 
@@ -16,6 +16,23 @@ Ouvrir dist/index.html dans un navigateur. La compilation extrait 12 lectures et
 - Aa, référence antérieure, reproduite localement et sur GitHub Actions à partir de `af74b8e` : `a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f`.
 - Ticket nº 16, première relecture de `6cbf9ee`, interface verrouillée `18ed38c229740b94f111c4322ad9bfbe28127a2ea62cc57f1332e9a06b56915b`, avec manifeste D4 `6b7aff1756d797d1b6dd0eb1d2fb182039b47296bc28e6d55e25559fe5f94093`.
 - Ticket nº 16 après correction de l’oubli du secret provisoire, interface verrouillée `1db883d00e7835d17b8d4a3ebd420835844ef76b271c855fc445158d00c77574`, avec manifeste D4 `c0c2e955a63b3c8cb6a9a8d44b5352a9142969ee31e5fa7453828dde6ffc3cd2`.
+- Ticket nº 15, interface verrouillée `3e22e913b7f088bd612cb77b99fd972c6c0a959688016cbc76b2dbf71c1c5ab4`, avec manifeste D4 `1893b8c3c07c905077129b55f9e7f1ae40121f107f5dd81b5c6458d6db06d9f3`.
+
+## Version et lisibilité · ticket nº 15
+
+**Page déjà ouverte.** Au démarrage et au retour au premier plan, la version connectée D4 compare son identifiant au repère public du site. Elle le vérifie aussi après restauration de la page par le navigateur et au retour de la connexion. Un lien direct vers la notice de confidentialité attend sa fermeture avant tout démarrage. Le résultat et le début de l’identifiant figurent en pied de page. Une différence fait apparaître un bandeau en haut. Un échec de lecture, une image incorrecte ou un délai de huit secondes donnent « Vérification indisponible ». La comparaison n’intervient dans aucune décision d’accès.
+
+**Recharger l’application** demande confirmation et ferme la session. Une saisie non enregistrée sera perdue si le visiteur confirme. La vérification de version seule ne recharge jamais la page. Le bouton attend la fin d’une opération ou du rattachement en attente. **Actualiser mes accès** continue de relire les droits. Ne pas effacer les données du navigateur pour recevoir une mise à jour.
+
+**Prochaine livraison d’essai.** Le générateur `packageD4` calcule les 16 premiers caractères hexadécimaux du SHA-256 de la page D4 avant insertion de la balise `labbayk-version`. Pour le HTML connecté seulement, il ajoute cette balise et un sixième fichier D4, `/version.png`. Chaque ligne de cette image monochrome de 16 × 8 pixels porte un octet et son complément. L’image utilise la permission existante pour les images du même site. Son URL comporte l’heure de la vérification pour limiter la réutilisation d’une copie périmée. Aucun identifiant de compte, code ou numéro de version local n’est envoyé. Aucun nouveau domaine, service worker ou appel Candid. Si le navigateur empêche de lire les pixels, la version reste indéterminée.
+
+Pour le paquet ciblé, inclure ensemble le HTML, le repère, le manifeste, les trois icônes, l’architecture ICP et les en-têtes. Vérifier les huit fichiers avec le comparateur de la nouvelle livraison. Côté hébergement, tester la revalidation du HTML sur `/` et `/index.html` ainsi que de `/version.png`, y compris avec un paramètre de requête. Vérifier le type `image/png`, la mise à jour, le retour arrière et une page restée en mémoire. Les versions antérieures à ce correctif ne peuvent pas s’avertir elles-mêmes. Au premier passage, recharger manuellement après avoir terminé toute saisie ou tentative.
+
+**Accès.** La mention de la clé liée à ce navigateur précède la saisie et figure sous le profil. Les chiffres zéro et un et les lettres O et I sont nommés dans l’aide et lors d’un refus de saisie. Cette exclusion concerne le code à usage unique de huit caractères, pas le code secret numérique.
+
+Le test Chromium ci-dessous simule deux livraisons et le registre, sans réseau. Il vérifie notamment la saisie pendant un changement de version, le rechargement volontaire, le refus pendant une tentative, une image manquante ou inattendue et les préférences après reconnexion.
+
+    CHROMIUM=/chemin/chromium python tests/interface15.py
 
 ## Retrouver un accès · ticket nº 16
 
@@ -51,7 +68,9 @@ La CI compare toujours le paquet historique Aa + D4 aux sources de `5b9ee367f234
 
 ## Affichage par compte
 
-Dans Mon espace, ouvrir Aa, choisir la taille et la police, puis enregistrer. Vérifier le résultat après reconnexion dans le même navigateur et l’absence de reprise sur un autre compte. Le retour au style de Labbayk retire la préférence locale. Le style collectif reste provisoire jusqu’au choix de fin de développement. La version verrouillée seule ne permet aucune connexion. Utiliser des comptes fictifs dans un banc isolé pour cette vérification.
+À titre d’essai, le visiteur et les comptes sans réglage utilisent **Classique (sérif) · Standard à 100 %**. Le navigateur utilise Georgia si elle est disponible, sinon sa police sérif locale. Aucun téléchargement de police.
+
+Dans **Mon espace → Aa**, changer la taille ou la police désactive « Utiliser le réglage par défaut ». La modification est prévisualisée, puis enregistrée uniquement par **Enregistrer**. Réactiver le réglage par défaut et enregistrer supprime la préférence de ce compte dans ce navigateur. Les choix explicites, y compris Labbayk à 100 %, restent mémorisés. Les réglages déjà enregistrés sont conservés. L’ancienne version supprimait le choix Labbayk à 100 %, impossible à distinguer aujourd’hui d’une absence de préférence.
 
 ## Vérification croisée sans déploiement
 
@@ -83,7 +102,7 @@ Le contrôle dans `dist/` conserve un fichier HTML unique avec son empreinte pro
 
 ### Contrôles avant et après livraison
 
-1. Avant toute installation, attendre la relecture croisée. Pour la future construction ciblée Aa + D4, appeler `packageD4(htmlCible)` de `d4/build.mjs` sur le HTML d’essai vérifié. Vérifier les cinq noms, types et empreintes. L’empreinte HTML ciblée doit être établie séparément, les quatre autres doivent correspondre à `d4/empreintes.json`. Ne jamais substituer le paquet local au site connecté.
+1. Avant toute installation, attendre la relecture croisée. Pour la prochaine construction ciblée, appeler `packageD4(htmlCible)` de `d4/build.mjs` sur le HTML d’essai vérifié. Vérifier les six noms, types et empreintes. Établir séparément les empreintes du HTML et du repère de version. Les quatre autres doivent correspondre à `d4/empreintes.json`. Ne jamais substituer le paquet local au site connecté.
 2. Vérifier la prise en charge des types et chemins sur l’hébergement d’essai avant de le modifier. Conserver les certificats, en-têtes, le chemin de retour Internet Identity et le fichier séparé `/.well-known/ic-architecture`. Toute politique CSP livrée en en-tête doit autoriser le manifeste et les PNG de même origine. Préparer une restauration vérifiée des anciens fichiers avant la mise à jour.
 3. Limiter la livraison à l’interface d’essai. Contrôler ensuite par HTTPS les réponses 200 et les types de la racine, de `/manifest.webmanifest` (application/manifest+json) et des trois PNG (image/png), sans substitution par le HTML. Comparer les octets aux empreintes ciblées.
 4. Sur Android, ouvrir le site d’essai en navigation normale dans Chrome. Distinguer l’ancien raccourci de l’application « Labbayk Essai ». Vérifier l’installation puis la réouverture par son icône sans barre d’adresse, la connexion, le retour d’Internet Identity et Aa après fermeture. Ne pas effacer les données du navigateur. Garder le ticket D4 ouvert jusqu’à confirmation sur téléphone.
