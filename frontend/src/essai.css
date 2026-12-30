@@ -12,6 +12,7 @@ button:disabled{cursor:not-allowed;opacity:.7}
 .status-line b{color:var(--ink)}
 .search input{flex:1}
 .search button{margin:6px 0}
+#code-hint{text-wrap:balance}
 .flow .hint{font-size:calc(14px * var(--text-scale,1));color:var(--muted)}
 .guide-list li+li{margin-top:.7em}
 .vicon{flex-shrink:0}
@@ -65,3 +66,9 @@ body[aria-busy=true] .dhead .icon{opacity:.55;cursor:progress}
   :root:is([data-text-size=large],[data-text-size=xl]) main.wrap{padding-bottom:calc(125px + env(safe-area-inset-bottom))}
 }
 @media(max-width:680px){.aa-sample{font-size:calc(14px * var(--text-scale))}}
+
+/* La mise à jour reste une action explicite, distincte du rafraîchissement des droits. */
+.version-info,.version-alert{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 14px}
+.version-info{flex-basis:100%;font-variant-numeric:tabular-nums}
+.version-info .link,.version-alert .link{font-size:inherit;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.version-alert{background:#e8f5ef;color:var(--green);border:1px solid #c2dfd1;border-radius:12px;margin-bottom:14px;padding:8px 14px;text-align:center;font-size:calc(14px * var(--text-scale,1))}

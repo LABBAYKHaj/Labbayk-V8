@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 URL = 'http://127.0.0.1/'
 PIN, NEW_PIN, RESTART_PIN = '456789', '827364', '537682'
+CODE_HINT = 'Ce code exclut les chiffres zéro et un ainsi que les lettres O et I.'
 
 # Chaque contexte de test dispose de son propre registre fictif, persistant au
 # rechargement. Seules les identités publiques et les opérations y sont consignées.
@@ -124,8 +125,13 @@ def key(p, slot="appareil"):
 
 def first_code(p, code):
     click(p, 'code', 'main')
+    expect(p.locator('#entry .note + p')).to_contain_text('huit caractères')
+    expect(p.locator('#entry .note')).to_contain_text('clé d’accès est liée à ce navigateur')
+    expect(p.locator('#entry [name=code]')).to_have_attribute('aria-describedby', 'code-hint')
+    expect(p.locator('#entry #code-hint')).to_have_text(CODE_HINT)
     submit(p, 'entry', code=code)
-    expect(p.locator('#accept')).to_contain_text('navigateur')
+    expect(p.locator('#accept p')).to_contain_text('clé de ce navigateur')
+    expect(p.locator('#accept p + label [name=pin]')).to_be_visible()
     submit(p, 'accept', pin=PIN, again=PIN)
 
 
@@ -170,7 +176,7 @@ def scenario(browser, content, label, width=360):
 
 def check_account(p):
     expect(p.locator('main .profile')).to_contain_text('Compte nº 2')
-    expect(p.locator('main')).to_contain_text('navigateur')
+    expect(p.locator('main .profile + .note')).to_contain_text('Chrome et Samsung Internet')
     expect(p.locator('main .member')).to_contain_text('Commercial')
     expect(p.locator('main .member')).to_contain_text('Agence Essai')
     assert key(p)
@@ -191,7 +197,10 @@ def unlock(p, pin):
 
 def relink(p, code, expected='2'):
     click(p, 'code', 'main')
+    expect(p.locator('#unlock .note + label')).to_contain_text('Code secret de ce navigateur')
     click(p, 'forgot', 'dialog')
+    expect(p.locator('#relink .note').first).to_contain_text('Chrome et Samsung Internet')
+    expect(p.locator('#relink #code-hint')).to_have_text(CODE_HINT)
     submit(p, 'relink', expected=expected, code=code)
     submit(p, 'accept', pin=NEW_PIN, again=NEW_PIN)
 
@@ -265,6 +274,12 @@ def forgotten_pending(browser, content):
 
 def run_tests(browser, content):
     with scenario(browser, content, 'Premier code refusé, puis invitation valide', 320) as p:
+        click(p, 'code', 'main')
+        for symbol in '0O1I':
+            submit(p, 'entry', code='ABCD234' + symbol)
+            expect(p.locator('#entry #error')).to_contain_text(CODE_HINT)
+        assert not codes(p)
+        click(p, 'close', 'dialog')
         first_code(p, 'REFU2345')
         expect(p.locator('dialog')).to_contain_text('nouveau code')
         assert key(p) is None
@@ -272,6 +287,7 @@ def run_tests(browser, content):
         assert pending
         assert codes(p) == [['REFU2345']]
         resume(p, PIN)
+        expect(p.locator('#retry #code-hint')).to_have_text(CODE_HINT)
         submit(p, 'retry', code='ABCD2345')
         check_account(p)
         assert codes(p) == [['REFU2345'], ['ABCD2345']]
