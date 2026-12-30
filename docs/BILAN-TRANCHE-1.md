@@ -34,12 +34,12 @@ Qu'une agence peut exister dans Labbayk avec son chef et son équipe, que chacun
 
 ## Points ouverts
 
-Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 2 non essayable, n° 3 levée à 16 h 42. Les autres restent à lever ou à décider.
+Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 3 levée à 16 h 42, n° 2 levée à 17 h 57 après un nouvel essai. Les autres restent à lever ou à décider.
 
 | N° | Réserve | Suite |
 |---|---|---|
 | 1 | ~~Mémorisation de « Aa » après fermeture~~ **Levée le 30 décembre, 16 h 31** : le propriétaire rapporte « Aa reste », après la procédure de fermeture complète que Claude lui avait donnée. Capture jointe à Claude : taille « Standard · 100 % », police « Classique (sérif) », compte n° 1 | — |
-| 2 | Refus d'un code d'invitation déjà utilisé : **non essayable sur téléphone**, le propriétaire n'a plus les codes utilisés. Reste couvert par les seuls essais automatiques du dépôt. À distinguer, si l'essai est refait : code déjà consommé, code expiré, compte déjà membre | À décider : nouvel essai avec un code neuf, ou acceptation en l'état |
+| 2 | ~~Refus d'un code d'invitation déjà utilisé~~ **Levée le 30 décembre, 17 h 57.** Le propriétaire a créé une invitation « Dossiers » à 16 h 53 (capture vue par Claude), l'a utilisée sans connexion : code secret à six chiffres demandé directement, sans Internet Identity, puis « compte n° 4 ». Ressaisi ensuite hors de l'appareil déjà rattaché, le même code est refusé : « déjà utilisé ou expiré », selon ses mots. Le message ne distingue pas les deux cas | — |
 | 3 | ~~Sélecteur de compte~~ **Levée le 30 décembre, 16 h 42** : le propriétaire a choisi le compte « Secour2 » sous son Internet Identity (identifiant `su4ii…`, confirmé par lui et par une troisième capture). Capture vue par Claude : « Identité connectée », aucun espace d'agence, « Les nouvelles inscriptions sont fermées », apparence par défaut alors que le compte n° 1 affichait la police sérif — les préférences sont bien propres à chaque compte | — |
 | 4 | **Objectif de 5 s pour le retrait d'un droit : non démontré.** Mesuré à 6,101–6,537 s, registre et témoin sur deux sous-réseaux ; chaque appel au témoin a pris 7 à 12 s dans cette configuration. La part due aux deux sous-réseaux n'est pas isolée | Mesure comparative sur un même sous-réseau avant la construction de la tranche 2 |
 | 5 | Panne et reprise du registre : **vérifiées en simulation locale** (PocketIC, essais R-5 et R-6 : refus pendant l'indisponibilité, retrait maintenu après mise à jour, arrêt et redémarrage) ; **non essayées sur le réseau ICP d'essai**, aucun arrêt n'ayant été autorisé | À décider par le propriétaire |
@@ -48,6 +48,7 @@ Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 2 non essay
 | 8 | Témoin : durée et plafond des préparations abandonnées | Ticket n° 4 |
 | 9 | Vérification du numéro par WhatsApp : hors essai, aucun message réel envoyé (décision A5) | Inchangé |
 | 10 | Les observations sur téléphone reposent sur le récit du propriétaire. Claude a vu deux captures du 30 décembre (préférences du compte n° 1, espace du compte « Secour2 », écran de transfert de l'administration non validé) | — |
+| 12 | Sur un appareil qui porte déjà un compte, « J'ai un code » ouvre la demande de code secret sans explication ; la notice de saisie affiche « O, O, 1 et I », le zéro ne se distinguant pas de la lettre O | Remarques d'interface, ticket n° 15 |
 | 11 | Demande du propriétaire : apparence par défaut « Classique (sérif) », « Standard · 100 % » pour tous. Il accepte que ce soit réglé plus tard | Avant la fin du pilote, côté interface |
 
 ## Leçons
