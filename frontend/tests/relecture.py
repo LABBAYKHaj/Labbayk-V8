@@ -11,7 +11,7 @@ check('node','tests/contrat.mjs',*sys.argv[1:])
 check('node','tests/wasm-check.cjs')
 check('node','inscription/verifier.cjs')
 (root/'preuves').mkdir(exist_ok=True)
-for name in ['notice','parcours-45','browser','journey','test-vault','rattachement','rattachement-wasm','rights-browser']:
+for name in ['notice','parcours-45','browser','journey','test-vault','rattachement','interface15','rattachement-wasm','rights-browser']:
     check(sys.executable,'tests/'+name+'.py')
 check(sys.executable,'tests/rights-browser.py','--reprise')
 print('Parcours locaux terminés.')

@@ -1,8 +1,9 @@
-import {displayKey,readDisplay,saveDisplay,paintDisplay,openDisplay} from './affichage.js';
+import {displayKey,readDisplay,saveDisplay,resetDisplay,paintDisplay,openDisplay} from './affichage.js';
+import {versionUI} from './version.js';
 import {I,seal} from './icons.js';
 import {installPrivacy,privacyLink} from './confidentialite.js';
 import {vault} from './vault.js';
-import {deviceCodes, browserHint, codeField, warning} from './rattachement.js';
+import {deviceCodes, browserHint, codeField, codeHint, warning} from './rattachement.js';
 import {adminUI} from './admin.js';
 import {rightsUI} from './rights.js';
 import {team} from './team.js';
@@ -41,6 +42,7 @@ function isCurrent(p){
 }
 const ui={isCurrent,read,write,dialog,close,say,refresh,esc,btn,mainBtn,link,row,group,note,kind,dict,heading,tag,icon};
 const teamUI=team(ui),owner=settingsUI(ui),admin=adminUI(ui),rights=rightsUI(ui);
+const version=versionUI(enabled);
 const codes=deviceCodes({...ui,vault,connectDevice,logout,roles});
 let displayId=null;
 async function setPerson(snapshot,t){
@@ -104,10 +106,14 @@ function show(page,content){
   const items=navItems();
   const current=a=>a===view||a==='account'&&view==='settings'?'here':'';
   const label=person?'Mon espace':'Se connecter';
+  const reload=link('reload','Recharger l’application');
+  const banner=version?'<div id="version-alert" class="version-alert" hidden><span role="status">Une mise à jour est disponible.</span>'+reload+'</div>':'';
+  const info=version?'<div class="version-info"><span id="version-status" role="status"></span><span id="version-reload">'+reload+'</span></div>':'';
   app.innerHTML=`<header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
    <div class="tools">${btn('account',I('user',17)+'<span>'+label+'</span>','btn access','',label)}${person?icon('lock','lock','Verrouiller'):''}</div></div></header>
-   <main class="wrap${page==='home'?' home-view':''}">${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}</footer></main>
+   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main>
    <nav class="bottom" aria-label="Navigation mobile">${items.map(([a,i,t])=>btn(a,I(i,19)+'<span>'+t+'</span>',current(a))).join('')}</nav>`;
+  version?.paint();
   if(page!=='assistant')window.scrollTo(0,0);
 }
 function connectionNote(){
@@ -218,8 +224,8 @@ function access(){
 }
 function unlock(){
   close();
-  dialog('Ouvrir mon espace','<label>Code secret de cet appareil<input name="pin" type="password" class="digits" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="••••••" required></label>'+
-  '<small>Utilisez le navigateur dans lequel vous avez ouvert votre compte.</small>'+
+  dialog('Ouvrir mon espace',note(browserHint)+
+  '<label>Code secret de ce navigateur<input name="pin" type="password" class="digits" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="••••••" required></label>'+
   (vault.status().pending?codes.resumeButton():link('forgot','J’ai oublié mon code secret')),'unlock','Déverrouiller');
 }
 function deviceStart(){
@@ -235,15 +241,16 @@ function signup(){
   if(!deviceStart())return;
   check(prefs['signup.phone']&&(person?.account||signupOpen()),'Les inscriptions par numéro sont fermées.');
   dialog(person?.account?'Mon numéro d’essai':'Créer mon compte',
+    (!person?note(browserHint):'')+
     note('Pour cet essai, choisissez un préfixe fictif et inventez les trois derniers chiffres. Aucun message ne sera envoyé.')+
     '<label>Préfixe d’essai<select name="prefix"><option value="+23600000">Centrafrique · +236 00000</option><option value="+237000000">Cameroun · +237 000000</option></select></label>'+
     '<label>Trois derniers chiffres<input name="end" class="digits" type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required placeholder="000"></label>'+privacyLink,'phone','Continuer');
 }
 function enterCode(){
   if(!deviceStart())return;
-  dialog('Utiliser un code','<p>Saisissez les huit caractères de votre invitation, du code pour un autre appareil ou du code de rattachement.</p>'+
-  codeField+
-  '<small>Valable 24 heures. Les signes 0, O, 1 et I ne sont jamais utilisés.</small>'+privacyLink,'entry','Vérifier ma saisie');
+  dialog('Utiliser un code',(!person?note(browserHint):'')+
+    '<p>Invitation, ajout d’appareil ou rattachement. Saisissez les huit caractères du code valable 24 heures.</p>'+
+    codeField+privacyLink,'entry','Vérifier ma saisie');
 }
 function confirmDevice(request){
   const code=request.method==='redeem',create=!person;
@@ -253,8 +260,8 @@ function confirmDevice(request){
   dialog(request.expected?'Choisir un nouveau code secret':create?'Protéger cet appareil':code?'Valider ce code':'Confirmer le numéro',
     (request.expected?note('Compte nº '+request.expected+' · '+warning,'warn'):code?note('Acceptez uniquement un code attendu. Une invitation peut rattacher le compte à l’agence. Un rattachement pour appareil perdu retire tous les anciens accès.','warn'):
     '<p>Numéro d’essai <b>'+esc(request.value)+'</b>. Le numéro sera non confirmé.'+(person?.phone?' Ce changement remplace votre ancien numéro.':'')+'</p>')+
-    (create?input('pin','Choisissez un code secret à '+n+' chiffres')+input('again','Confirmez ce code secret')+
-      '<small>'+esc(browserHint)+' Vérifiez votre moyen de secours avant d’effacer les données.</small>':''),
+    (create?'<p>Votre code secret protège la clé de ce navigateur. Effacer les données du site supprime cette clé.</p>'+
+      input('pin','Choisissez un code secret à '+n+' chiffres')+input('again','Confirmez ce code secret'):''),
       'accept',code?'Accepter et utiliser le code':'Confirmer mon numéro');
 }
 async function commitDevice(fd){
@@ -289,7 +296,8 @@ function dashboard(){
   const badge=p.admin?'Propriétaire':p.account?'Compte nº '+id:'Identité connectée';
   const access={independent:'Secours personnel',sponsored:'Compte rattaché',open:'Compte libre'}[kind(p.access)];
   const level={declared:'Non confirmé',confirmed:'Confirmé par une agence',verified:'Vérifié'}[kind(p.phone?.level)];
-  const main=`<section class="paper dash"><div class="profile">${symbol('user','large')}<div class="grow"><small>${p.ii?'Internet Identity':'Clé de cet appareil'}</small><h2>${esc(badge)}</h2></div>${access?tag(access):''}</div>`+
+  const main=`<section class="paper dash"><div class="profile">${symbol('user','large')}<div class="grow"><small>${p.ii?'Internet Identity':'Clé de ce navigateur'}</small><h2>${esc(badge)}</h2></div>${access?tag(access):''}</div>`+
+    (!p.ii?note(browserHint):'')+
     btn('display','<span class="symbol aa-mark" aria-hidden="true">Aa</span><span class="grow"><b>Préférences d’affichage</b><small>Taille et police du texte</small></span>'+I('next',16),'row')+
     (p.admin?row('settings','grid','Réglages du propriétaire','Inscriptions, accès et assistance'):'')+
     (p.ii&&!p.account&&!p.admin?
@@ -302,7 +310,7 @@ function dashboard(){
     (!p.ii?((!p.phone&&prefs['signup.phone']&&(p.account||signupOpen())?row('signup','mobile','Associer un numéro d’essai'):'')+row('code','key','Utiliser un code',p.account?'Rejoindre une agence':'Invitation ou rattachement')):'')+
     (kind(p.access)==='sponsored'?note('Votre agence d’origine peut rattacher ce compte tant qu’il n’a pas de moyen de secours personnel.'):'')+
     (p.account&&!p.account.recoveryReady&&kind(p.access)!=='sponsored'?note('Pensez à ajouter un moyen de secours indépendant pour ne pas perdre votre accès.','warn'):'')+'</section>';
-  const side='<section class="paper dash"><h2>Accès et sécurité</h2>'+(!p.ii?note(browserHint):'')+teamUI.menu(p)+rights.menu(p)+
+  const side='<section class="paper dash"><h2>Accès et sécurité</h2>'+teamUI.menu(p)+rights.menu(p)+
     row('principal','shield','Mon identifiant public','Valable pour cette interface d’essai')+
     row('lock','exit','Se déconnecter','Fermer cet espace sur cet appareil')+'</section>';
   return heading('Mon espace')+'<div class="two">'+main+side+'</div><div class="center-actions">'+link('refresh','Actualiser mes accès')+'</div>';
@@ -346,7 +354,7 @@ async function ask(q){
   let a;
   if(/inscri|compte|connexion/.test(text))a=person?['Consultez votre espace pour gérer vos accès.','account','Mon espace']:
     !enabled?[waiting,'account','Modes de connexion']:
-    signupOpen()?['Choisissez un numéro d’essai, puis un code secret de '+prefs['pin.minDigits']+' chiffres pour protéger la clé de cet appareil.','signup','Créer mon compte']:
+    signupOpen()?['Choisissez un numéro d’essai, puis un code secret de '+prefs['pin.minDigits']+' chiffres pour protéger la clé de ce navigateur.','signup','Créer mon compte']:
     ['Les inscriptions par numéro sont fermées. Vous pouvez vous connecter si vous avez déjà un accès.','account','Se connecter'];
   else if(/acces|equipe|secours|perdu|appareil|telephone/.test(text))a=person?
     [person.admin?'Le registre vous donne accès aux réglages du propriétaire.':person.account?.recoveryReady?'Votre compte dispose d’un moyen de secours indépendant.':'Consultez la rubrique Accès et sécurité. Pour un appareil perdu, contactez votre agence d’origine si elle peut encore vous rattacher.','account','Mon espace']:
@@ -362,10 +370,16 @@ async function ask(q){
 async function action(k,v){
   if(k==='close')return close();
   if(k==='lock')return finish('Espace fermé.');
+  if(k==='reload'&&version&&!modal.open){
+    if(vault.status().pending)return say('Terminez la vérification en attente avant de recharger.');
+    return dialog('Recharger l’application ?',
+      '<p>Votre session se fermera et les saisies non enregistrées seront perdues. Vos accès enregistrés dans ce navigateur seront conservés.</p>'+
+      mainBtn('close','Annuler','','','light'),'reload','Recharger');
+  }
   if(k==='refresh')return refresh();
   if(k==='home'){conversation=[];search='';return refresh('home')}
   if(k==='account')return person?refresh('account'):access();
-  if(k==='display'&&isCurrent(person))return openDisplay(dialog,readDisplay(displayId));
+  if(k==='display'&&isCurrent(person))return openDisplay(dialog,displayId);
   if(k==='countries')return countries();
   if(k==='guide')return guide(v);
   if(k==='agencies'){search='';offset=0n;return refresh('agencies')}
@@ -405,11 +419,17 @@ async function action(k,v){
   if(k.startsWith('cfg-'))return owner.action(k,v,person);
 }
 async function submit(id,fd){
+  if(id==='reload'&&version){
+    check(!vault.status().pending,'Terminez la vérification en attente avant de recharger.');
+    location.reload();
+    return;
+  }
   if(id==='displayForm'){
     check(isCurrent(person),closedMessage);
     const choice={size:fd.get('size'),font:fd.get('font')};
-    check(saveDisplay(displayId,choice),'Enregistrement impossible. Vérifiez le stockage de ce navigateur.');
-    paintDisplay(document.documentElement,choice);
+    const saved=fd.get('defaults')==='yes'?resetDisplay(displayId):saveDisplay(displayId,choice);
+    check(saved,'Enregistrement impossible. Vérifiez le stockage de ce navigateur.');
+    paintDisplay(document.documentElement,readDisplay(displayId));
     close();say('Préférences enregistrées sur cet appareil.');return;
   }
   if(id==='find'){search=String(fd.get('q')||'').trim().slice(0,70);offset=0n;return refresh('agencies')}
@@ -430,7 +450,7 @@ async function submit(id,fd){
   if(id==='discard'&&!person)return codes.discard();
   if(id==='entry'||id==='relink'||id==='retry'){
     const value=String(fd.get('code')).replace(/[\s-]/g,'').toUpperCase();
-    check(/^[A-HJ-NP-Z2-9]{8}$/.test(value),'Entrez huit caractères, sans 0, O, 1 ni I.');
+    check(/^[A-HJ-NP-Z2-9]{8}$/.test(value),'Entrez huit caractères. '+codeHint);
     if(id==='retry'&&!person)return codes.resend(value);
     const expected=id==='relink'?String(fd.get('expected')):'';
     if(id==='relink')check(!person&&vault.status().exists&&/^[1-9][0-9]{0,4}$/.test(expected)&&Number(expected)<=20000,'Vérifiez le numéro de compte indiqué par votre chef.');
@@ -481,6 +501,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;run(()=>submit(f.id,new FormData(f)))});
 if(self===top){
+  paintDisplay(document.documentElement,readDisplay(null));
   show('home',home());
-  installPrivacy(enabled,()=>{if(enabled)run(async()=>{await vault.init();await refresh('home')})});
+  installPrivacy(enabled,()=>{version?.start();if(enabled)run(async()=>{await vault.init();await refresh('home')})});
 }else app.textContent='Ouvrez Labbayk directement dans son propre onglet.';

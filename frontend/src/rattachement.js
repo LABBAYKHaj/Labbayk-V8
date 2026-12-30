@@ -15,8 +15,10 @@ export function checkAccess(pending, account, principal, access, memberships) {
   return {status:'relink', id, agency:member.agency, name:member.name, role:Object.keys(member.role)[0]};
 }
 
-export const browserHint = 'Votre accès est lié à ce navigateur. Chrome et Samsung Internet peuvent ouvrir des comptes différents sur le même téléphone.';
-export const codeField = '<label>Code à usage unique<input name="code" class="digits" spellcheck="false" autocomplete="off" autocapitalize="characters" required maxlength="11" placeholder="ABCD EFGH"></label>';
+export const browserHint = 'Votre clé d’accès est liée à ce navigateur. Chrome et Samsung Internet peuvent ouvrir des comptes différents sur le même téléphone.';
+export const codeHint = 'Ce code exclut les chiffres zéro et un ainsi que les lettres O et I.';
+export const codeField = '<label>Code à usage unique<input name="code" class="digits" aria-describedby="code-hint" spellcheck="false" autocomplete="off" autocapitalize="characters" required maxlength="11" placeholder="ABCD EFGH"></label>' +
+  '<small id="code-hint">'+codeHint+'</small>';
 export const warning = 'Utilisez uniquement le code de rattachement donné par votre chef. Une invitation utilisée ici créerait un autre compte et serait consommée. Un rattachement accepté coupe les anciens accès dès l’envoi.';
 const blocked = {
   invitation:'Une invitation a créé un nouveau compte et a été consommée. Signalez-le au chef pour qu’il vérifie ce nouveau membre.',
@@ -44,6 +46,7 @@ export function deviceCodes({read, write, dialog, note, row, link, esc, refresh,
   function resume() {
     abandonAttempt = vault.prepareAbandonment();
     dialog('Reprendre la vérification',
+      '<p>La clé provisoire de cet essai est enregistrée dans ce navigateur.</p>' +
       '<label>Nouveau code secret choisi lors de cet essai<input name="pin" type="password" class="digits" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" required></label>' +
       '<small>Le compte sera vérifié avant tout autre envoi.</small>' +
       link('forgot-pending','J’ai oublié ce nouveau code secret'), 'resume', 'Vérifier mon accès');
@@ -69,6 +72,7 @@ export function deviceCodes({read, write, dialog, note, row, link, esc, refresh,
   function forgot() {
     if (vault.status().pending) return resume();
     dialog('J’ai oublié mon code secret',
+      note(browserHint) +
       '<p>Demandez au chef de votre agence d’origine votre numéro de compte et un code de rattachement valable 24 heures.</p>' +
       '<label>Numéro du compte à retrouver<input name="expected" inputmode="numeric" pattern="[1-9][0-9]{0,4}" maxlength="5" required placeholder="Ex. 3"></label>' +
       codeField + note('Si vous avez déjà enregistré un secours personnel Internet Identity, l’agence ne peut plus vous rattacher. La reprise par cette identité n’est pas disponible dans cette interface d’essai.'),
