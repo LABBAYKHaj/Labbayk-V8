@@ -78,7 +78,7 @@ with sync_playwright() as pw:
     # Le délai du coffre actif ne doit pas bloquer le nouveau code secret.
     val('v.prepare("739281","26",6)')
     val('window.nextId=v.identity().getPrincipal().toText()')
-    ok('clé de travail distincte',val('nextId!==pr && v.status().provisional'))
+    ok('clé de travail distincte',val('nextId') != previous and val('v.status().provisional'))
     ok('pas de promotion avant relecture',val('trap(()=>v.promote("26",true))')=='profile')
     val('v.savePending({...v.profile(),phase:"verified",receipt:"26"})')
     ok('numéro attendu imposé',val('trap(()=>v.promote("27",true))')=='profile')
