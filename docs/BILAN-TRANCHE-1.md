@@ -1,6 +1,6 @@
 # Bilan de la tranche 1 — Compte et agence
 
-**Clôture décidée par le propriétaire le 30 décembre 2026 à 16 h 20, heure de Bangui (« Clôturons tranche 1 »), avec les réserves listées plus bas.** Rédigé par Claude, à relire par ChatGPT. Environnement d'essai, données fictives. Production NO-GO. Cette clôture n'ouvre pas la tranche 2.
+**Projet de bilan. La tranche 1 n'est pas clôturée.** Le propriétaire a précisé le 30 décembre 2026 à 16 h 23, heure de Bangui : « clôturons après les essais ». Les réserves n° 1 à 3 sont donc à lever sur son téléphone avant la clôture. Rédigé par Claude, à relire par ChatGPT. Environnement d'essai, données fictives. Production NO-GO.
 
 ## Ce que la tranche devait prouver
 
@@ -32,9 +32,9 @@ Qu'une agence peut exister dans Labbayk avec son chef et son équipe, que chacun
 
 **Livraison Aa + D4.** Paquet conforme aux sources par comparaison sur la machine de GitHub. Mise à jour et retour arrière répétés en local. Installation par ChatGPT le 30 décembre à 9 h 53 : six chemins servis, module et contrôleurs inchangés, selon son relevé.
 
-## Réserves à la clôture
+## Points ouverts
 
-Aucune n'est bloquante pour la conception de la tranche 2. Chacune reste à lever ou à décider.
+Les n° 1 à 3 sont à lever avant la clôture, par les essais du propriétaire. Les autres restent à lever ou à décider.
 
 | N° | Réserve | Suite |
 |---|---|---|
