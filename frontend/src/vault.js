@@ -6,10 +6,14 @@ import { Ed25519PublicKey } from '@icp-sdk/core/identity';
 const DB = 'labbayk-essai-appareil-v1';
 const STORE = 'coffre';
 const ENTRY = 'appareil';
+const PENDING = 'en-attente';
 const utf8 = new TextEncoder();
 const errors = {
   invalid: 'Vérifiez la longueur et les chiffres du code secret.',
-  pin: 'Code secret incorrect ou coffre illisible.',
+  pin: 'Code secret incorrect ou coffre illisible. Si vous avez oublié le code, utilisez le secours personnel configuré ou demandez un code de rattachement au chef de votre agence d’origine.',
+  pendingPin: 'Code secret incorrect. Utilisez celui choisi au début de cette tentative ou choisissez « J’ai oublié ce nouveau code secret ».',
+  busyPending: 'Une opération est en cours dans un autre onglet. Attendez sa fin avant de reprendre.',
+  stalePending: 'La tentative a changé. Fermez cet écran et vérifiez votre accès. Aucune clé effacée.',
   delay: 'Trop d’essais. Attendez avant de réessayer.',
   exists: 'Une clé est déjà enregistrée dans ce navigateur.',
   empty: 'Aucune clé enregistrée dans ce navigateur.',
@@ -26,6 +30,7 @@ const remaining = () => Math.max(0, until - Date.now());
 
 let dbPromise, channel, timer;
 let unavailable = 'unsupported', revision = null, until = 0;
+let pendingRevision = null;
 let opened = null, epoch = 0, working = false;
 let idleMs = 300000, lastTime = 0, lastTick = 0;
 const subscribers = new Set();
@@ -76,7 +81,9 @@ function onLock(cb) {
   return () => subscribers.delete(cb);
 }
 function status() {
-  return { exists: revision !== null, unlocked: checkTime(), remainingMs: remaining(), available: !unavailable };
+  const unlocked = checkTime();
+  return { exists: revision !== null, pending: pendingRevision !== null,
+    provisional: unlocked && opened.slot === PENDING, unlocked, remainingMs: remaining(), available: !unavailable };
 }
 function profile() {
   return checkTime() ? structuredClone(opened.data) : null;
@@ -149,36 +156,47 @@ function db() {
   });
   return dbPromise;
 }
-// Le délai et les compteurs sont vérifiés dans la même transaction entre onglets.
-async function transaction(change) {
+// Deux entrées dans le même magasin v1. Chaque mutation relit les deux
+// sous le même verrou IndexedDB, y compris entre onglets. Le format du
+// coffre principal et ses compteurs ne changent pas pendant la reprise.
+async function transaction(change, slot = ENTRY) {
   const connection = await db();
   return new Promise((resolve, reject) => {
-    let result, problem, tx;
+    let rows, problem, tx;
     try {
       tx = connection.transaction(STORE, change ? 'readwrite' : 'readonly');
       const store = tx.objectStore(STORE);
-      const request = store.get(ENTRY);
-      request.onsuccess = () => {
+      const active = store.get(ENTRY);
+      const pending = store.get(PENDING);
+      pending.onsuccess = () => {
         try {
-          const old = request.result;
-          validate(old);
-          result = change ? change(old) : old;
-          if (change) {
-            need(result, 'storage');
-            validate(result);
-            store.put(result, ENTRY);
+          rows = { [ENTRY]: active.result, [PENDING]: pending.result };
+          validate(rows[ENTRY]);
+          if (slot === PENDING) validate(rows[PENDING]);
+          if (!change) return;
+          const changes = change(rows[slot], rows);
+          for (const [name, next] of Object.entries(changes)) {
+            if (name === PENDING && next === undefined) store.delete(PENDING);
+            else {
+              need(next, 'storage');
+              validate(next);
+              store.put(next, name);
+            }
+            rows[name] = next;
           }
         } catch (err) { problem = err; tx.abort(); }
       };
       tx.oncomplete = () => {
-        revision = tag(result);
-        until = result?.until || 0;
-        resolve(result);
+        revision = tag(rows[ENTRY]);
+        pendingRevision = tag(rows[PENDING]);
+        until = rows[ENTRY]?.until || 0;
+        resolve(rows[slot]);
       };
       tx.onabort = () => reject(problem || fail('storage'));
     } catch { reject(fail('storage')); }
   });
 }
+const currentTag = slot => slot === ENTRY ? revision : pendingRevision;
 async function init() {
   if (!globalThis.crypto?.subtle || typeof globalThis.structuredClone !== 'function') {
     unavailable = 'unsupported';
@@ -186,9 +204,9 @@ async function init() {
     return status();
   }
   try {
-    const row = await transaction();
+    await transaction();
     unavailable = '';
-    if (opened && tag(row) !== opened.tag) closeSession('changed');
+    if (opened && currentTag(opened.slot) !== opened.tag) closeSession('changed');
   } catch {
     unavailable = 'storage';
     closeSession('unavailable');
@@ -249,19 +267,27 @@ async function openDevice(key, row) {
   try { return await crypto.subtle.importKey('pkcs8', bytes, 'Ed25519', false, ['sign']); }
   finally { bytes.fill(0); }
 }
-function session(row, key, device, data, e, signer = new DeviceIdentity(row.pub, e)) {
-  need(e === epoch && revision === tag(row), 'changed');
-  opened = { tag: tag(row), key, device, data, identity: signer };
+function session(row, key, device, data, e, slot, signer = new DeviceIdentity(row.pub, e)) {
+  need(e === epoch && currentTag(slot) === tag(row), 'changed');
+  opened = { slot, pub: row.pub, revision: row.rev, tag: tag(row), key, device, data, identity: signer };
   lastTime = Date.now();
   lastTick = performance.now();
   schedule();
   return profile();
 }
-async function create(pin, data, digits = 6) {
+const create = (pin, data, digits = 6) => createEntry(pin, data, digits, ENTRY);
+const prepare = (pin, expected, digits) => createEntry(pin, {expected, phase:'ready'}, digits, PENDING);
+async function createEntry(pin, data, digits, slot) {
   checkPin(pin);
   need(Number.isInteger(digits) && pin.length === digits, 'invalid');
   return exclusive(async e => {
-    need(!revision, 'exists');
+    need(!opened && !pendingRevision, 'exists');
+    const base = revision;
+    if (slot === ENTRY) need(!base, 'exists');
+    else {
+      need(base ? /^[1-9][0-9]{0,4}$/.test(data.expected) : data.expected === '', 'changed');
+      data.base = base;
+    }
     const salt = random(16);
     const key = await derive(pin, salt);
     pin = null;
@@ -271,22 +297,24 @@ async function create(pin, data, digits = 6) {
     const info = await seal(key, pub, 'profile/1', bytes);
     const row = { v: 1, rev: 1, salt, pub, device, info, errors: 0, until: 0 };
     const signingKey = await openDevice(key, row);
-    await transaction(current => {
-      need(e === epoch, 'changed');
-      need(!current, 'exists');
-      return row;
-    });
+    await transaction((current, rows) => {
+      need(e === epoch && tag(rows[ENTRY]) === base, 'changed');
+      need(!current && !rows[PENDING], 'exists');
+      return { [slot]: row };
+    }, slot);
     signal('changed');
-    return session(row, key, signingKey, snap, e);
+    return session(row, key, signingKey, snap, e, slot);
   });
 }
-async function unlock(pin) {
+const unlock = pin => unlockEntry(pin, ENTRY);
+const resume = pin => unlockEntry(pin, PENDING);
+async function unlockEntry(pin, slot) {
   checkPin(pin);
   return exclusive(async e => {
     need(!opened, 'changed');
-    const row = await transaction();
+    const row = await transaction(null, slot);
     need(row, 'empty');
-    need(!remaining(), 'delay');
+    need(row.until <= Date.now(), 'delay');
     need(e === epoch, 'changed');
     const key = await derive(pin, row.salt);
     pin = null;
@@ -306,28 +334,93 @@ async function unlock(pin) {
       need(current.until <= now, 'delay');
       const count = ok ? 0 : current.errors + 1;
       const wait = count < 3 ? 0 : Math.min(900000, 30000 * 2 ** Math.min(count - 3, 5));
-      return { ...current, errors: count, until: wait ? now + wait : 0 };
-    });
+      return { [slot]: { ...current, errors: count, until: wait ? now + wait : 0 } };
+    }, slot);
     signal('attempt');
-    if (!ok) throw fail(remaining() ? 'delay' : 'pin');
-    return session(fresh, key, device, data, e);
+    if (!ok) throw fail(fresh.until ? 'delay' : slot === PENDING ? 'pendingPin' : 'pin');
+    return session(fresh, key, device, data, e, slot);
   });
 }
-async function update(data) {
+const update = data => updateEntry(data, ENTRY);
+const savePending = data => updateEntry(data, PENDING);
+async function updateEntry(data, slot) {
   return exclusive(async e => {
     need(checkTime(), 'changed');
     const entry = opened;
-    const row = await transaction();
+    need(entry.slot === slot, 'changed');
+    if (slot === PENDING) need(data.base === entry.data.base && data.expected === entry.data.expected, 'changed');
+    const row = await transaction(null, slot);
     need(tag(row) === entry.tag, 'changed');
     const bytes = packed(data);
     const snap = JSON.parse(new TextDecoder().decode(bytes));
     const info = await seal(entry.key, row.pub, 'profile/' + (row.rev + 1), bytes);
     const next = await transaction(current => {
       need(checkTime() && e === epoch && tag(current) === entry.tag, 'changed');
-      return { ...current, info, rev: current.rev + 1 };
+      return { [slot]: { ...current, info, rev: current.rev + 1 } };
+    }, slot);
+    signal('changed');
+    return session(next, entry.key, entry.device, snap, e, slot, entry.identity);
+  });
+}
+
+// L'identité provisoire ne devient l'accès courant qu'après la relecture
+// du registre et, si un coffre existe, la confirmation explicite du membre.
+async function promote(account, confirmed) {
+  return exclusive(async e => {
+    need(checkTime() && opened.slot === PENDING, 'changed');
+    const entry = opened, {base, expected, phase, receipt} = entry.data;
+    need(phase === 'verified' && account === receipt && !!account, 'profile');
+    need(base ? confirmed === true && expected === account : base === null && expected === '', 'changed');
+    const data = {account};
+    const rev = entry.revision + 1;
+    const info = await seal(entry.key, entry.pub, 'profile/' + rev, packed(data));
+    const active = await transaction((current, rows) => {
+      need(checkTime() && e === epoch && tag(current) === base &&
+        tag(rows[PENDING]) === entry.tag, 'changed');
+      return { [ENTRY]: { ...rows[PENDING], info, rev }, [PENDING]: undefined };
     });
     signal('changed');
-    return session(next, entry.key, entry.device, snap, e, entry.identity);
+    return session(active, entry.key, entry.device, data, e, ENTRY, entry.identity);
+  });
+}
+// Quand le navigateur le permet, empêcher l'abandon pendant l'envoi du
+// code dans un autre onglet, y compris entre l'appel et sa réponse.
+function withPendingLock(operation) {
+  if (!navigator.locks?.request) return operation();
+  return navigator.locks.request(DB + '/' + PENDING, {ifAvailable:true}, lock => {
+    need(lock, 'busyPending');
+    return operation();
+  });
+}
+
+// Le consentement vaut uniquement pour la tentative affichée. Aucun secret
+// n'est lu et la seule mutation permise ici est la suppression de PENDING.
+function prepareAbandonment() {
+  need(!opened && pendingRevision, 'stalePending');
+  const active = revision, pending = pendingRevision, generation = epoch;
+  return confirmed => withPendingLock(() => exclusive(async e => {
+    need(confirmed === true && !opened && e === generation, 'stalePending');
+    await transaction((row, rows) => {
+      need(!opened && e === epoch && tag(row) === pending &&
+        tag(rows[ENTRY]) === active, 'stalePending');
+      return { [PENDING]: undefined };
+    }, PENDING);
+    closeSession('discard');
+    signal('changed');
+  }));
+}
+
+async function discardPending() {
+  return exclusive(async e => {
+    need(checkTime() && opened.slot === PENDING, 'changed');
+    const entry = opened;
+    need(['ready', 'refused', 'blocked'].includes(entry.data.phase), 'changed');
+    await transaction(row => {
+      need(checkTime() && e === epoch && tag(row) === entry.tag, 'changed');
+      return { [PENDING]: undefined };
+    }, PENDING);
+    closeSession('discard');
+    signal('changed');
   });
 }
 
@@ -348,4 +441,5 @@ for (const event of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'input']) 
   addEventListener(event, e => { if (e.isTrusted) touch(); }, { capture: true, passive: true });
 }
 
-export const vault = Object.freeze({ init, create, unlock, update, lock, status, touch, setIdle, onLock, profile, identity });
+function release() { if (opened?.slot === PENDING) closeSession('release'); }
+export const vault = Object.freeze({ release, init, create, unlock, update, prepare, resume, savePending, promote, discardPending, prepareAbandonment, withPendingLock, lock, status, touch, setIdle, onLock, profile, identity });

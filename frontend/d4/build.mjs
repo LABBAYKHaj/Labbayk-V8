@@ -28,8 +28,8 @@ export function packageD4(html){
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const html=readFileSync('dist/index.html','utf8');
-  if(!html.includes("connect-src 'none'") || hash(html)!=='a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f')
-    throw Error('Référence Aa verrouillée attendue');
+  if(!html.includes("connect-src 'none'") || hash(html)!=='1db883d00e7835d17b8d4a3ebd420835844ef76b271c855fc445158d00c77574')
+    throw Error('Référence verrouillée du ticket 16 attendue');
   const entries=packageD4(html);
   mkdirSync('dist-d4',{recursive:true});
   for(const item of entries){
