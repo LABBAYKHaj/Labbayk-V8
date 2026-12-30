@@ -60,3 +60,23 @@ jobs:
         working-directory: historique-16/frontend
       - run: node livraison/acces-appareil/verifier.mjs
         working-directory: historique-16
+  livraison-version-affichage:
+    # Paquet du ticket 15, comparé aux sources de sa livraison. Aucune installation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          ref: a9f03442e9fa69213fe63c6b31b13c3e18eff9f0
+          path: historique-15
+          sparse-checkout: frontend
+          persist-credentials: false
+      - run: cp -R livraison historique-15/
+      - run: npm ci
+        working-directory: historique-15/frontend
+      - run: node livraison/version-affichage/verifier.mjs
+        working-directory: historique-15
