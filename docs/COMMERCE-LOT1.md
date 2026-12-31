@@ -15,34 +15,47 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 | Numéros d'option | Attribués une fois par offre ; un numéro retiré ne ressert pas |
 | Forme, vérifiée à chaque écriture | Dates réelles du calendrier, aller avant retour ; prix unique ou un prix par type de chambre de 2 à 8 lits ; détail par rubrique égal au prix ; deux hôtels au plus par option, dans deux villes ; jamais l'hôtel d'un autre vendeur |
 | Publication, reprise, modification d'une offre publiée | Hajj : agence agréée, forfait, catégorie, paire d'hôtels par option. Forfait : deux dates. **Forfait Omra : détail par rubrique obligatoire pour chaque prix.** Hébergement : un hôtel au moins. Prestataire : ses rubriques agréées, jamais le Hajj. Hôtels actifs. Acompte au plus égal au plus petit prix |
-| Blocage (règle du propriétaire, 17 h 16) | Une offre bloquée est figée : le vendeur ne la modifie pas. Débloquée, elle repasse en **brouillon** ; le vendeur corrige puis republie lui-même |
+| Blocage (règle du propriétaire, 17 h 16) | Une offre bloquée est figée : le vendeur ne la modifie pas et ne règle plus ses places. Débloquée, elle repasse en **brouillon** ; le vendeur corrige puis republie lui-même |
 | Catalogue | Une offre est visible si elle est publiée, si son agence est active au registre (dernière observation), et, pour le Hajj, si l'agrément tient toujours. Retirer l'agrément (règle du propriétaire, 17 h 16) ou désactiver un prestataire la retire aussitôt, sans toucher à son état ; l'agrément rendu, elle reparaît sans nouvelle publication |
 | Hôtel public | Seulement s'il est cité par une offre visible. Un hôtel cité par une offre publiée ne peut pas être désactivé ; un hôtel cité ne change pas de ville |
 | Relecture du registre | Toutes les 20 secondes, et aussitôt après la première publication d'une agence. L'état est daté du départ de la relecture ou de l'heure du registre, la plus ancienne des deux. 60 secondes ou plus : toutes les lectures publiques rendent `unavailable` |
 | `hello` | Vaut 60 secondes pour l'appelant. Seuls un compte ou le propriétaire sont retenus |
-| Prix fermés (`public.prices` à 0) | Masqués au visiteur ; visibles d'un compte reconnu par `hello`. **Lecture du réglage à confirmer par ChatGPT** |
+| Prix fermés (`public.prices` à 0) | Masqués au visiteur ; visibles d'un compte reconnu par `hello`. Lecture du réglage confirmée par ChatGPT |
 | `registryFailures` | Nombre de relectures en échec de suite ; remis à zéro par une relecture réussie |
-| Nouveaux réglages du propriétaire | `places.max` (départ 10 000) : plus grand nombre de places accepté pour un hôtel d'une offre. `photoBytes.perSeller` (départ 30 Mo) et `photoBytes.total` (départ 500 Mo) : poids des photos d'un vendeur et du service entier. **Valeurs de départ à confirmer par le propriétaire avant toute installation** |
+| Nouveaux réglages du propriétaire | `places.max` (départ 10 000) : plus grand nombre de places accepté pour un hôtel d'une offre. `photoBytes.perSeller` (départ 30 Mo) et `photoBytes.total` (départ 500 Mo) : poids des photos d'un vendeur et du service entier. Les deux plafonds de photos sont confirmés par le propriétaire (31 décembre 2026, 19 h 09) |
 | Agrément Hajj | Refusé sur un numéro d'agence que le registre ne connaît pas ; le droit du propriétaire et l'existence de l'agence sont lus ensemble |
-| Prestataire | Rubriques sans doublon ; il ne prépare des hôtels que s'il est agréé pour l'hébergement |
+| Prestataire | Rubriques sans doublon ; il ne crée, ne modifie, ne réactive un hôtel et n'y ajoute une photo que s'il est agréé pour l'hébergement. Si cette rubrique lui est retirée, il peut encore désactiver un hôtel et retirer une photo |
+| Fiche privée du vendeur | Elle porte les moyens de paiement. Pour une agence, l'état est lu au registre d'abord et le droit en dernier ; une agence vue inactive par l'une des deux lectures n'a pas de fiche. La liste brève de sûreté reste ouverte |
+| Plafond des places | Relu après l'attente du registre, juste avant l'écriture |
 | Photos | Les premiers octets doivent correspondre au type annoncé (JPEG, PNG, WebP). Ce n'est pas un décodage de l'image |
 | Numéro inconnu | Pour un vendeur, un numéro d'hôtel ou d'offre inconnu donne la même réponse que l'objet d'un autre |
 | Décision du registre | Refusée à l'instant exact de son expiration |
 
 ## Preuves, en local
 
-- `node essais/commerce-lot1.cjs` : 65 contrôles (étape 1 et réserves de la contre-relecture).
-- `node essais/commerce-lot1-offres.cjs` : 71 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
-- `node essais/commerce-lot1-fautif.cjs` : 39 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
+- `node essais/commerce-lot1.cjs` : 68 contrôles (étape 1 et réserves des contre-relectures).
+- `node essais/commerce-lot1-offres.cjs` : 77 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
+- `node essais/commerce-lot1-attente.cjs` : 10 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses.
+- `node essais/commerce-lot1-fautif.cjs` : 45 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
+
+## Contre-relecture de ChatGPT du 31 décembre, 19 h 12 : cinq observations
+
+| Observation | Suite | Preuve |
+|---|---|---|
+| 1. Fiche privée rendue avec les moyens de paiement alors que l'agence est suspendue entre les deux lectures du registre | Corrigé | F-1, F-2 ; reproduit sur l'ancien code avec le registre factice |
+| 2. Prestataire agréé sur un numéro de compte inconnu | **Ouvert** : demande une lecture `accountExists` au registre, dans une demande de fusion séparée | — |
+| 3. Rubrique hébergement retirée : hôtels encore modifiables | Corrigé | C-41c, C-41d, C-41e |
+| 4. Plafond des places abaissé pendant l'attente | Corrigé | D-57b ; reproduit sur l'ancien code entre deux canisters réels |
+| 5. Places réglables sur une offre bloquée | Corrigé | D-35b |
 
 ## Ce qui n'est pas prouvé
 
-- **Réponse du registre arrivée dans le désordre** et **suspension d'une agence pendant une relecture** : la garde existe dans le code, mais aucun essai ne la fait jouer. Il faut un registre factice qui retarde ses réponses ; prévu avant la clôture du lot.
-- **Droit retiré pendant l'attente du registre** : même besoin. L'effet immédiat d'un retrait entre deux appels est prouvé.
+- **Droit retiré pendant l'attente du registre**, pour une écriture : après la décision du registre, une écriture ne fait plus aucune attente ; ce point est lu dans le code, sans essai dédié. Pour la fiche privée, il est prouvé (F-1).
+- **Réponse du registre arrivée dans le désordre** : prouvé avec le registre factice (F-6, F-7). **Suspension pendant une relecture** : prouvé pour une suspension survenue juste après la réponse (F-9) ; l'agence reste alors visible au plus jusqu'à la relecture suivante, 20 secondes.
 - La limite de 60 secondes est encadrée à une milliseconde près (l'horloge d'essai ne se règle pas plus finement).
 - Coût au repos de la relecture (trois par minute) : non mesuré. À mesurer sur le réseau d'essai, après accord du propriétaire.
 - Date de départ déjà passée : non contrôlée à la publication.
-- `setProvider` accepte un numéro de compte que le registre ne connaît pas encore : le registre n'offre pas de lecture « ce compte existe-t-il » aux services. Proposition, à part et non construite : une lecture `accountExists` dans une révision du registre.
+- `setProvider` accepte un numéro de compte que le registre ne connaît pas encore (observation 2 ci-dessus).
 - Registre en reprise après restauration : non essayé avec Commerce (une reprise exige un registre vierge, donc sans service enregistré).
 - Les listes parcourent toutes les offres : acceptable au pilote, à revoir pour l'échelle.
 
@@ -52,4 +65,4 @@ Deux nombres de départ **confirmés par le propriétaire le 31 décembre 2026 �
 
 ## Reste à faire avant la clôture du lot
 
-Registre factice et ses trois essais ; revue de sécurité du service, constats classés et marqués prouvé ou lu ; relecture de ChatGPT.
+Lecture `accountExists` du registre (demande séparée) puis contrôle d'existence dans `setProvider` ; revue de sécurité du service, constats classés et marqués prouvé ou lu ; relecture de ChatGPT.

@@ -114,6 +114,17 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('C-41','Prestataire desactive : refuse',code(await C(prov.key).createHotel(sP,'p3',hotel)),'suspended');
   ok(await C(admin).setProvider(prov.account,2n,'Prestataire Essai',[{lodging:null}],true));
   test('C-41b','Prestataire retabli : il agit de nouveau, et la cle refusee pendant la desactivation aboutit',code(await C(prov.key).createHotel(sP,'p3',hotel)),'ok');
+  // ----- Rubrique hebergement retiree a un prestataire deja actif -----
+  const hp=async()=>ok(await C(prov.key).sellerHotels(sP,0n,10n)).items[0];let HP=await hp();
+  ok(await C(prov.key).addHotelPhoto(HP.id,HP.version,'image/jpeg',jpg));HP=await hp();const aboutHP=HP.about;
+  ok(await C(admin).setProvider(prov.account,3n,'Prestataire Essai',[{visa:null}],true));
+  const sansHeb=[code(await C(prov.key).updateHotel(HP.id,HP.version,{...hotel,about:'apres le retrait de la rubrique'})),code(await C(prov.key).addHotelPhoto(HP.id,HP.version,'image/jpeg',jpg)),code(await C(prov.key).createHotel(sP,'p4',hotel))];
+  const retraits=[code(await C(prov.key).removeHotelPhoto(HP.id,HP.version,0n))];HP=await hp();retraits.push(code(await C(prov.key).setHotelActive(HP.id,HP.version,false)));HP=await hp();
+  sansHeb.push(code(await C(prov.key).setHotelActive(HP.id,HP.version,true)));
+  test('C-41c','Rubrique hebergement retiree : le prestataire ne modifie plus un hotel, n y ajoute pas de photo, n en cree pas, n en reactive pas',sansHeb.join(','),'forbidden,forbidden,forbidden,forbidden');
+  test('C-41d','Rubrique hebergement retiree : retirer une photo et desactiver un hotel restent possibles ; le descriptif n a pas change',[retraits.join(','),HP.photos,HP.active,HP.about===aboutHP].join(','),'ok,ok,0,false,true');
+  ok(await C(admin).setProvider(prov.account,4n,'Prestataire Essai',[{lodging:null}],true));
+  test('C-41e','Rubrique hebergement rendue : il reactive son hotel',code(await C(prov.key).setHotelActive(HP.id,HP.version,true)),'ok');
   // ----- Agence suspendue, administrateur remplace, service retire -----
   ok(await e.setHold(A,true,ok(await e.agency(A)).version));
   test('C-42','Agence suspendue au registre : plus de creation',code(await C(chiefA.key).createHotel(sA,'k20',hotel)),'suspended');

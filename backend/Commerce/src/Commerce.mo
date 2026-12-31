@@ -212,6 +212,9 @@ persistent actor class Commerce(registry : Principal) {
     else if (mime == "image/webp") at(0, 0x52) and at(1, 0x49) and at(2, 0x46) and at(3, 0x46) and at(8, 0x57) and at(9, 0x45) and at(10, 0x42) and at(11, 0x50)
     else false };
   func photoBytesOf(s : Seller) : Nat { var n = 0; for (h in hotelsOf(s).vals()) { switch (Map.get(photos, Nat.compare, h.id)) { case (?ps) { for (p in ps.vals()) n += p.data.size() }; case null {} } }; n };
+  // Un prestataire ne tient des hotels que s'il est agree pour l'hebergement : creation, modification, reactivation, ajout de photo.
+  // Les retraits (desactiver un hotel, retirer une photo) restent toujours possibles.
+  func lodgingOk(s : Seller) : Bool { switch s { case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) Array.any(x.rubrics, func(q : Rubric) : Bool { q == #lodging }); case null false } }; case _ true } };
   func hotelsOf(s : Seller) : [Hotel] { Array.filter(Iter.toArray(Map.values(hotels)), func(h : Hotel) : Bool { h.seller == s }) };
 
 
@@ -417,11 +420,13 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);   // relu apres l'attente
     if (input.city != h.city and cites(hotel, func(_ : OfferRow) : Bool { true })) return #err(#invalid("city"));   // une paire Hajj ne doit pas se defaire par la fiche de l'hotel
+    if (not lodgingOk(h.seller)) return #err(#forbidden);   // l'agrement d'hebergement a pu etre retire
     let n = shape(h.id, h.seller, h.version + 1, input, h.photos, h.active); Map.add(hotels, Nat.compare, hotel, n); changeSeq += 1; log(caller, "hotel.updated", hotel); #ok(n.version) };
   public shared ({caller}) func setHotelActive(hotel : HotelId, expected : Version, active : Bool) : async Result<Version> {
     let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);
+    if (active and not lodgingOk(h.seller)) return #err(#forbidden);   // reactiver exige l'agrement d'hebergement ; desactiver reste permis
     if (not active and cites(hotel, func(r : OfferRow) : Bool { r.status == #published })) return #err(#invalid("inUse"));   // retirer d'abord l'offre publiee qui le cite
     let n = {h with active; version = h.version + 1; updatedAt = Time.now()}; Map.add(hotels, Nat.compare, hotel, n); changeSeq += 1; log(caller, if (active) "hotel.activated" else "hotel.deactivated", hotel); #ok(n.version) };
   public shared ({caller}) func addHotelPhoto(hotel : HotelId, expected : Version, mime : Text, data : Blob) : async Result<Version> {
@@ -431,6 +436,7 @@ persistent actor class Commerce(registry : Principal) {
     let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);
+    if (not lodgingOk(h.seller)) return #err(#forbidden);   // ajouter une photo exige l'agrement d'hebergement ; en retirer une reste permis
     if (data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));   // le reglage a pu changer pendant l'attente
     let cur : [Photo] = switch (Map.get(photos, Nat.compare, hotel)) { case (?p) p; case null [] }; if (cur.size() >= setting("photos.max")) return #err(#limit);
     if (photoBytesOf(h.seller) + data.size() > setting("photoBytes.perSeller") or photoBytes + data.size() > setting("photoBytes.total")) return #err(#limit);   // un retrait reste toujours possible
@@ -486,20 +492,32 @@ persistent actor class Commerce(registry : Principal) {
     let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound);
+    if (r.status == #blocked) return #err(#invalid("status"));   // offre bloquee : figee, places comprises, jusqu'au deblocage
+    if (places > setting("places.max")) return #err(#invalid("places"));   // le reglage a pu changer pendant l'attente
     let ?l = Array.find(r.lines, func(x : Line) : Bool { x.cited and x.hotel == hotel }) else return #err(#notFound); if (l.version != expected) return #err(#stale);
     let nl = {l with places; version = l.version + 1; updatedAt = Time.now()};
     ignore put({r with lines = Array.map<Line, Line>(r.lines, func(x : Line) : Line { if (x.hotel == hotel) nl else x })}, caller, "offer.places"); #ok(nl.version) };
   // Lectures du vendeur : droit verifie au registre a chaque appel.
-  public shared ({caller}) func sellerSheet(seller : Seller) : async Result<SellerSheet> {
-    switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };
-    // Nom et etat : ceux du registre pour une agence, lus sur le moment ; ceux de l'agrement pour un prestataire. Jamais une valeur par defaut.
-    let (name, active, rubrics) : (Text, Bool, [Rubric]) = switch seller {
-      case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#forbidden); (x.name, x.active, x.rubrics) };
+  // Fiche privee : elle porte les moyens de paiement. Pour une agence, l'etat est lu au registre D'ABORD et le droit en DERNIER :
+  // apres la decision du registre il n'y a plus aucune attente. Une agence vue inactive par l'une des deux lectures n'a pas de fiche.
+  func briefOf(seller : Seller) : async* {#none; #ok : (Text, RAgencyState); #err : Error} {
+    switch seller {
+      case (#provider _) #none;
       case (#agency a) { try { switch (await reg.agenciesBrief([a])) {
-          case (#ok r) { if (r.items.size() != 1) return #err(#notFound); (r.items[0].name, r.items[0].state == #active, [#package, #ticket, #lodging, #visa, #transport]) };
-          case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) } } };
+          case (#ok r) { if (r.items.size() != 1) #err(#notFound) else #ok((r.items[0].name, r.items[0].state)) };
+          case (#err e) #err(mapErr(e)) } } catch (_) { registryFailures += 1; #err(#registry) } } } };
+  public shared ({caller}) func sellerSheet(seller : Seller) : async Result<SellerSheet> {
+    if (anon(caller)) return #err(#unauthenticated);
+    let brief = await* briefOf(seller);   // 1. nom et etat de l'agence
+    switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };   // 2. le droit, en dernier
+    // Le refus du droit passe avant tout le reste : un appelant sans droit n'apprend rien, pas meme si l'agence existe.
+    let (name, rubrics) : (Text, [Rubric]) = switch (seller, brief) {
+      case (#provider p, _) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#forbidden); if (not x.active) return #err(#suspended); (x.name, x.rubrics) };
+      case (_, #ok(n, st)) { if (st != #active) return #err(if (st == #suspended) #suspended else #notOperational); (n, [#package, #ticket, #lodging, #visa, #transport]) };
+      case (_, #err e) return #err(e);
+      case (_, #none) return #err(#forbidden) };
     let r = sellerRow(seller);
-    #ok({profile = {seller; name; hajjApproved = r.hajjApproved; rubrics; active}; paymentInfo = r.paymentInfo; version = r.version; hajjVersion = r.hajjVersion}) };
+    #ok({profile = {seller; name; hajjApproved = r.hajjApproved; rubrics; active = true}; paymentInfo = r.paymentInfo; version = r.version; hajjVersion = r.hajjVersion}) };
   public shared ({caller}) func sellerOffers(seller : Seller, offset : Nat, limit : Nat) : async Result<Page<Offer>> {
     switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };
     let all = offersOf(seller); #ok({items = Array.map<OfferRow, Offer>(page(all, offset, limit), toOffer); total = all.size(); anchor = changeSeq}) };

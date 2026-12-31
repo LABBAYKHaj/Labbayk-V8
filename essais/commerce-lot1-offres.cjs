@@ -126,6 +126,8 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   O=await mine(chiefA.key,sA,hj);
   test('D-34','Bloquee : hors catalogue ; le vendeur voit l etat et le motif ; il ne peut ni modifier, ni publier, ni reprendre, ni retirer, ni debloquer',[code(await anonyme.publicOffer(hj)),Object.keys(O.status)[0],O.blockedReason[0],code(await C(chiefA.key).updateOffer(hj,3n,hajj(hM,hD))),code(await C(chiefA.key).publishOffer(hj,3n)),code(await C(chiefA.key).resumeOffer(hj,3n)),code(await C(chiefA.key).suspendOffer(hj,3n)),code(await C(chiefA.key).unblockOffer(hj,3n))].join(','),'notFound,blocked,Motif fictif de controle,invalid,invalid,invalid,invalid,forbidden');
   test('D-35','Le proprietaire retrouve les offres bloquees, par etat et par vendeur ; un chef d agence n y accede pas',[ok(await C(admin).adminOffers({status:[{blocked:null}],seller:[]},0n,10n)).items.map(x=>x.id).join('+'),ok(await C(admin).adminOffers({status:[{blocked:null}],seller:[sB]},0n,10n)).total,ok(await C(admin).adminOffers({status:[],seller:[sA]},0n,50n)).total===ok(await C(chiefA.key).sellerOffers(sA,0n,1n)).total,code(await C(chiefA.key).adminOffers({status:[],seller:[]},0n,10n))].join(' | '),`${hj} | 0 | true | forbidden`);
+  const lgB=O.places.find(l=>l.hotel===hM);
+  test('D-35b','Bloquee : les places sont figees elles aussi ; nombres et versions intacts',[code(await C(salesA.key).setPlaces(hj,hM,lgB.version,lgB.places+4n)),places(await mine(chiefA.key,sA,hj))===places(O)].join(','),'invalid,true');
   const deb=await C(admin).unblockOffer(hj,3n);O=await mine(chiefA.key,sA,hj);
   test('D-36','Deblocage (regle du proprietaire) : l offre repasse en BROUILLON, sans motif ; elle ne revient pas seule au catalogue',[J(deb),Object.keys(O.status)[0],O.blockedReason.length,code(await anonyme.publicOffer(hj))].join(','),J({ok:4n})+',draft,0,notFound');
   test('D-37','Le vendeur corrige puis republie lui-meme : l offre revient au catalogue',[J(await C(salesA.key).updateOffer(hj,4n,{...hajj(hM,hD),about:'fictif, corrige'})),J(await C(salesA.key).publishOffer(hj,5n)),code(await anonyme.publicOffer(hj))].join(','),[J({ok:5n}),J({ok:6n}),'ok'].join(','));
@@ -185,6 +187,12 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const nA=ok(await C(chiefA.key).sellerOffers(sA,0n,1n)).total;
   test('D-57','Reglage « offres par vendeur » abaisse au nombre actuel : la creation suivante est refusee',[code(await C(admin).setSetting('offers.perSeller',0n,nA)),code(await C(salesA.key).createOffer(sA,'plein',omra))].join(','),'ok,limit');
   ok(await C(admin).setSetting('offers.perSeller',1n,200n));
+  // Le plafond des places change PENDANT que setPlaces attend le registre : le reglage part en premier, sa reponse revient en premier.
+  const lo=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM),pv=(await C(stranger.key).settings()).find(x=>x.key==='places.max').version;
+  const course=await Promise.all([C(admin).setSetting('places.max',pv,5n),C(salesA.key).setPlaces(o1,hM,lo.version,8n)]);
+  const la=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM);
+  test('D-57b','Plafond des places abaisse a 5 pendant l attente du registre : 8 places refusees ; nombre et version de la ligne intacts',[course.map(code).join(','),la.places===lo.places,la.version===lo.version].join(','),'ok,invalid,true,true');
+  ok(await C(admin).setSetting('places.max',pv+1n,10_000n));
 
   // ----- Limite stricte de 60 secondes : registre injoignable -----
   await settle(21_000);

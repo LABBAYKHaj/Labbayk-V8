@@ -4,7 +4,7 @@
 // attendus doivent etre ceux qui tombent. Aucune copie fautive n'est conservee. node essais/commerce-lot1-fautif.cjs
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
 const racine=path.resolve(__dirname,'..'),src=fs.readFileSync(path.join(racine,'backend/Commerce/src/Commerce.mo'),'utf8');
-const E1='commerce-lot1.cjs',E2='commerce-lot1-offres.cjs';
+const E1='commerce-lot1.cjs',E2='commerce-lot1-offres.cjs',E3='commerce-lot1-attente.cjs';
 const FAUTES=[
  // ----- etape 1 : vendeurs, hotels -----
  [E1,'les moyens de paiement ouverts au commercial','asSeller(caller, seller, #manageTeam)','asSeller(caller, seller, #editOffer)',['C-24']],
@@ -50,6 +50,13 @@ const FAUTES=[
  [E2,'une limite de 61 secondes au lieu de 60','FRESH_NS : Int = 60_000_000_000;','FRESH_NS : Int = 61_000_000_000;',['D-60']],
  [E2,'un echec de relecture qui garde l etat pour frais (date d arrivee au lieu de date d observation)','case (#err _) { registryFailures += 1; return } };','case (#err _) { registryFailures += 1; switch snap { case (?c) snap := ?{c with seenAt = Time.now()}; case null {} }; return } };',['D-64']],
  [E2,'le compteur d echecs de relecture jamais remis a zero','if (changed) snapGen += 1; registryFailures := 0;','if (changed) snapGen += 1;',['D-58']],
+ // ----- contre-relecture de ChatGPT du 31 decembre, 19 h 12 -----
+ [E1,'un prestataire sans la rubrique hebergement qui modifie, reactive et illustre encore ses hotels','Array.any(x.rubrics, func(q : Rubric) : Bool { q == #lodging }); case null false','true; case null false',['C-41c']],
+ [E2,'les places d une offre bloquee encore reglables','if (r.status == #blocked) return #err(#invalid("status"));   // offre bloquee','// offre bloquee',['D-35b']],
+ [E2,'le plafond des places non relu apres l attente du registre','if (places > setting("places.max")) return #err(#invalid("places"));   // le reglage a pu changer','// le reglage a pu changer',['D-57b']],
+ [E3,'la fiche privee comme avant la correction : droit lu d abord, etat de l agence ensuite, sans refus si elle est inactive',["let brief = await* briefOf(seller);   // 1. nom et etat de l'agence\n    switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };   // 2. le droit, en dernier\n",'if (st != #active) return #err(if (st == #suspended) #suspended else #notOperational); '],["switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };\n    let brief = await* briefOf(seller);\n",''],['F-1']],
+ [E3,'la fiche privee rendue pour une agence vue inactive par la premiere lecture','if (st != #active) return #err(if (st == #suspended) #suspended else #notOperational); ','',['F-2']],
+ [E3,'une reponse du registre arrivee dans le desordre acceptee','switch snap { case (?cur) { if (at <= cur.seenAt) return }; case null {} };','',['F-6']],
 ];
 // Les copies fautives sont compilees en parallele ; les suites sont rejouees l'une apres l'autre (un seul serveur PocketIC a la fois).
 // Une suite peut aussi s'arreter sur une preparation impossible (code 2) : la faute est detectee si les controles attendus sont tombes avant.
