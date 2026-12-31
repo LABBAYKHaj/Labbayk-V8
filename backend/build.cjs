@@ -9,5 +9,5 @@ else{
  // Variante d'essai a plafonds reduits : MEME code, seules quatre constantes changent. Elle ne sert qu'a tester les plafonds.
  const s=fs.readFileSync(path.join(__dirname,'Entreprise/src/Entreprise.mo'),'utf8');const sub=[['MAX_ACCOUNTS : Nat = 20_000','MAX_ACCOUNTS : Nat = 12'],['MAX_AGENCIES : Nat = 2_000','MAX_AGENCIES : Nat = 3'],['MAX_MEMBERS : Nat = 200','MAX_MEMBERS : Nat = 3'],['MAX_EVENTS : Nat = 20_000','MAX_EVENTS : Nat = 40']];
  let v=s;for(const [a,b] of sub){if(!v.includes(a))throw new Error('constante introuvable '+a);v=v.replace(a,b)}fs.mkdirSync(path.join(__dirname,'variante/src'),{recursive:true});fs.writeFileSync(path.join(__dirname,'variante/src/Entreprise.mo'),v);
- for(const [n,src,out] of [['Entreprise','Entreprise/src/Entreprise.mo','Entreprise/build'],['Temoin','Temoin/src/Temoin.mo','Temoin/build'],['Entreprise','variante/src/Entreprise.mo','variante/build']]){
+ for(const [n,src,out] of [['Entreprise','Entreprise/src/Entreprise.mo','Entreprise/build'],['Temoin','Temoin/src/Temoin.mo','Temoin/build'],['Entreprise','variante/src/Entreprise.mo','variante/build'],['Commerce','Commerce/src/Commerce.mo','Commerce/build']]){
   const r=cp.spawnSync(process.execPath,[__filename,n,path.join(__dirname,src),path.join(__dirname,out)],{stdio:'inherit'});if(r.status!==0)process.exit(1)}}
