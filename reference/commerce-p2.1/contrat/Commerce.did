@@ -1,0 +1,264 @@
+type UsageView = 
+ record {
+   resetsAt: int;
+   writes: nat;
+   writesPerDay: nat;
+ };
+type Unit = 
+ variant {
+   person;
+   roomNight;
+   seat;
+ };
+type Supplier = 
+ record {
+   active: bool;
+   expires: int;
+   "service": Service;
+   who: principal;
+ };
+type Service = 
+ variant {
+   flight;
+   hotel;
+   package;
+   transport;
+ };
+type Rule = 
+ record {
+   country: text;
+   enabled: bool;
+   kind: Kind;
+   season: text;
+   version: nat;
+ };
+type Result_5 = 
+ variant {
+   err: text;
+   ok: vec Event;
+ };
+type Result_4 = 
+ variant {
+   err: text;
+   ok:
+    record {
+      adminCap: nat;
+      hardCap: nat;
+      size: nat;
+      unlogged: nat;
+      userCap: nat;
+    };
+ };
+type Result_3 = 
+ variant {
+   err: text;
+   ok: vec Offer;
+ };
+type Result_2 = 
+ variant {
+   err: text;
+   ok: vec Quote;
+ };
+type Result_1 = 
+ variant {
+   err: text;
+   ok: nat;
+ };
+type Result = 
+ variant {
+   err: text;
+   ok: bool;
+ };
+type Request = 
+ record {
+   agency: principal;
+   buyer: principal;
+   id: nat;
+   key: text;
+   offer: nat;
+   quantity: nat;
+   status: variant {
+             accepted;
+             cancelled;
+             declined;
+             pending;
+             withdrawn;
+           };
+   unitXaf: nat;
+   version: nat;
+ };
+type QuoteInput = 
+ record {
+   capacity: nat;
+   key: text;
+   pool: nat;
+   terms: text;
+   unitXaf: nat;
+   validUntil: int;
+ };
+type Quote = 
+ record {
+   id: nat;
+   input: QuoteInput;
+   quantity: nat;
+   supplier: principal;
+ };
+type PublicOffer = 
+ record {
+   agencyLabel: text;
+   available: nat;
+   id: nat;
+   input: OfferInput;
+   version: nat;
+ };
+type PoolView = 
+ record {
+   award: opt Award;
+   id: nat;
+   input: PoolInput;
+   quantity: nat;
+   status: variant {
+             cancelled;
+             open;
+             quoting;
+             selected;
+           };
+ };
+type PoolInput = 
+ record {
+   country: text;
+   description: text;
+   end: int;
+   intentDeadline: int;
+   maximum: nat;
+   minimum: nat;
+   quoteDeadline: int;
+   season: text;
+   "service": Service;
+   start: int;
+   unit: Unit;
+ };
+type OfferInput = 
+ record {
+   capacity: nat;
+   country: text;
+   departure: int;
+   description: text;
+   kind: Kind;
+   priceXaf: nat;
+   season: text;
+   title: text;
+   validUntil: int;
+ };
+type Offer = 
+ record {
+   allocated: nat;
+   id: nat;
+   input: OfferInput;
+   key: text;
+   owner: principal;
+   ruleVersion: nat;
+   status: variant {
+             approved;
+             draft;
+             published;
+             submitted;
+             suspended;
+           };
+   version: nat;
+ };
+type Kind = 
+ variant {
+   hajj;
+   omra;
+ };
+type Intent = 
+ record {
+   buyer: principal;
+   pool: nat;
+   quantity: nat;
+   revision: nat;
+ };
+type Grant = 
+ record {
+   active: bool;
+   agencyLabel: text;
+   country: text;
+   expires: int;
+   kind: Kind;
+   season: text;
+   who: principal;
+ };
+type Event = 
+ record {
+   action: text;
+   actorId: principal;
+   at: int;
+   ref: nat;
+   seq: nat;
+ };
+type Commerce = 
+ service {
+   acceptAdmin: () -> (Result);
+   audit: (offset: nat, limit: nat) -> (Result_5) query;
+   cancelAdminProposal: () -> (Result);
+   cancelPool: (id: nat) -> (Result);
+   cancelRequest: (id: nat, reason: text) -> (Result);
+   closeIntents: (id: nat) -> (Result);
+   countryRule: (c: text, s: text, k: Kind) -> (opt Rule) query;
+   createOffer: (i: OfferInput, key: text) -> (Result_1);
+   createPool: (i: PoolInput, key: text) -> (Result_1);
+   decideRequest: (id: nat, accept: bool) -> (Result);
+   declareIntent: (id: nat, revision: nat, quantity: nat) -> (Result_1);
+   editOffer: (id: nat, version: nat, i: OfferInput) -> (Result_1);
+   info: () -> (record {
+                  payments: bool;
+                  pilot: bool;
+                  version: nat;
+                }) query;
+   journalStatus: () -> (Result_4) query;
+   myAdmin: () -> (bool) query;
+   myIntents: () -> (vec Intent) query;
+   myOffers: () -> (vec Offer) query;
+   myQuotes: () -> (vec Quote) query;
+   myRequests: () -> (vec Request) query;
+   myUsage: () -> (opt UsageView) query;
+   pendingAdmin: () -> (opt principal) query;
+   proposeAdmin: (candidate: principal) -> (Result);
+   publicOffers: (offset: nat, limit: nat) -> (vec PublicOffer) query;
+   publicPools: (offset: nat, limit: nat) -> (vec PoolView) query;
+   publishOffer: (id: nat) -> (Result);
+   requestCancellation: (id: nat) ->
+    (opt record {
+           at: int;
+           by: variant {
+                 agency;
+                 buyer;
+               };
+           reason: text;
+         }) query;
+   requestOffer: (id: nat, version: nat, quantity: nat, unitXaf: nat, key:
+    text) -> (Result_1);
+   resumeOffer: (id: nat) -> (Result);
+   reviewOffer: (id: nat, version: nat, approve: bool) -> (Result);
+   reviewQueue: () -> (Result_3) query;
+   reviewQuotes: (id: nat) -> (Result_2) query;
+   selectQuote: (id: nat, qid: nat, reason: text) -> (Result);
+   setAgency: (g: Grant) -> (Result);
+   setRule: (c: text, s: text, k: Kind, on: bool) -> (Result_1);
+   setSupplier: (s: Supplier) -> (Result);
+   submitOffer: (id: nat) -> (Result);
+   submitQuote: (i: QuoteInput) -> (Result_1);
+   suspendOffer: (id: nat) -> (Result);
+   withdrawRequest: (id: nat) -> (Result);
+ };
+type Award = 
+ record {
+   quantity: nat;
+   quoteId: nat;
+   reason: text;
+   selectedAt: int;
+   terms: text;
+   unitXaf: nat;
+ };
+service : (admin: principal) -> Commerce
