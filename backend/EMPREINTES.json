@@ -12,8 +12,8 @@
   "backend/ref/Entreprise-T1-R2-45B.wasm": "c6eb6e4acf4abb5fe83086b90cf2b078d9663873138aa4f58f9f5470886f92f9",
   "backend/ref/Entreprise-R3.wasm": "08e42ece570cb890648ef7c2902df570e3481ef22c18d15a4f3938b836427dda",
   "backend/ref/Entreprise-R3-45B.wasm": "0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36",
-  "backend/Commerce/build/Commerce.wasm": "09276febb7853f56661a9937e6d23e0e257f46e3e448aaec69619f495108d6ad",
-  "backend/Commerce/build/Commerce.did": "71766400d2d1aaf42996f364e841089aec2cd6e624ef7fc502e8b33701daae01",
+  "backend/Commerce/build/Commerce.wasm": "ad84b9d5f9b0eef52c08d2bf578d7509eb3e21f05a5166c955e840b371dc2f67",
+  "backend/Commerce/build/Commerce.did": "ca9e182d450ce832d1399c35bbcb4934180e4c562185ae491df316372c339e4c",
   "contrat/Commerce-lot1.did": "99ad1d44a764f8dd8bc3ccfe530b232ca6d3aa699df8c82b0759b01e744c0270",
-  "contrat/Commerce-lot2.did": "71766400d2d1aaf42996f364e841089aec2cd6e624ef7fc502e8b33701daae01"
+  "contrat/Commerce-lot2.did": "ca9e182d450ce832d1399c35bbcb4934180e4c562185ae491df316372c339e4c"
 }

@@ -22,7 +22,6 @@ persistent actor class Commerce(registry : Principal) {
     #registry;        // le registre n'a pas repondu : rien n'a ete ecrit, l'appel peut etre rejoue avec la meme cle
     #browseClosed;    // visite libre fermee par le proprietaire : il faut un compte (« Inscrivez-vous »)
     #hajjNotApproved; // offre Hajj par une agence non agreee
-    #full;            // LOT 2 : plus assez de places pour cette option (« Complet »)
   };
   public type Result<T> = {#ok : T; #err : Error};
   // anchor : repere stable de la liste. S'il change entre deux pages, l'ecran reprend la liste au debut.
@@ -99,12 +98,17 @@ persistent actor class Commerce(registry : Principal) {
 
   // =============================== LOT 2 : reservation (annexe A12) ===============================
   public type ReservationId = Nat;
+  // LOT 2 : erreurs des methodes de reservation = celles du lot 1, plus « full ». Le type Error du lot 1 reste celui de la version 3.
+  public type BookingError = {#unauthenticated; #forbidden; #notFound; #invalid : Text; #stale; #conflict; #limit; #suspended; #notOperational; #unavailable; #registry; #browseClosed; #hajjNotApproved;
+    #full };          // plus assez de places pour CETTE demande (« Complet » pour ce nombre de voyageurs)
+  public type BookingResult<T> = {#ok : T; #err : BookingError};
   public type ReservationStatus = {#reserved; #sold; #cancelled};      // trois etats seulement
   public type Gender = {#man; #woman};
   public type Traveler = {name : Text; gender : Gender};
   // Ce que le pelerin envoie. Aucune quantite de places : elle se deduit du nombre de voyageurs.
   public type ReserveInput = {
     offer : OfferId; option : OptionId;
+    offerVersion : Version;  // version de l'offre que le pelerin a vue : si elle a change, la demande est refusee (stale) et il relit
     beds : ?Nat8;            // le prix choisi dans l'option : type de chambre, ou null pour le prix unique
     travelers : [Traveler];  // 1 a 10 (reglage) ; le premier est le responsable
     couples : Nat8;          // information : nombre de couples maries, loges en chambre de 2
@@ -114,7 +118,9 @@ persistent actor class Commerce(registry : Principal) {
   public type Snapshot = {
     sellerName : Text; offerTitle : Text; kind : Kind; rubric : Rubric; tier : ?Tier; optionLabel : Text;
     hotelNames : [Text]; departure : ?Day; return_ : ?Day;
-    unitPriceXaf : Nat; totalXaf : Nat; depositXaf : ?Nat;
+    unitPriceXaf : Nat; totalXaf : Nat;
+    depositXaf : ?Nat;       // acompte demande PAR PERSONNE
+    depositTotalXaf : ?Nat;  // acompte pour tous les voyageurs de la reservation
     paymentInfo : Text };    // moyens de paiement du vendeur au moment de la reservation
   public type Reservation = {
     id : ReservationId;
@@ -122,11 +128,16 @@ persistent actor class Commerce(registry : Principal) {
     seller : Seller; offer : OfferId; option : OptionId; account : AccountId;
     status : ReservationStatus; version : Version;
     beds : ?Nat8; travelers : [Traveler]; couples : Nat8; contact : Text; note : Text;
+    hotels : [HotelId];      // hotels de l'option au moment de la reservation : ce sont eux, et eux seuls, qui seront debites a « Vendu »
     snapshot : Snapshot;
     declaredPaidAt : ?Time; paymentRef : ?Text; hasProof : Bool;   // « J'ai paye », facultatif ; ne change ni l'etat ni les places
     soldAt : ?Time; paidXaf : ?Nat;                                 // saisi par le vendeur a « Vendu »
     cancelledAt : ?Time; cancelledBySeller : ?Bool; cancelReason : ?Text;
+    placeAlertAt : ?Time;    // « Vendu » a ete refuse faute de places : signal durable, visible du pelerin et du vendeur
+    claim : ?Claim;          // reclamation ouverte par le pelerin : elle seule ouvre la lecture au proprietaire
     createdAt : Time; updatedAt : Time };
+  public type Claim = {at : Time; text : Text};
+  public type ClaimBrief = {reservation : ReservationId; code : Text; seller : Seller; at : Time};
   public type ReservationFilter = {status : ?ReservationStatus; offer : ?OfferId};
   // Verification publique d'un numero : le strict necessaire, aucun nom, aucun contact, aucun montant.
   public type Verification = {code : Text; status : ReservationStatus; sellerName : Text; offerTitle : Text; travelers : Nat; soldAt : ?Time};
@@ -216,7 +227,7 @@ persistent actor class Commerce(registry : Principal) {
   // pres de 4 milliards de cycles par message de 1,9 Mo (mesure sous PocketIC, 31 decembre 2026). Ce filtre ne remplace aucun controle de droit :
   // il ne s'applique qu'aux messages venus de l'exterieur, et chaque methode refait ses propres controles.
   transient let ARG_SMALL : Nat = 8_192; transient let ARG_OFFER : Nat = 65_536; transient let ARG_PHOTO_EXTRA : Nat = 1_024;
-  system func inspect({caller : Principal; arg : Blob; msg : {#reserve : Any; #declarePaid : Any; #setProof : Any; #removeProof : Any; #myReservations : Any; #myReservation : Any; #cancelReservation : Any; #sellerReservations : Any; #markSold : Any; #proof : Any; #adminReservation : Any; #verifyReservation : Any; #addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
+  system func inspect({caller : Principal; arg : Blob; msg : {#reserve : Any; #declarePaid : Any; #setProof : Any; #removeProof : Any; #myReservations : Any; #myReservation : Any; #cancelReservation : Any; #sellerReservations : Any; #markSold : Any; #proof : Any; #openClaim : Any; #claims : Any; #claimReservation : Any; #verifyReservation : Any; #addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
     switch msg {
       // Lectures ouvertes au visiteur, et hello() : l'anonyme y est admis.
       case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _ or #verifyReservation _) arg.size() <= ARG_SMALL;
@@ -660,9 +671,13 @@ persistent actor class Commerce(registry : Principal) {
   func mintCode() : async* ?Text {
     try { let rnd = await (actor "aaaaa-aa" : actor { raw_rand : () -> async Blob }).raw_rand(); var t = "LBK-"; var i = 0;
       for (x in rnd.vals()) { if (i < 12) { t #= Text.fromChar(CODE_ALPHABET[Nat8.toNat(x) % 32]); i += 1 } }; if (i == 12) ?t else null } catch (_) null };
+  // Trace obligatoire (decision du 31 decembre 2026, 23 h 57) : si le journal ne peut plus ecrire, l'action qui l'exige est refusee.
+  func logMust(who : Principal, what : Text, subject : Nat) : Bool { if (events.size() >= MAX_EVENTS) { unlogged += 1; false } else { log(who, what, subject); true } };
+  let debits = Map.empty<Nat, [HotelId]>();   // hotels reellement debites a « Vendu », pour une annulation exacte
   func reservationsWhere(pred : Reservation -> Bool) : [Reservation] { Array.filter(Iter.toArray(Map.values(reservations)), pred) };
   func putRes(r : Reservation, who : Principal, what : Text) : Version { Map.add(reservations, Nat.compare, r.id, r); changeSeq += 1; log(who, what, r.id); r.version };
   // Places de l'option : (suffisantes pour n ?, lignes de l'offre apres application de delta)
+  func sameHotels(a : [HotelId], b : [HotelId]) : Bool { a.size() == b.size() and Array.all(a, func(x : HotelId) : Bool { Array.any(b, func(y : HotelId) : Bool { x == y }) }) };
   func optionHotels(o : OfferRow, option : OptionId) : ?[HotelId] { switch (Array.find(o.options, func(x : Option) : Bool { x.id == option })) { case (?x) ?x.hotels; case null null } };
   func enough(o : OfferRow, hs : [HotelId], n : Nat) : Bool { Array.all(hs, func(h : HotelId) : Bool { switch (Array.find(o.lines, func(l : Line) : Bool { l.cited and l.hotel == h })) { case (?l) l.places >= n; case null false } }) };
   func shift(o : OfferRow, hs : [HotelId], n : Nat, add : Bool) : OfferRow {
@@ -670,9 +685,9 @@ persistent actor class Commerce(registry : Principal) {
       if (l.cited and Array.any(hs, func(h : HotelId) : Bool { h == l.hotel })) ({l with places = if (add) l.places + n else (if (l.places >= n) (l.places - n : Nat) else 0); version = l.version + 1; updatedAt = Time.now()}) else l })} };
 
   // ----- Pelerin -----
-  public shared ({caller}) func reserve(key : Text, input : ReserveInput) : async Result<ReservationId> {
+  public shared ({caller}) func reserve(key : Text, input : ReserveInput) : async BookingResult<ReservationId> {
     if (not okText(key, 64)) return #err(#invalid("key"));
-    let n = input.travelers.size(); if (n == 0 or n > setting("travelers.max")) return #err(#invalid("travelers"));
+    let n = input.travelers.size(); if (n == 0 or n > 50) return #err(#invalid("travelers"));
     for (t in input.travelers.vals()) { if (not okText(t.name, 80)) return #err(#invalid("travelers")) };
     if (Nat8.toNat(input.couples) * 2 > n) return #err(#invalid("couples")); if (not okText(input.contact, 40)) return #err(#invalid("contact")); if (input.note.size() > 500) return #err(#invalid("note"));
     // Les deux attentes d'abord (numero tire au hasard, compte lu au registre) ; ensuite tout est verifie et ecrit sans autre attente.
@@ -680,8 +695,10 @@ persistent actor class Commerce(registry : Principal) {
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
     let kk = "u" # Nat.toText(acc) # "/reserve/" # key; let content = to_candid (input);
     switch (Map.get(keys, Text.compare, kk)) { case (?k) { return if (k.content == content) #ok(k.id) else #err(#conflict) }; case null {} };
+    if (n > setting("travelers.max")) return #err(#invalid("travelers"));   // apres la recherche de cle : un rejeu deja enregistre reste servi
     if (freshSnap() == null) return #err(#unavailable);
     let ?o = Map.get(offers, Nat.compare, input.offer) else return #err(#notFound); let ?sellerName = visible(o) else return #err(#notFound);
+    if (o.version != input.offerVersion) return #err(#stale);   // l'offre a change depuis l'affichage : le pelerin relit avant de s'engager
     let ?opt = Array.find(o.options, func(x : Option) : Bool { x.id == input.option }) else return #err(#invalid("option"));
     let ?price = Array.find(opt.prices, func(p : RoomPrice) : Bool { p.beds == input.beds }) else return #err(#invalid("beds"));
     if (not enough(o, opt.hotels, n)) return #err(#full);
@@ -690,21 +707,21 @@ persistent actor class Commerce(registry : Principal) {
     let hotelNames = Array.map<HotelId, Text>(opt.hotels, func(h : HotelId) : Text { switch (Map.get(hotels, Nat.compare, h)) { case (?x) x.name; case null "" } });
     let now = Time.now(); let id = nextReservation; nextReservation += 1;
     let r : Reservation = {id; code; seller = o.seller; offer = o.id; option = opt.id; account = acc; status = #reserved; version = 1;
-      beds = input.beds; travelers = input.travelers; couples = input.couples; contact = input.contact; note = input.note;
+      beds = input.beds; travelers = input.travelers; couples = input.couples; contact = input.contact; note = input.note; hotels = opt.hotels;
       snapshot = {sellerName; offerTitle = o.title; kind = o.kind; rubric = o.rubric; tier = o.tier; optionLabel = opt.optionLabel; hotelNames; departure = o.departure; return_ = o.return_;
-        unitPriceXaf = price.priceXaf; totalXaf = price.priceXaf * n; depositXaf = o.depositXaf; paymentInfo = sellerRow(o.seller).paymentInfo};
-      declaredPaidAt = null; paymentRef = null; hasProof = false; soldAt = null; paidXaf = null; cancelledAt = null; cancelledBySeller = null; cancelReason = null; createdAt = now; updatedAt = now};
+        unitPriceXaf = price.priceXaf; totalXaf = price.priceXaf * n; depositXaf = o.depositXaf; depositTotalXaf = (switch (o.depositXaf) { case (?d) ?(d * n); case null null }); paymentInfo = sellerRow(o.seller).paymentInfo};
+      declaredPaidAt = null; paymentRef = null; hasProof = false; soldAt = null; paidXaf = null; cancelledAt = null; cancelledBySeller = null; cancelReason = null; placeAlertAt = null; claim = null; createdAt = now; updatedAt = now};
     Map.add(codeIndex, Text.compare, code, id); Map.add(keys, Text.compare, kk, {content; id}); ignore putRes(r, caller, "reservation.created"); #ok(id) };
   // Le pelerin retrouve SA reservation : compte lu au registre, puis relecture de la ligne apres l'attente.
-  func mine(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : Error} {
+  func mine(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : BookingError} {
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
     let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.account != acc) return #err(#notFound); #ok(r) };
-  public shared ({caller}) func declarePaid(reservation : ReservationId, expected : Version, paymentRef : ?Text) : async Result<Version> {
+  public shared ({caller}) func declarePaid(reservation : ReservationId, expected : Version, paymentRef : ?Text) : async BookingResult<Version> {
     switch paymentRef { case (?t) { if (not okText(t, 80)) return #err(#invalid("paymentRef")) }; case null {} };
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
     if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
     #ok(putRes({r with declaredPaidAt = ?Time.now(); paymentRef; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.declaredPaid")) };
-  public shared ({caller}) func setProof(reservation : ReservationId, expected : Version, mime : Text, data : Blob) : async Result<Version> {
+  public shared ({caller}) func setProof(reservation : ReservationId, expected : Version, mime : Text, data : Blob) : async BookingResult<Version> {
     if (mime != "image/jpeg" and mime != "image/png" and mime != "image/webp") return #err(#invalid("mime"));
     if (data.size() == 0 or data.size() > setting("photo.maxBytes")) return #err(#invalid("size")); if (looksLike(mime, data) == false) return #err(#invalid("mime"));
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
@@ -714,17 +731,17 @@ persistent actor class Commerce(registry : Principal) {
     if (proofBytes - old + data.size() > setting("proofBytes.total")) return #err(#limit);
     Map.add(proofs, Nat.compare, r.id, {mime; data}); proofBytes := proofBytes - old + data.size();
     #ok(putRes({r with hasProof = true; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.proofSet")) };
-  public shared ({caller}) func removeProof(reservation : ReservationId, expected : Version) : async Result<Version> {
+  public shared ({caller}) func removeProof(reservation : ReservationId, expected : Version) : async BookingResult<Version> {
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
     if (r.version != expected) return #err(#stale); let ?p = Map.get(proofs, Nat.compare, r.id) else return #err(#notFound);
     ignore Map.delete(proofs, Nat.compare, r.id); proofBytes -= p.data.size();
     #ok(putRes({r with hasProof = false; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.proofRemoved")) };
-  public shared ({caller}) func myReservations(offset : Nat, limit : Nat) : async Result<Page<Reservation>> {
+  public shared ({caller}) func myReservations(offset : Nat, limit : Nat) : async BookingResult<Page<Reservation>> {
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
     let all = reservationsWhere(func(r : Reservation) : Bool { r.account == acc }); #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
-  public shared ({caller}) func myReservation(reservation : ReservationId) : async Result<Reservation> { await* mine(caller, reservation) };
+  public shared ({caller}) func myReservation(reservation : ReservationId) : async BookingResult<Reservation> { await* mine(caller, reservation) };
   // ----- Annulation : le pelerin (son compte) ou le vendeur (droit cancelRequest). Annuler une vente rend les places, une seule fois. -----
-  public shared ({caller}) func cancelReservation(reservation : ReservationId, expected : Version, reason : Text) : async Result<Version> {
+  public shared ({caller}) func cancelReservation(reservation : ReservationId, expected : Version, reason : Text) : async BookingResult<Version> {
     if (not okText(reason, 300)) return #err(#invalid("reason")); if (anon(caller)) return #err(#unauthenticated);
     let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);
     // Qui appelle ? D'abord le titulaire ; sinon le vendeur, dont le droit est lu en dernier.
@@ -732,15 +749,18 @@ persistent actor class Commerce(registry : Principal) {
     if (not asOwner) { switch (await* asSeller(caller, r0.seller, #cancelRequest)) { case (?e) return #err(e); case null {} } };
     let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
     if (r.version != expected) return #err(#stale); if (r.status == #cancelled) return #err(#invalid("status"));
-    if (r.status == #sold) { switch (Map.get(offers, Nat.compare, r.offer)) { case (?o) { switch (optionHotels(o, r.option)) { case (?hs) { ignore put(shift(o, hs, r.travelers.size(), true), caller, "offer.placesReturned") }; case null {} } }; case null {} } };
+    // Une vente rend ses places aux hotels qu'elle a REELLEMENT debites, jamais a un autre, quoi que l'option soit devenue depuis ; une seule fois.
+    // Si un de ces hotels n'est plus cite par l'offre, rien ne lui est rendu : le vendeur regle ses places en le remettant (une ligne recitee repart de zero).
+    if (r.status == #sold) { switch (Map.get(debits, Nat.compare, r.id)) { case (?hs) { ignore Map.delete(debits, Nat.compare, r.id);
+        switch (Map.get(offers, Nat.compare, r.offer)) { case (?o) { if (hs.size() > 0) { ignore put(shift(o, hs, r.travelers.size(), true), caller, "offer.placesReturned") } }; case null {} } }; case null {} } };
     #ok(putRes({r with status = #cancelled; cancelledAt = ?Time.now(); cancelledBySeller = ?(not asOwner); cancelReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.cancelled")) };
   // ----- Vendeur -----
-  public shared ({caller}) func sellerReservations(seller : Seller, filter : ReservationFilter, offset : Nat, limit : Nat) : async Result<Page<Reservation>> {
+  public shared ({caller}) func sellerReservations(seller : Seller, filter : ReservationFilter, offset : Nat, limit : Nat) : async BookingResult<Page<Reservation>> {
     switch (await* asSeller(caller, seller, #readRequests)) { case (?e) return #err(e); case null {} };
     let all = reservationsWhere(func(r : Reservation) : Bool { r.seller == seller and (switch (filter.status) { case (?st) r.status == st; case null true }) and (switch (filter.offer) { case (?o) r.offer == o; case null true }) });
     #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
   // « Vendu » : toutes les places de l'option sont verifiees puis retirees dans la meme etape, apres la derniere attente ; sinon rien.
-  public shared ({caller}) func markSold(reservation : ReservationId, expected : Version, paidXaf : Nat) : async Result<Version> {
+  public shared ({caller}) func markSold(reservation : ReservationId, expected : Version, paidXaf : Nat) : async BookingResult<Version> {
     if (paidXaf > AMOUNT_MAX * 100) return #err(#invalid("paidXaf")); if (anon(caller)) return #err(#unauthenticated);
     let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);
     switch (await* asSeller(caller, r0.seller, #decideRequest)) { case (?e) return #err(e); case null {} };
@@ -749,26 +769,38 @@ persistent actor class Commerce(registry : Principal) {
     if (paidXaf > r.snapshot.totalXaf) return #err(#invalid("paidXaf"));
     let ?o = Map.get(offers, Nat.compare, r.offer) else return #err(#invalid("offer"));
     if (o.status != #published or publishable(o) != null) return #err(#invalid("offer"));   // offre retiree, bloquee ou agrement retire : pas de vente
-    let ?hs = optionHotels(o, r.option) else return #err(#invalid("option"));
-    let n = r.travelers.size(); if (not enough(o, hs, n)) return #err(#full);
-    if (hs.size() > 0) { ignore put(shift(o, hs, n, false), caller, "offer.placesSold") };
+    let ?cur = optionHotels(o, r.option) else return #err(#invalid("option"));
+    if (not sameHotels(cur, r.hotels)) return #err(#invalid("option"));   // l'option ne cite plus les hotels du bon : on ne debite jamais un autre hotel
+    let hs = r.hotels; let n = r.travelers.size();
+    if (not enough(o, hs, n)) { if (r.placeAlertAt == null) { ignore putRes({r with placeAlertAt = ?Time.now(); updatedAt = Time.now()}, caller, "reservation.placeAlert") }; return #err(#full) };   // signal durable, pose une seule fois
+    if (hs.size() > 0) { ignore put(shift(o, hs, n, false), caller, "offer.placesSold") }; Map.add(debits, Nat.compare, r.id, hs);
     #ok(putRes({r with status = #sold; soldAt = ?Time.now(); paidXaf = ?paidXaf; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.sold")) };
   // ----- Preuve de paiement : le pelerin, le vendeur concerne, ou le proprietaire (lecture journalisee) -----
-  public shared ({caller}) func proof(reservation : ReservationId) : async Result<Proof> {
+  public shared ({caller}) func proof(reservation : ReservationId) : async BookingResult<Proof> {
     if (anon(caller)) return #err(#unauthenticated);
     let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);
     let isOwner : Bool = switch (await* asAccount(caller)) { case (#ok a) a == r0.account; case (#err(#registry)) return #err(#registry); case (#err _) false };
     if (not isOwner) {
       let isAdmin : Bool = switch (await* asAdmin(caller)) { case null true; case (?#registry) return #err(#registry); case _ false };
-      if (isAdmin) { log(caller, "proof.readByAdmin", reservation) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
+      if (isAdmin) { let ?r1 = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r1.claim == null) return #err(#forbidden);
+        if (not logMust(caller, "proof.readByAdmin", reservation)) return #err(#unavailable) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
     let ?p = Map.get(proofs, Nat.compare, reservation) else return #err(#notFound); #ok(p) };
-  // ----- Proprietaire, en cas de reclamation : lecture journalisee -----
-  public shared ({caller}) func adminReservation(code : Text) : async Result<Reservation> {
+  // ----- Reclamation (decision du 31 decembre 2026, 23 h 57) : le pelerin l'ouvre ; le proprietaire ne lit QUE les dossiers ouverts, trace ecrite avant restitution -----
+  public shared ({caller}) func openClaim(reservation : ReservationId, expected : Version, text : Text) : async BookingResult<Version> {
+    if (not okText(text, 1000)) return #err(#invalid("text"));
+    let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    if (r.version != expected) return #err(#stale); if (r.claim != null) return #err(#conflict);
+    #ok(putRes({r with claim = ?{at = Time.now(); text}; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.claimOpened")) };
+  public shared ({caller}) func claims(offset : Nat, limit : Nat) : async BookingResult<Page<ClaimBrief>> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
-    let ?id = Map.get(codeIndex, Text.compare, code) else return #err(#notFound); let ?r = Map.get(reservations, Nat.compare, id) else return #err(#notFound);
-    log(caller, "reservation.readByAdmin", id); #ok(r) };
+    let all = Array.filterMap<Reservation, ClaimBrief>(Iter.toArray(Map.values(reservations)), func(r : Reservation) : ?ClaimBrief { switch (r.claim) { case (?c) ?{reservation = r.id; code = r.code; seller = r.seller; at = c.at}; case null null } });
+    #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
+  public shared ({caller}) func claimReservation(reservation : ReservationId) : async BookingResult<Reservation> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.claim == null) return #err(#forbidden);
+    if (not logMust(caller, "reservation.readByAdmin", reservation)) return #err(#unavailable); #ok(r) };
   // ----- Verification publique d'un numero : rien de personnel -----
-  public query func verifyReservation(code : Text) : async Result<Verification> {
+  public query func verifyReservation(code : Text) : async BookingResult<Verification> {
     if (code.size() > 32) return #err(#invalid("code"));
     let ?id = Map.get(codeIndex, Text.compare, code) else return #err(#notFound); let ?r = Map.get(reservations, Nat.compare, id) else return #err(#notFound);
     #ok({code = r.code; status = r.status; sellerName = r.snapshot.sellerName; offerTitle = r.snapshot.offerTitle; travelers = r.travelers.size(); soldAt = r.soldAt}) };
