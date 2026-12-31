@@ -48,7 +48,7 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 
 ## Pour le propriétaire
 
-Deux nombres de départ à confirmer avant toute installation : 30 Mo de photos par vendeur, 500 Mo pour tout le service. Ils se changent ensuite sans nouvelle version.
+Deux nombres de départ **confirmés par le propriétaire le 31 décembre 2026 à 19 h 09** (« D accord pour les valeur ») : 30 Mo de photos par vendeur, 500 Mo pour tout le service. Ils se changent ensuite sans nouvelle version.
 
 ## Reste à faire avant la clôture du lot
 
