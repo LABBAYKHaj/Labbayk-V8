@@ -1,6 +1,6 @@
-# Labbayk V8 — Annexe au plan directeur V1.6 : décisions postérieures
+# Labbayk V8 — Annexe au plan directeur : décisions postérieures à la version 1.6
 
-Le plan directeur V1.6 reste inchangé. Cette annexe enregistre les décisions du propriétaire prises après sa clôture. Elle n'autorise aucun développement.
+Cette annexe enregistre les décisions du propriétaire prises après le 28 décembre 2026. A1 à A6 complètent la version 1.6. A7 à A12, des 30 et 31 décembre 2026, sont résumées dans la section 7.5 du plan, version 1.7. Une décision plus récente prime sur une plus ancienne.
 
 ---
 
@@ -160,8 +160,8 @@ Trois niveaux : **non confirmé** (inscription libre) ; **confirmé** (par une a
 **Règle générale, qui s'applique à toutes les tranches.**
 
 1. **Tout reste faisable et optionnel.** Les possibilités discutées (messages avant réservation, code WhatsApp, niveaux de confirmation, médias, limites) sont des options que le propriétaire active, désactive ou ajuste. Aucune n'est figée dans le code.
-2. **Le visiteur libre voit le maximum d'informations**, sans inscription : offres, agences, achats groupés, règles par pays, pages d'information.
-3. **Le visiteur libre peut utiliser l'assistant.**
+2. **Le visiteur libre voit le maximum d'informations** (sauf si le propriétaire ferme la visite libre : A10), sans inscription : offres, agences, achats groupés, règles par pays, pages d'information.
+3. **Le visiteur libre peut utiliser l'assistant.** *Remplacé le 31 décembre 2026 (A8) : l'assistant est réservé aux inscrits ; le réglage existant le ferme aux visiteurs.*
 4. **L'assistant a les outils nécessaires** pour guider les nouveaux venus, les aider à s'inscrire, puis aider les inscrits à faire le reste.
 5. **Simplicité pour l'usager** : c'est la règle qui l'emporte en cas de doute.
 6. **Souplesse des ajustements** : le propriétaire règle la plateforme sans nouvelle version.
@@ -180,6 +180,74 @@ Trois niveaux : **non confirmé** (inscription libre) ; **confirmé** (par une a
 **Garde-fous conservés.** L'assistant ne valide rien seul. Un visiteur ne peut rien écrire. L'usage de l'assistant par les visiteurs est limité par un réglage, pour maîtriser le coût quand un vrai modèle sera branché. Ce qui touche aux droits, à l'argent et aux données personnelles reste soumis aux règles déjà décidées, quel que soit le réglage.
 
 ---
+
+## A7 — Périmètre de cette version (30 décembre 2026, ticket n° 12)
+
+- **Gestion pour l'agence, huit éléments** : offre avec options d'hébergement ; places ; suivi de l'acompte et du solde, sans paiement réel ; fiche du voyageur ; état des pièces ; répartition des chambres ; liste de contrôle ; tableau de bord. Le moyen de paiement de l'agence est affiché.
+- **Hajj** : seulement par les agences agréées par l'autorité, marquées par le propriétaire. Forfait complet, détaillé pour information, ordinaire ou VIP. Hôtels par paires La Mecque et Médine ; le pèlerin choisit la paire ; l'agence répartit les chambres et indique le nombre de lits au plus par chambre.
+- **Omra** : par toute agence aux documents valides. Forfait ou par rubrique (billet, hébergement, visa, transport). **Le forfait affiche le montant de chaque rubrique.** Hébergement facultatif ; le pèlerin choisit l'hôtel et le type de chambre, de 2 à 8 lits ; **le prix par personne dépend du type de chambre**.
+- **Hôtel** : fiche avec position GPS ; distance calculée par la plateforme, sinon distance déclarée et signalée comme telle.
+- **Hommes et femmes séparés ; couples mariés en chambre de 2.** Le pèlerin indique homme, femme ou couple. L'agence attribue chambre et lit.
+- **Prestataires agréés par Labbayk** (visa, hébergement, billet ; pas le transport) : un compte par prestataire, sans équipe. Labbayk est garant du sérieux et du recours ; le paiement va directement au prestataire.
+- **Labbayk Travel** est une agence comme les autres, sans Hajj. Elle a le même accès au catalogue public que les autres. Elle ne voit les données privées d'aucune autre agence, et aucune autre ne voit les siennes.
+- **Paiement par Labbayk avec commission** : version Pro, plus tard (activité réglementée, partenaire agréé, avocat).
+- **Étape « passage à l'échelle »** après le pilote : charge, coût, langues et pays, secours, droit, assistance. Objectif du propriétaire : jusqu'à un à deux millions d'utilisateurs.
+
+## A8 — Accès, inscription, messagerie, avis (31 décembre 2026, 05 h 20, ticket n° 22)
+
+- Chacun **regarde** les agences et les offres. Il faut être **inscrit** pour réserver, écrire, noter et utiliser l'assistant.
+- Inscription par numéro de téléphone et code par **SMS ou WhatsApp**, puis nom, et photo facultative. La confirmation du numéro par une agence est **fermée par le réglage existant** ; rien n'est retiré.
+- Réservation directe, sans étape « rejoindre ». Une réservation acceptée fait du voyageur un client : groupe privé du départ, dossier, responsables ; l'agence peut retirer un client.
+- Un inscrit peut écrire à une agence avant de réserver, et à un prestataire. **Les messages directs entre pèlerins sont retirés.**
+- Avis publics sur les agences et les prestataires, réservés aux clients ayant réservé, avec signalement.
+- Audio réservé aux agences et aux prestataires ; durée maximale réglée par le propriétaire.
+- **Codes d'invitation et de rattachement : 8 signes conservés**, risque accepté pour le pilote. **Délai de 24 h sur les changements de secours : reporté à avant la production.**
+- Consigne : ne pas trop casser ce qui est déjà construit.
+
+## A9 — Revue de sécurité à chaque tranche (31 décembre 2026, 03 h 19)
+
+Règle dans `docs/ORGANISATION.md`. Première application : registre R3, `docs/SECURITE-R3.md`. Le propriétaire a autorisé le 31 décembre à 12 h 36 la mise à jour du registre d'essai vers R3.
+
+## A10 — Réglage « Visite libre » (31 décembre 2026, 12 h 46)
+
+Le propriétaire peut, depuis son tableau, exiger l'inscription avant toute visite. Départ : visite libre ouverte. Fermée : sans compte, seuls l'accueil et l'inscription sont visibles ; le refus est appliqué par les services, pas seulement par l'écran. Un inscrit sans réservation voit tout.
+
+## A11 — Paquet de décisions de la tranche 2 (31 décembre 2026, 13 h 13, « Oui a tout »)
+
+Texte complet dans le ticket n° 22. Retenu, hors réservation (voir A12) :
+
+- Au pilote, le code d'inscription est simulé ; aucun vrai SMS. Un numéro = un compte. Nom obligatoire.
+- L'agence crée et publie ses offres seule ; le propriétaire peut suspendre une offre ou une agence.
+- Fiche hôtel créée par l'agence, 5 photos au plus. Prix par personne, en francs CFA pendant le pilote.
+- 10 voyageurs au plus par réservation. Annulation par le voyageur ou par l'agence, avec un motif.
+- Acompte et solde notés par l'agence seule ; le voyageur voit les siens.
+- Pièces du voyageur : un état par pièce, sans dépôt de fichier au pilote.
+- Avis : une note par réservation ; le propriétaire peut masquer un avis.
+- Audio des agences : 1 minute au plus, réglable.
+- **Méthode** : construction locale de la tranche 2 autorisée, trois lots à la suite ; niveau orange reconduit ; ajout au registre des lectures nécessaires au service Commerce ; choix techniques entre Claude et ChatGPT ; un essai sur téléphone par lot.
+- **Non couverts, accord écrit séparé** : création du canister Commerce sur le réseau d'essai ; canister de mesure et test de panne ; cycles ; contrôleurs ; vrais SMS ou WhatsApp ; données réelles ; production.
+
+## A12 — Règle de réservation simplifiée (31 décembre 2026, 14 h 17 à 14 h 35, « Oui publie »)
+
+Remplace la retenue de 2 heures décidée à 13 h 11 le même jour, ainsi que les points 9 et 10 et le comptage du point 13 du paquet de 13 h 13 (A11). Aucune retenue, aucune échéance, aucune suppression ni validation automatique.
+
+1. Le pèlerin réserve ; s'il est nouveau, il s'inscrit dans le même parcours. L'inscription reste possible à tout autre moment (pour écrire, utiliser l'aide, ou voir le catalogue si la visite est fermée). Une réservation garde un responsable et la liste des voyageurs.
+2. La demande est à l'état **Réservé**. La plateforme dépose dans sa boîte un **bon de réservation** en PDF : agence, offre, hôtels éventuels, voyageurs, montant, moyens de paiement acceptés par l'agence.
+3. Il paie l'agence directement ; l'acompte fixé par l'agence suffit. Il peut ne rien déclarer, appuyer sur « J'ai payé » sans photo, ou joindre une seule photo réduite par son téléphone. La photo est lisible par lui, par l'agence concernée, et par le propriétaire seulement en cas de réclamation. La déclaration ne change ni l'état ni les places : l'agence peut marquer « Vendu » sans elle.
+4. L'agence appuie sur **Vendu** : les places diminuent du nombre de voyageurs ; le pèlerin reçoit la **confirmation de réservation** en PDF.
+5. L'agence ou le pèlerin peut **annuler**, avec un motif écrit. Annuler une demande « Réservé » ne rend aucune place ; annuler une vente rend une seule fois les places retirées. À zéro place : « Complet ».
+
+**Dernière place** : deux demandes « Réservé » peuvent coexister. Avec une place restante et deux « Vendu » simultanés, une seule vente réussit. L'agence reste responsable de ses ventes hors plateforme.
+
+**Décidé par le propriétaire le 31 décembre 2026 à 15 h 30** : le pèlerin devient client de l'agence, avec le droit de la noter, à partir de l'état « Vendu ». Les moyens de paiement affichés sur le bon sont tenus par l'agence seule ; le propriétaire peut bloquer une offre ou suspendre l'agence.
+
+**Places** : un seul nombre par hôtel d'une offre, que l'agence augmente ou diminue elle-même, car elle vend aussi hors plateforme. Pour une paire d'hôtels, chaque hôtel a son nombre. Une prestation sans hôtel n'a aucun compteur. L'agence répond de ses places ; la plateforme ne garantit pas contre une double vente. Pas de comptage par type de chambre ni par catégorie : homme, femme, couple et type de chambre souhaité sont des informations.
+
+**Paiement fait, plus de place** (décision du 31 décembre 2026, 15 h 00) : la réservation reste « Réservé » ; les deux parties sont prévenues en privé ; l'agence propose une autre option ou rembourse elle-même. La plateforme ne rembourse rien et ne promet aucun remboursement automatique ; le pèlerin garde son recours auprès du propriétaire. Aucun passage à « Vendu » sans places suffisantes.
+
+**Texte en tête du bon de réservation**, proposé par ChatGPT et retenu : « Ce bon enregistre votre demande. Les places restent disponibles à la vente jusqu'à la confirmation de l'agence. »
+
+**Principe** : toute règle doit pouvoir être ajustée après développement ; ce qui est un chiffre ou un interrupteur est construit comme réglage du propriétaire.
 
 ## Points encore ouverts, mineurs
 

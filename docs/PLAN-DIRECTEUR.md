@@ -1,5 +1,7 @@
 # Labbayk V8 — Plan directeur commun
 
+**Version 1.7 du 31 décembre 2026.** Elle intègre les décisions du propriétaire des 30 et 31 décembre 2026 : voir la section 7.5 et l'annexe, A7 à A12. Les sections non citées en 7.5 restent celles de la version 1.6. Relecture par ChatGPT demandée.
+
 **Plan finalisé le 28 décembre 2026.** Validé par le propriétaire (D1 à D8), relu par ChatGPT (avis favorable). Version 1.6 ; elle correspond à la « V1.4 » demandée par le propriétaire, les versions 1.4 et 1.5 ayant déjà servi à deux ajouts du même jour.
 Rédigé par Claude à partir de son analyse 26A et de la réponse 26B de ChatGPT.
 
@@ -70,7 +72,7 @@ Une seule tranche ouverte à la fois. Serveur et écrans avancent ensemble. L'in
 | Tranche | Contenu | Preuve attendue |
 |---|---|---|
 | **1. Compte et agence** | Deux agences fictives. Créer, affecter, retirer, remplacer. Accueil mobile. Première aide de l'assistant | Un ancien chef perd tout accès, même si une confirmation se perd |
-| **2. Offre et réservation** | Commerce P2.1 relié à l'agence. Deux sessions indépendantes | Une place, deux acceptations simultanées, un seul succès. Une réponse perdue ne double rien |
+| **2. Offre et réservation** | **V1.7 :** nouveau service Commerce appuyé sur le registre ; P2.1 reste une source d'idées et d'essais, il n'est pas modifié. Trois lots : vendeurs, hôtels et offres ; réservation ; suivi, prestataires et signalement. Inscription du public par numéro, réglage « Visite libre » | **V1.7 :** une place restante, deux « Vendu » simultanés d'une place : un seul réussit ; un second appui sur « Vendu » ne retire pas deux fois les places ; une réponse perdue ne double rien ; une agence ne lit ni ne modifie rien d'une autre ; visite libre fermée : aucune offre lisible sans compte |
 | **3. Voyage et dossier minimal** | Voyageurs, références et états rattachés au voyage permanent. Report et annulation. Aucune pièce réelle | Un report conserve membres et historique |
 | **4. Messagerie** | Fil privé pèlerin–agence, groupe par voyage, transmission volontaire au support. Texte, plus vocaux et photos dans les groupes selon 3.1 | Séparation des départs ; retrait d'un droit pendant une réponse ; coupure de réseau |
 | **5. Parcours complet** | Départ, retour, assistance, export puis restauration | Tout fonctionne sur deux téléphones, dans un environnement d'essai isolé |
@@ -86,7 +88,7 @@ Section relue par ChatGPT le 28 décembre 2026 : avis favorable, trois réserves
 | Sujet | Décision |
 |---|---|
 | Agence vers son groupe | Vocaux et photos |
-| Pèlerin dans son groupe | Vocaux seulement, au plus 10 par pèlerin et par jour |
+| Pèlerin dans son groupe | Vocaux seulement, au plus 10 par pèlerin et par jour. **Remplacé en V1.7 (A8) : l'audio est réservé aux agences et aux prestataires** |
 | Audience | Tout message d'un groupe est entendu et vu par tous ses membres |
 | Durée d'un vocal | Une minute au plus |
 | Conservation | 30 jours pour les vocaux, puis effacement |
@@ -135,7 +137,7 @@ Le registre existant reste l'annexe de référence et n'est pas réécrit. Chaqu
 | Famille du registre | Points | Place dans le plan |
 |---|---|---|
 | Entreprise et gouvernance | 001–014 | Tranche 1. Le point 012 (activation par agence) reste reporté |
-| Catalogue | 015–032 | Tranche 2 pour l'essentiel. Avis, promotions, vitrines : plus tard |
+| Catalogue | 015–032 | Tranche 2 pour l'essentiel. **V1.7 :** avis au lot 3 de la tranche 2. Promotions, vitrines : plus tard |
 | Dossiers pèlerins | 033–047 | Tranche 3. Pièces réelles et coffre (045–047) : plus tard |
 | Gestion | 048–057 | Tableau de bord et tâches : tranches 3 et 5. Comptabilité, factures, paie (055–057) : hors périmètre, voir 5.3 |
 | Abonnements | 058–064 | Plus tard |
@@ -217,6 +219,25 @@ Il ne reste aucun désaccord de fond. Quatre nuances ; deux sont tranchées par 
 
 Aucune de ces décisions n'autorise à elle seule un développement ou une dépense. D5 et D6 sont des accords de principe : le montant des cycles et le démarrage effectif seront soumis séparément.
 
+### 7.5 Décisions des 30 et 31 décembre 2026 (version 1.7)
+
+Le détail et les mots du propriétaire sont dans l'annexe, A7 à A12. En résumé :
+
+| Sujet | Décision | Ce que cela remplace |
+|---|---|---|
+| Tranche 1 | Clôturée par le propriétaire le 31 décembre 2026 à 00 h 32 | |
+| Périmètre de la version | Huit éléments de gestion pour l'agence ; Hajj réservé aux agences agréées ; Omra pour toute agence active ; prestataires agréés (visa, hébergement, billet) ; aucun argent par Labbayk | Précise la tranche 2 et la tranche 3 |
+| Accès | Chacun regarde ; il faut être inscrit pour réserver, écrire, noter et utiliser l'assistant. Réglage « Visite libre » du propriétaire | Complète A6 |
+| Inscription | Numéro de téléphone et code par SMS ou WhatsApp, simulé au pilote ; possible à tout moment, et proposée dans le parcours de la première réservation | Précise A5 ; la confirmation par agence est fermée par réglage |
+| Réservation | Trois états : Réservé, Vendu, Annulé. Un nombre de places par hôtel d'une offre, réglé par l'agence. Bon de réservation puis confirmation, en PDF. « J'ai payé » et photo de preuve facultatifs | L'essai de la dernière place se fait désormais au moment de « Vendu » : deux demandes « Réservé » peuvent coexister, une seule vente réussit |
+| Messagerie | Un inscrit écrit à une agence avant de réserver, et à un prestataire. Aucun message direct entre pèlerins. Audio réservé aux agences et prestataires | Modifie D3 sur un point : le fil avec l'agence s'ouvre avant la réservation |
+| Avis | Notes et commentaires publics, réservés aux clients ayant réservé ; signalement ; masquage par le propriétaire | Nouveau |
+| Sécurité | Revue de sécurité croisée à chaque tranche, constats classés, corrections prouvées. Codes à 8 signes conservés pour le pilote. Délai de 24 h sur les changements de secours : avant la production | Ajoute le point 8 de la méthode |
+| Méthode | Construction locale de la tranche 2 autorisée ; niveau orange reconduit ; choix techniques entre Claude et ChatGPT ; un essai sur téléphone par lot ; tout chiffre ou interrupteur devient un réglage | Complète la section 8 |
+| Après le pilote | Étape « passage à l'échelle » (charge, coût, langues et pays, secours, droit, assistance) et audit de sécurité humain avant la production | Nouveau |
+
+**Toujours soumis à un accord écrit séparé :** création d'un canister, cycles, contrôleurs, vrais SMS ou WhatsApp, données réelles, paiement par la plateforme, production.
+
 ### 7.3 À trancher avant le premier utilisateur réel
 
 Adresse définitive de l'application · qui tient les clés de la plateforme, la relève et le niveau d'approbation des opérations sensibles · où vivent les données sensibles et qui peut les lire · journal nominatif ou effaçable · avis juridique sur les données personnelles.
@@ -236,6 +257,7 @@ Paiement réel et prestataire · documents réels · tarifs Essentiel et Pro · 
 5. Un désaccord qui dure plus d'un aller-retour devient une question au propriétaire, avec deux options.
 6. Les idées nouvelles vont dans une liste « plus tard », pas dans la tranche en cours.
 7. Un point d'étape court à chaque tranche : ce qui marche, ce qui manque, ce qu'il faut décider.
+8. **V1.7.** Une revue de sécurité croisée avant la clôture de chaque tranche : Claude pour les services, ChatGPT pour l'interface, chacun relisant l'autre. Constats classés élevé, moyen, faible ou information, et marqués prouvé ou lu. Un constat élevé est corrigé et revérifié avant la clôture. Règle détaillée dans `docs/ORGANISATION.md`.
 
 **Travaux mis de côté, preuves conservées :** prototype d'archivage, identité de secours, outil d'essai à distribuer. Les essais de reprise nécessaires au pilote ne sont pas différés.
 
