@@ -62,6 +62,20 @@ type Result_3 =
    err: Error;
    ok: bool;
  };
+type Result_29 = 
+ variant {
+   err: Error;
+   ok: opt AccountId;
+ };
+type Result_28 = 
+ variant {
+   err: Error;
+   ok: record {
+         at: Time;
+         changeSeq: nat;
+         items: vec AgencyBrief;
+       };
+ };
 type Result_27 = 
  variant {
    err: Error;
@@ -468,8 +482,10 @@ type Entreprise =
    acceptAdmin: () -> (Result_3);
    acceptChief: (n: NominationId) -> (Result_3);
    acceptPolicy: (a: AgencyId, version: nat) -> (Result_3);
+   accountOf: (who: principal) -> (Result_29) query;
    activate: (a: AgencyId, expected: Version) -> (Result);
    addKey: (p: principal) -> (Result);
+   agenciesBrief: (ids: vec AgencyId) -> (Result_28) query;
    agency: (a: AgencyId) -> (Result_27) query;
    agencyHints: (a: AgencyId) -> (Result_26) query;
    agencyLog: (a: AgencyId, offset: nat, limit: nat) -> (Result_10) query;
@@ -498,6 +514,7 @@ type Entreprise =
                   "service": text;
                 }) query;
    inviteMember: (a: AgencyId, r: Role) -> (Result_15);
+   isAdmin: (who: principal) -> (Result_3) query;
    issueDeviceCode: () -> (Result_15);
    issueRelink: (a: AgencyId, who: AccountId) -> (Result_15);
    journalStatus: () -> (Result_14) query;
@@ -654,6 +671,13 @@ type AgencyHint =
    notActivated;
    onHold;
    policyNotAccepted;
+ };
+type AgencyBrief = 
+ record {
+   id: AgencyId;
+   name: text;
+   seq: nat;
+   state: AgencyState;
  };
 type AccountView = 
  record {

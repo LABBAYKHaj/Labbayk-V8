@@ -16,7 +16,7 @@ Ouvrir dist/index.html dans un navigateur. La compilation extrait 12 lectures et
 - Aa, référence antérieure, reproduite localement et sur GitHub Actions à partir de `af74b8e` : `a3bd0aaa35eb5a843b0939cde4b8f4335713b55a37ace2028214d111304b368f`.
 - Ticket nº 16, première relecture de `6cbf9ee`, interface verrouillée `18ed38c229740b94f111c4322ad9bfbe28127a2ea62cc57f1332e9a06b56915b`, avec manifeste D4 `6b7aff1756d797d1b6dd0eb1d2fb182039b47296bc28e6d55e25559fe5f94093`.
 - Ticket nº 16 après correction de l’oubli du secret provisoire, interface verrouillée `1db883d00e7835d17b8d4a3ebd420835844ef76b271c855fc445158d00c77574`, avec manifeste D4 `c0c2e955a63b3c8cb6a9a8d44b5352a9142969ee31e5fa7453828dde6ffc3cd2`.
-- Ticket nº 15, interface verrouillée `3e22e913b7f088bd612cb77b99fd972c6c0a959688016cbc76b2dbf71c1c5ab4`, avec manifeste D4 `1893b8c3c07c905077129b55f9e7f1ae40121f107f5dd81b5c6458d6db06d9f3`.
+- Historique du ticket nº 15 (conserver la révision correspondante), interface verrouillée `3e22e913b7f088bd612cb77b99fd972c6c0a959688016cbc76b2dbf71c1c5ab4`, avec manifeste D4 `1893b8c3c07c905077129b55f9e7f1ae40121f107f5dd81b5c6458d6db06d9f3`.
 
 ## Version et lisibilité · ticket nº 15
 
@@ -74,17 +74,21 @@ Dans **Mon espace → Aa**, changer la taille ou la police désactive « Utilise
 
 ## Vérification croisée sans déploiement
 
-Dans une copie propre contenant le registre R3 (référence de revue `d3f9418`), exécuter `npm ci`, `npm run build` et `npm run empreintes` à la racine. Dans `frontend`, après `npm ci`, lancer avec Python, Playwright et Chromium installés la commande suivante, en adaptant les chemins.
+Dans une copie propre contenant le registre R4 (contre-relecture backend `c81d2ec`), exécuter `npm ci`, `npm run build` et `npm run empreintes` à la racine. Dans `frontend`, après `npm ci`, lancer avec Python, Playwright et Chromium installés la commande suivante, en adaptant les chemins.
 
     CHROMIUM=/chemin/chromium python tests/relecture.py /chemin/racine-backend
 
 Quand les deux dossiers sont réunis, le dernier argument devient facultatif. Les fichiers d’essai générés sont ignorés par Git. Le contrôle refuse une référence différente et n’écrase pas les fichiers divergents. Le simulateur Wasm en mémoire et les doubles de transport ne sollicitent aucun canister distant.
 
-### Contrat R3 et interface 45B
+### Contrat R4 et interface 45B
 
-Le client conserve ses 12 lectures et 15 écritures. Le contrat complet de référence inclut `journalStatus`, qui reste hors du client. Le registre R3 renvoie 12 réglages. L’interface utilise toujours les 11 réglages communs à T1-R2 et R3. Le test de la variante d’essai vérifie séparément le plafond initial de 500 inscriptions libres par jour et la fermeture de la confirmation par agence.
+Le client conserve ses 12 lectures et 15 écritures. Le contrat complet de référence R4 comprend 88 méthodes ; `accountOf`, `isAdmin`, `agenciesBrief` et `journalStatus` restent hors du client. Le registre R4 renvoie 13 réglages ; l’interface utilise 12 réglages. La référence R3 reste compatible : si `public.browse` est absent, aucun réglage de visite libre n’est proposé, ni écrit. Toute valeur de ce réglage présente mais invalide bloque le parcours. Le test de la variante d’essai vérifie séparément le plafond initial de 500 inscriptions libres par jour et la fermeture de la confirmation par agence.
 
-Sur une installation locale neuve, le test `tests/parcours-45.py` ferme l’assistant aux visiteurs par le réglage du propriétaire. Il vérifie une page d’aide déjà ouverte, la consultation publique des agences, l’accès avec un compte et la déconnexion. Cet essai ne modifie aucun réglage sur le réseau. Les valeurs enregistrées lors d’une mise à jour peuvent différer des valeurs initiales.
+Lorsque `public.browse=0`, un visiteur ou une identité connectée sans compte voit une invitation à s’inscrire ou à se connecter (si l’inscription est fermée, uniquement la connexion et les codes existants). La recherche et la fiche sont indisponibles ; les comptes et le propriétaire restent autorisés. Le registre garde la décision effective. L’écran relit le réglage en naviguant, au retour sur l’onglet et avant d’ouvrir une fiche ; une vue déjà ouverte ne constitue pas un contrôle de droits.
+
+Empreintes de contrôle local R4 : HTML `7accd59a46e020fad40434b6f0324fcc61d969dfb76cc8a02d369b19bf4c64cd` ; HTML décoré D4 `3e8b2721afc50ffa838360ee19c4e5762db5d227672136f152bde8232de6040b`. Ce ne sont pas des empreintes de livraison réseau.
+
+Sur une installation locale neuve, le test `tests/parcours-45.py` ferme l’assistant aux visiteurs par le réglage du propriétaire. Il vérifie une page d’aide déjà ouverte, la consultation publique des agences, l’accès avec un compte et la déconnexion. Il ferme et réouvre aussi la visite libre, en distinguant le visiteur, l’identité sans compte, le compte et le propriétaire. Cet essai ne modifie aucun réglage sur le réseau. Les valeurs enregistrées lors d’une mise à jour peuvent différer des valeurs initiales.
 
 ## Périmètre de vérification
 

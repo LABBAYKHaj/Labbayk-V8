@@ -65,7 +65,7 @@ def scenario(browser,width,height):
         assert s['open']==0 and s['count']==1 and s['chief'],s
         assert s['writes']==[[2,'setSetting',1],[3,'register',None],[2,'setSetting',0]],s
         assert s['events'][-3:]==['setting.signup.free','account.registered','setting.signup.free'],s
-        # R3 en mémoire. L'ancien onglet de l'aide doit tenir compte de la fermeture.
+        # R4 en mémoire. L'ancien onglet de l'aide doit tenir compte de la fermeture.
         click(other,'lock','header')
         click(other,'assistant')
         assert other.locator('#askForm').is_visible()
@@ -82,8 +82,39 @@ def scenario(browser,width,height):
         click(chief,'lock','header')
         assert not chief.locator('#askForm,[data-act="assistant"]').count()
         assert state()['writes']==s['writes']+[[2,'setSetting',0]]
+        # Fermeture de la visite avec les inscriptions libres déjà fermées.
+        def browse(on):
+            admin.locator('[data-act="cfg-edit"][data-v="public.browse"]').click()
+            ready(admin)
+            assert 'Visite libre des agences' in admin.locator('#panel').inner_text()
+            admin.click('#submit');ready(admin)
+            assert ('Oui' if on else 'Non') in admin.locator('[data-act="cfg-edit"][data-v="public.browse"]').inner_text()
+        browse(False)
+        click(other,'agencies')
+        assert not other.locator('#find').count()
+        assert 'inscriptions sont actuellement fermées' in other.locator('main').inner_text()
+        assert 'Aucune agence active' not in other.locator('main').inner_text()
+        # Un principal connecté sans compte n'obtient pas un droit de visite.
+        click(other,'account','header');click(other,'ii');click(other,'agencies')
+        assert 'Accès réservé aux comptes Labbayk' in other.locator('main').inner_text()
+        assert not other.locator('#find').count()
+        # Un compte véritable (fictif dans le Wasm) garde l'accès.
+        click(chief,'account','header');click(chief,'ii');click(chief,'agencies')
+        assert chief.locator('#find').is_visible()
+        click(admin,'agencies');assert admin.locator('#find').is_visible()
+        click(admin,'account','header');click(admin,'settings')
+        toggle(True)
+        click(other,'agencies')
+        assert 'Inscrivez-vous pour consulter les agences' in other.locator('main').inner_text()
+        assert not other.locator('#find').count()
+        toggle(False)
+        browse(True)
+        click(other,'agencies')
+        assert other.locator('#find').is_visible()
+        assert 'Aucune agence active' in other.locator('main').inner_text()
+        assert state()['count']==1
         assert not errors,errors
-        print(width,'px • 3 sessions simulées, registre Wasm 45B R3. Inscription refermée, ancien formulaire bloqué. Agences publiques, assistant réservé aux inscrits après réglage. Aucun réseau.')
+        print(width,'px • 3 sessions, Wasm 45B R4 : inscriptions, assistance, visite libre, identité non inscrite, compte, propriétaire, réouverture. Aucun réseau.')
     finally:
         ctx.close();proc.stdin.close();proc.wait(timeout=6)
         assert not proc.returncode
