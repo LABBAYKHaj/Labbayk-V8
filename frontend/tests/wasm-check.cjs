@@ -22,10 +22,10 @@ const checked = (name,hash)=>{
   return file;
 };
 const {PocketIc: Local} = require(checked('inscription/wasm-local.cjs','5743ce61bf1ae41a56138b03a90f1eac422f9e5e1b50a9d98251e58c1cc99135'));
-const enterprise = checked('reference/Entreprise.idl.cjs','5dfa70e198e5dde9bbc66bfccdb0353fd030365ef52bfcb77cd4fa9725e4a2ac');
-checked('reference/Entreprise.did','c070751cfe6cf6306a5474425aec454d91cb5cd968ba2e7f1c349047f0980e4b');
+const enterprise = checked('reference/Entreprise.idl.cjs','63b4838500505b5d4cb074b8fd3458b2c72eb425d87674bebd9145daa53c0399');
+checked('reference/Entreprise.did','0c8caca07c1643bd52b01e5e5bb14988c632633ee800bf678e90023dd87cec73');
 const {idlFactory: original} = require(enterprise);
-const wasm = fs.readFileSync(checked('inscription/Entreprise-45B.wasm','c6eb6e4acf4abb5fe83086b90cf2b078d9663873138aa4f58f9f5470886f92f9'));
+const wasm = fs.readFileSync(checked('inscription/Entreprise-45B.wasm','0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36'));
 const {idlFactory: witnessIDL} = require(checked('reference/Temoin.idl.cjs','ddbffa66bcd6569b7866790acb4deb3343a775da7bc267d7814e9d12ec443a60'));
 const witnessWasm = fs.readFileSync(checked('reference/Temoin-43.wasm','c0090dab610e07c67607343b75b7536cbfdb87237793f43ac40da3bd4f81a1d3'));
 const P = n => Principal.selfAuthenticating(new Uint8Array(32).fill(n));
@@ -51,6 +51,7 @@ async function main() {
   const methods = new Map(filtered({IDL})._fields);
   assert.equal(methods.size,27);
   assert.equal(reads.length,12);
+  assert.ok(originalFields.has('journalStatus') && !methods.has('journalStatus'));
   assert.ok(!methods.has('proposeAdmin')&&!methods.has('setService'));
   for(const method of ['revokeMember','restrictMember','restoreMember','acceptAdmin']){
     assert.ok(writes.includes(method));
@@ -104,7 +105,12 @@ async function main() {
     const q = {offset:0n,limit:100n,country:[],text:[]};
     const info = await anon.read('info');
     checkContract(info);
-    assert.equal(Object.keys(parseSettings(await anon.read('settings'))).length,11);
+    const rows = await anon.read('settings');
+    const parsed = parseSettings(rows);
+    assert.equal(rows.length,12);
+    assert.equal(Object.keys(parsed).length,11);
+    assert.ok(!Object.hasOwn(parsed,'signup.dailyMax'));
+    assert.deepEqual(parseSettings(rows.filter(s=>s.key!=='signup.dailyMax')),parsed);
     assert.equal((await anon.read('publicAgencies',q)).total,0n);
     assert.equal(await admin.read('myAdmin'),true);
     assert.equal(await account(sender,true).read('myAdmin'),false);
@@ -167,14 +173,30 @@ async function main() {
       settings:parseSettings(await actor.read('settings'))});
     const uiChief = team({...helpers,...chief}), profile=await snapshot(chief);
     const menu = uiChief.menu(profile);
-    for (const key of ['team-invite','team-confirm','team-relink']) assert.ok(menu.includes(key),key);
+    for (const key of ['team-invite','team-relink']) assert.ok(menu.includes(key),key);
+    assert.equal(profile.settings['phone.agencyConfirm'],0);
+    assert.ok(!menu.includes('team-confirm'));
+    await assert.rejects(()=>chief.write('confirmPhone',a,d,contact),{code:'unavailable'});
+    assert.deepEqual((await publicUser.read('myPhone'))[0].level,{declared:null});
     const details = form({agency:a,account:d,phone:contact});
-    await uiChief.action('team-confirm',String(a),profile);
-    await uiChief.submit('team-confirm',details,profile);
-    assert.equal(modal.id,'team-confirm-ok');
-    await uiChief.submit(modal.id,details,profile);
+    // Ouverture temporaire dans le registre simulé uniquement.
+    let enabledProfile;
+    try {
+      assert.equal(await admin.write('setSetting','phone.agencyConfirm',1n),1n);
+      enabledProfile=await snapshot(chief);
+      assert.ok(uiChief.menu(enabledProfile).includes('team-confirm'));
+      await uiChief.action('team-confirm',String(a),enabledProfile);
+      await uiChief.submit('team-confirm',details,enabledProfile);
+      assert.equal(modal.id,'team-confirm-ok');
+      await uiChief.submit(modal.id,details,enabledProfile);
+    } finally {
+      assert.equal(await admin.write('setSetting','phone.agencyConfirm',0n),0n);
+    }
+    // Une page ouverte avant la fermeture doit relire le réglage.
+    await assert.rejects(()=>uiChief.action('team-confirm',String(a),enabledProfile),{code:'team'});
+    assert.ok(!uiChief.menu(await snapshot(chief)).includes('team-confirm'));
     assert.deepEqual((await publicUser.read('myPhone'))[0].level,{confirmed:a});
-    console.log('Réglages, inscription fermée, compte existant et confirmation de numéro validés.');
+    console.log('Confirmation par agence fermée par défaut, puis autorisée et refermée en mémoire. Ancienne page refusée.');
     const code = () => modal.body.match(/value="([A-HJ-NP-Z2-9]{8})"/)[1];
     await uiChief.action('team-invite',String(a),profile);
     await uiChief.submit(modal.id,form({agency:a,role:'sales'}),profile);

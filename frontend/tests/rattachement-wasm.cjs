@@ -43,7 +43,7 @@ function html() {
 
 async function run() {
   const wasm = read('inscription/Entreprise-45B.wasm');
-  assert.equal(hash(wasm),'c6eb6e4acf4abb5fe83086b90cf2b078d9663873138aa4f58f9f5470886f92f9');
+  assert.equal(hash(wasm),'0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36');
   const lab = require('../inscription/wasm-local.cjs').PocketIc.create();
   const P = n => Principal.selfAuthenticating(new Uint8Array(32).fill(n));
   const sender = P(1), canisterId = lab.createCanister({sender});

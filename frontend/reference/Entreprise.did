@@ -62,40 +62,45 @@ type Result_3 =
    err: Error;
    ok: bool;
  };
-type Result_26 = 
+type Result_27 = 
  variant {
    err: Error;
    ok: AgencyRecord;
  };
-type Result_25 = 
+type Result_26 = 
  variant {
    err: Error;
    ok: vec AgencyHint;
  };
-type Result_24 = 
+type Result_25 = 
  variant {
    err: Error;
    ok: Decision;
  };
-type Result_23 = 
+type Result_24 = 
  variant {
    err: Error;
    ok: Page_10;
  };
-type Result_22 = 
+type Result_23 = 
  variant {
    err: Error;
    ok: Page_9;
  };
-type Result_21 = 
+type Result_22 = 
  variant {
    err: Error;
    ok: Page_8;
  };
-type Result_20 = 
+type Result_21 = 
  variant {
    err: Error;
    ok: Meta;
+ };
+type Result_20 = 
+ variant {
+   err: Error;
+   ok: Page_7;
  };
 type Result_2 = 
  variant {
@@ -105,19 +110,14 @@ type Result_2 =
 type Result_19 = 
  variant {
    err: Error;
-   ok: Page_7;
+   ok: Page_6;
  };
 type Result_18 = 
  variant {
    err: Error;
-   ok: Page_6;
- };
-type Result_17 = 
- variant {
-   err: Error;
    ok: Page_5;
  };
-type Result_16 = 
+type Result_17 = 
  variant {
    err: Error;
    ok: record {
@@ -125,15 +125,29 @@ type Result_16 =
          verifiers: vec principal;
        };
  };
-type Result_15 = 
+type Result_16 = 
  variant {
    err: Error;
    ok: Page_4;
  };
-type Result_14 = 
+type Result_15 = 
  variant {
    err: Error;
    ok: Issued;
+ };
+type Result_14 = 
+ variant {
+   err: Error;
+   ok:
+    record {
+      badCodesToday: nat;
+      events: nat;
+      eventsMax: nat;
+      quotaLines: nat;
+      signupDailyMax: nat;
+      signupsToday: nat;
+      unlogged: nat;
+    };
  };
 type Result_13 = 
  variant {
@@ -456,8 +470,8 @@ type Entreprise =
    acceptPolicy: (a: AgencyId, version: nat) -> (Result_3);
    activate: (a: AgencyId, expected: Version) -> (Result);
    addKey: (p: principal) -> (Result);
-   agency: (a: AgencyId) -> (Result_26) query;
-   agencyHints: (a: AgencyId) -> (Result_25) query;
+   agency: (a: AgencyId) -> (Result_27) query;
+   agencyHints: (a: AgencyId) -> (Result_26) query;
    agencyLog: (a: AgencyId, offset: nat, limit: nat) -> (Result_10) query;
    cancelAdminProposal: () -> (Result_3);
    cancelNomination: (n: NominationId) -> (Result_3);
@@ -465,27 +479,28 @@ type Entreprise =
    closeAgency: (a: AgencyId, expected: Version) -> (Result);
    confirmPhone: (a: AgencyId, who: AccountId, phone: text) -> (Result_3);
    currentPolicy: () -> (opt PolicyVersion) query;
-   decide: (a: AgencyId, who: principal, op: Operation) -> (Result_24) query;
+   decide: (a: AgencyId, who: principal, op: Operation) -> (Result_25) query;
    declarePhone: (phone: text) -> (Result_7);
    declineChief: (n: NominationId) -> (Result_3);
-   exportAccounts: (offset: nat, limit: nat) -> (Result_23) query;
-   exportAgencies: (offset: nat, limit: nat) -> (Result_22) query;
+   exportAccounts: (offset: nat, limit: nat) -> (Result_24) query;
+   exportAgencies: (offset: nat, limit: nat) -> (Result_23) query;
    exportEvents: (offset: nat, limit: nat) -> (Result_10) query;
-   exportMembers: (offset: nat, limit: nat) -> (Result_21) query;
-   exportMeta: () -> (Result_20) query;
-   exportNominations: (offset: nat, limit: nat) -> (Result_19) query;
-   exportPhones: (offset: nat, limit: nat) -> (Result_18) query;
-   exportPolicies: (offset: nat, limit: nat) -> (Result_17) query;
-   exportSettings: () -> (Result_16) query;
-   exportSponsors: (offset: nat, limit: nat) -> (Result_15) query;
+   exportMembers: (offset: nat, limit: nat) -> (Result_22) query;
+   exportMeta: () -> (Result_21) query;
+   exportNominations: (offset: nat, limit: nat) -> (Result_20) query;
+   exportPhones: (offset: nat, limit: nat) -> (Result_19) query;
+   exportPolicies: (offset: nat, limit: nat) -> (Result_18) query;
+   exportSettings: () -> (Result_17) query;
+   exportSponsors: (offset: nat, limit: nat) -> (Result_16) query;
    info: () -> (record {
                   contract: nat;
                   schema: nat;
                   "service": text;
                 }) query;
-   inviteMember: (a: AgencyId, r: Role) -> (Result_14);
-   issueDeviceCode: () -> (Result_14);
-   issueRelink: (a: AgencyId, who: AccountId) -> (Result_14);
+   inviteMember: (a: AgencyId, r: Role) -> (Result_15);
+   issueDeviceCode: () -> (Result_15);
+   issueRelink: (a: AgencyId, who: AccountId) -> (Result_15);
+   journalStatus: () -> (Result_14) query;
    liftChiefSuspension: (a: AgencyId, expected: Version) -> (Result);
    members: (a: AgencyId, q: MembersQuery) -> (Result_13) query;
    myAccess: () -> (Access) query;

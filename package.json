@@ -12,7 +12,8 @@
     "test:criteres": "node backend/criteres-34b.cjs backend/Entreprise/build/Entreprise.wasm",
     "test:essai-1c": "node backend/essai-1c/ferme.cjs backend/essai-1c && node backend/essai-1c/ordre-etapes-4-5.cjs backend/essai-1c && node backend/essai-1c/ajout-direct.cjs backend/essai-1c",
     "test:negatif": "node backend/essai-negatif.cjs",
-    "test": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c"
+    "test:securite": "node essais/securite-r3.cjs && node essais/securite-r3.cjs --avant --court && node essais/mise-a-jour-r3.cjs",
+    "test": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite"
   },
   "devDependencies": {
     "@dfinity/pic": "0.25.0",

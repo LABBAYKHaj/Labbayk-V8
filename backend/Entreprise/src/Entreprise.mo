@@ -71,6 +71,9 @@ persistent actor class Entreprise(installer : Principal) {
   public type PublicQuery = {country : ?Text; text : ?Text; offset : Nat; limit : Nat};
   var settingRows : [Setting] = []; var phones : [PhoneRow] = []; var verifiers : [Principal] = [];
   var writeLimit : Nat = 500; var usageDay : Int = 0; var usage : [{who : Principal; n : Nat}] = [];
+  // R3 (revue de securite, ticket 23). Le quota appartient au COMPTE et non plus a la cle : `usage` reste declaree pour la
+  // compatibilite de mise a jour mais n'est plus alimentee. Compteurs du jour : comptes libres crees, codes faux presentes.
+  var usageAcc : [{acc : Nat; n : Nat}] = []; var signupDay : Int = 0; var signupsToday : Nat = 0; var badCodeDay : Int = 0; var badCodes : Nat = 0;
 
   // ================= Outils =================
   func anon(p : Principal) : Bool { Principal.isAnonymous(p) };
@@ -116,6 +119,7 @@ persistent actor class Entreprise(installer : Principal) {
   transient let SETTINGS : [(Text, Nat, Nat, Nat)] = [
     ("signup.phone", 0, 1, 1),                 // inscription par numero de telephone
     ("signup.free", 0, 1, 1),                  // inscription libre du grand public
+    ("signup.dailyMax", 0, 20000, 500),        // R3 (S4) : comptes libres crees par jour, au plus
     ("phone.agencyConfirm", 0, 1, 1),          // confirmation du numero par une agence
     ("phone.autoVerify", 0, 1, 0),             // verification automatique (WhatsApp) : fermee tant que la passerelle n'existe pas
     ("public.agencyContact", 0, 1, 0),         // contact direct de l'agence visible des visiteurs
@@ -167,14 +171,21 @@ persistent actor class Entreprise(installer : Principal) {
   func page<T>(xs : [T], offset : Nat, limit : Nat) : [T] {
     let n = xs.size(); if (offset >= n or limit == 0) return [];
     let l = Nat.min(Nat.min(limit, PAGE_MAX), n - offset : Nat); Array.tabulate<T>(l, func(i : Nat) : T { xs[offset + i] }) };
-  transient let DAY_NS : Int = 86_400_000_000_000; transient let MAX_USAGE : Nat = 5_000;
-  // v3.1 — Compte une ecriture pour cette cle. La table est videe a chaque changement de jour. La plateforme n'est pas limitee.
+  transient let DAY_NS : Int = 86_400_000_000_000;
+  // R3 (S1) — Compte une ecriture pour le COMPTE de cette cle : tous ses appareils et ses moyens de recuperation partagent le
+  // meme plafond. Une cle sans compte ne prend AUCUNE ligne : des cles jetables ne peuvent plus remplir la table et bloquer les
+  // autres. La table est bornee par le nombre de comptes ; elle est videe a chaque changement de jour. La plateforme n'est pas limitee.
   func spend(p : Principal) : Bool {
-    if (p == admin) return true; let d = Time.now() / DAY_NS; if (d != usageDay) { usageDay := d; usage := [] };
-    type U = {who : Principal; n : Nat};
-    switch (Array.find(usage, func(u : U) : Bool { u.who == p })) {
-      case (?u) { if (u.n >= writeLimit) return false; usage := Array.map(usage, func(x : U) : U { if (x.who == p) ({who = x.who; n = x.n + 1}) else x }); true };
-      case null { if (usage.size() >= MAX_USAGE) return false; usage := Array.concat(usage, [{who = p; n = 1}]); true } } };
+    if (p == admin) return true; let d = Time.now() / DAY_NS; if (d != usageDay) { usageDay := d; usage := []; usageAcc := [] };
+    let id : Nat = switch (acct(p)) { case (?a) a.id; case null { switch (recOf(p)) { case (?a) a.id; case null return true } } };
+    type U = {acc : Nat; n : Nat};
+    switch (Array.find(usageAcc, func(u : U) : Bool { u.acc == id })) {
+      case (?u) { if (u.n >= writeLimit) return false; usageAcc := Array.map(usageAcc, func(x : U) : U { if (x.acc == id) ({acc = x.acc; n = x.n + 1}) else x }); true };
+      case null { usageAcc := Array.concat(usageAcc, [{acc = id; n = 1}]); true } } };
+  // R3 (S4) — Plafond du jour pour les comptes crees par inscription LIBRE. Les comptes crees par une invitation n'y entrent pas.
+  func signupRoom() : Bool { let d = Time.now() / DAY_NS; if (d != signupDay) { signupDay := d; signupsToday := 0 }; signupsToday < setting("signup.dailyMax") };
+  // R3 (S3) — Suivi agrege des codes faux : un nombre par jour, jamais le code. Il ne bloque personne ; il rend une attaque visible.
+  func noteBadCode() { let d = Time.now() / DAY_NS; if (d != badCodeDay) { badCodeDay := d; badCodes := 0 }; badCodes += 1 };
   // Entree commune des ecritures : appelant identifie, service ouvert, debit respecte.
   func enter(caller : Principal, count : Bool) : ?Error { if (anon(caller)) return ?#unauthenticated; if (restoring) return ?#unavailable; if (count and not spend(caller)) return ?#limit; null };
   func okText(t : Text, max : Nat) : Bool { t.size() >= 1 and t.size() <= max };
@@ -272,15 +283,16 @@ persistent actor class Entreprise(installer : Principal) {
     switch (acct(caller)) { case (?a) return #ok(a.id); case null {} };
     if (recOf(caller) != null) return #err(#alreadyLinked);
     if (setting("signup.free") == 0) return #err(#unavailable);
-    if (accounts.size() >= MAX_ACCOUNTS) return #err(#limit);
-    let id = nextAccount; nextAccount += 1; changeSeq += 1; accounts := Array.concat(accounts, [{id; version = 1; keys = [caller]; recovery = []; createdAt = Time.now()}]);
+    if (accounts.size() >= MAX_ACCOUNTS or not signupRoom()) return #err(#limit);
+    let id = nextAccount; nextAccount += 1; changeSeq += 1; signupsToday += 1; accounts := Array.concat(accounts, [{id; version = 1; keys = [caller]; recovery = []; createdAt = Time.now()}]);
     log(?id, "account.registered", null, id); #ok(id) };
   public shared ({caller}) func addKey(p : Principal) : async Result<Version> {
     switch (enter(caller, true)) { case (?e) return #err(e); case null {} }; let ?me = acct(caller) else return #err(#forbidden);
     if (anon(p)) return #err(#invalid("key")); if (reserved(p)) return #err(#forbidden); if (linked(p)) return #err(#alreadyLinked); if (me.keys.size() >= MAX_KEYS) return #err(#limit);
     let n = {me with keys = Array.concat(me.keys, [p]); version = me.version + 1}; putAccount(n); keyChanged(me.id); log(?me.id, "account.keyAdded", null, me.id); #ok(n.version) };
+  // R3 : retirer une de ses cles reduit l'exposition du compte ; l'acte reste possible quota atteint.
   public shared ({caller}) func removeKey(p : Principal) : async Result<Version> {
-    switch (enter(caller, true)) { case (?e) return #err(e); case null {} }; let ?me = acct(caller) else return #err(#forbidden);
+    switch (enter(caller, false)) { case (?e) return #err(e); case null {} }; let ?me = acct(caller) else return #err(#forbidden);
     if (not hasP(me.keys, p)) return #err(#notFound); if (me.keys.size() <= 1) return #err(#conflict);
     let n = {me with keys = Array.filter(me.keys, func(x : Principal) : Bool { x != p }); version = me.version + 1}; putAccount(n); keyChanged(me.id); cancelIssued(me.id); log(?me.id, "account.keyRemoved", null, me.id); #ok(n.version) };
   public shared ({caller}) func setRecovery(p : Principal) : async Result<Version> {
@@ -299,7 +311,8 @@ persistent actor class Entreprise(installer : Principal) {
   // Recuperation : seul un moyen de recuperation enregistre PAR LE TITULAIRE peut la faire. Ni l'agence ni la plateforme.
   // Effet : toutes les anciennes cles de connexion sont retirees d'un coup ; le compte, ses roles et son numero sont conserves.
   public shared ({caller}) func recover(newKey : Principal) : async Result<AccountId> {
-    switch (enter(caller, true)) { case (?e) return #err(e); case null {} }; let ?a = recOf(caller) else return #err(#forbidden);
+    // R3 : la recuperation reste possible quota atteint, sinon une cle volee pourrait l'empecher pour la journee.
+    switch (enter(caller, false)) { case (?e) return #err(e); case null {} }; let ?a = recOf(caller) else return #err(#forbidden);
     if (anon(newKey)) return #err(#invalid("key")); if (reserved(caller) or reserved(newKey)) return #err(#forbidden); if (linked(newKey)) return #err(#alreadyLinked);
     putAccount({a with keys = [newKey]; version = a.version + 1}); keyChanged(a.id);
     cancelIssued(a.id); log(?a.id, "account.recovered", null, a.id); #ok(a.id) };
@@ -460,6 +473,13 @@ persistent actor class Entreprise(installer : Principal) {
   // ================= Lectures =================
   public query func info() : async {service : Text; contract : Nat; schema : Nat} { {service = "entreprise"; contract = CONTRACT; schema = SCHEMA} };
   public query ({caller}) func myAdmin() : async Bool { caller == admin };
+  // R3 (S5, S3, S4) — Surveillance, plateforme seule : journal, codes faux et inscriptions libres du jour. Aucune donnee personnelle.
+  public query ({caller}) func journalStatus() : async Result<{events : Nat; eventsMax : Nat; unlogged : Nat; badCodesToday : Nat; signupsToday : Nat; signupDailyMax : Nat; quotaLines : Nat}> {
+    if (restoring) return #err(#unavailable); if (caller != admin) return #err(#forbidden); let d = Time.now() / DAY_NS;
+    #ok({events = events.size(); eventsMax = MAX_EVENTS; unlogged; badCodesToday = if (d == badCodeDay) badCodes else 0; signupsToday = if (d == signupDay) signupsToday else 0; signupDailyMax = setting("signup.dailyMax"); quotaLines = if (d == usageDay) usageAcc.size() else 0}) };
+  // R3 (S2) — Filtre a l'entree : un argument demesure est refuse AVANT execution, sauf pour la plateforme (pages de reprise).
+  transient let MAX_ARG_BYTES : Nat = 16_384;
+  system func inspect({caller : Principal; arg : Blob}) : Bool { caller == admin or arg.size() <= MAX_ARG_BYTES };
   // Repere de fraicheur : un appareil redemande ses donnees seulement si ce nombre a change (A3).
   public query func changes() : async Nat { changeSeq };
   public query ({caller}) func myMemberships() : async [Membership] { if (restoring) return [];
@@ -587,7 +607,7 @@ persistent actor class Entreprise(installer : Principal) {
   public shared ({caller}) func redeem(code : Text) : async Result<AccountId> {
     switch (enter(caller, true)) { case (?e) return #err(e); case null {} };
     if (reserved(caller) or recOf(caller) != null) return #err(#forbidden);
-    purgeCodes(); let ?c = Array.find(codes, func(x : CodeRow) : Bool { x.code == code }) else return #err(#notFound);
+    purgeCodes(); let ?c = Array.find(codes, func(x : CodeRow) : Bool { x.code == code }) else { noteBadCode(); return #err(#notFound) };
     let burn = func() { codes := Array.filter(codes, func(x : CodeRow) : Bool { x.code != code }) };
     switch (c.kind) {
       case (#invite k) {
@@ -650,8 +670,8 @@ persistent actor class Entreprise(installer : Principal) {
       case null {}
     };
     let me : Account = switch existing { case (?a) a; case null {
-        if (setting("signup.free") == 0) return #err(#unavailable); if (accounts.size() >= MAX_ACCOUNTS) return #err(#limit);
-        let id = nextAccount; nextAccount += 1; let n = {id; version = 1; keys = [caller]; recovery = []; createdAt = Time.now()};
+        if (setting("signup.free") == 0) return #err(#unavailable); if (accounts.size() >= MAX_ACCOUNTS or not signupRoom()) return #err(#limit);
+        let id = nextAccount; nextAccount += 1; signupsToday += 1; let n = {id; version = 1; keys = [caller]; recovery = []; createdAt = Time.now()};
         accounts := Array.concat(accounts, [n]); log(?id, "account.registered", null, id); n } };
     switch (phoneOf(me.id)) { case (?p) { if (p.phone == phone) return #ok(me.id) }; case null {} };
     setPhone(me.id, phone, #declared); log(?me.id, "phone.declared", null, me.id); #ok(me.id) };
@@ -696,8 +716,8 @@ persistent actor class Entreprise(installer : Principal) {
           case null {
             // Les deux interrupteurs concernent la creation, sans fermer un compte existant.
             if (setting("signup.free") == 0 or setting("signup.phone") == 0) return #err(#unavailable);
-            if (accounts.size() >= MAX_ACCOUNTS) return #err(#limit);
-            let id = nextAccount; nextAccount += 1; accounts := Array.concat(accounts, [{id; version = 1; keys = [device]; recovery = []; createdAt = Time.now()}]);
+            if (accounts.size() >= MAX_ACCOUNTS or not signupRoom()) return #err(#limit);
+            let id = nextAccount; nextAccount += 1; signupsToday += 1; accounts := Array.concat(accounts, [{id; version = 1; keys = [device]; recovery = []; createdAt = Time.now()}]);
             setPhone(id, phone, #verified); log(?id, "account.registered", null, id); log(?id, "phone.verified", null, id); #ok(id) } } } } };
 
   // ================= v3.3 — Vitrine publique (A6) : sans connexion =================

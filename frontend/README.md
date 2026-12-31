@@ -74,11 +74,17 @@ Dans **Mon espace → Aa**, changer la taille ou la police désactive « Utilise
 
 ## Vérification croisée sans déploiement
 
-Utiliser deux copies locales. Dans la copie backend (référence de revue 86a39e4), exécuter npm ci, npm run build et npm run empreintes. Dans frontend, après npm ci, lancer avec Python, Playwright et Chromium installés la commande suivante, en adaptant les chemins.
+Dans une copie propre contenant le registre R3 (référence de revue `d3f9418`), exécuter `npm ci`, `npm run build` et `npm run empreintes` à la racine. Dans `frontend`, après `npm ci`, lancer avec Python, Playwright et Chromium installés la commande suivante, en adaptant les chemins.
 
     CHROMIUM=/chemin/chromium python tests/relecture.py /chemin/racine-backend
 
 Quand les deux dossiers sont réunis, le dernier argument devient facultatif. Les fichiers d’essai générés sont ignorés par Git. Le contrôle refuse une référence différente et n’écrase pas les fichiers divergents. Le simulateur Wasm en mémoire et les doubles de transport ne sollicitent aucun canister distant.
+
+### Contrat R3 et interface 45B
+
+Le client conserve ses 12 lectures et 15 écritures. Le contrat complet de référence inclut `journalStatus`, qui reste hors du client. Le registre R3 renvoie 12 réglages. L’interface utilise toujours les 11 réglages communs à T1-R2 et R3. Le test de la variante d’essai vérifie séparément le plafond initial de 500 inscriptions libres par jour et la fermeture de la confirmation par agence.
+
+Sur une installation locale neuve, le test `tests/parcours-45.py` ferme l’assistant aux visiteurs par le réglage du propriétaire. Il vérifie une page d’aide déjà ouverte, la consultation publique des agences, l’accès avec un compte et la déconnexion. Cet essai ne modifie aucun réglage sur le réseau. Les valeurs enregistrées lors d’une mise à jour peuvent différer des valeurs initiales.
 
 ## Périmètre de vérification
 
