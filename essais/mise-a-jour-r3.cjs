@@ -31,12 +31,15 @@ let pass=0,fail=0;const test=(id,label,cond,detail)=>{cond?pass++:fail++;console
   const pending=ok(await chief.inviteMember(ag,{sales:null})).code;       // code emis AVANT la mise a jour
   const dump=async()=>{const o={meta:ok(await e.exportMeta())};for(const k of ['Accounts','Agencies','Members','Nominations','Policies','Events','Sponsors','Phones']){let off=0n,items=[];for(;;){const pg=ok(await e['export'+k](off,100n));items=items.concat(pg.items);off+=100n;if(off>=pg.total)break}o[k]=items}return J(o)};
   const st=async()=>Object.fromEntries((await e.settings()).map(x=>[x.key,x.value]));
+  const rows=async a=>Object.fromEntries(ok(await a.exportSettings()).settings.map(x=>[x.key,x.value]));const g1=await rows(e);
   const d1=await dump(),s1=await st();const access1=J([await chief.myAccess(),await actor(P(21)).myMemberships()]);
   const keep={wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]};
   await pic.upgradeCanister({canisterId:id,sender:owner,wasm:newW,arg:IDL.encode([IDL.Principal],[admin]),upgradeModeOptions:keep});
   const js=ok(await e.journalStatus());const d2=await dump(),s2=await st();const access2=J([await chief.myAccess(),await actor(P(21)).myMemberships()]);
   test('M-1','Comptes, agences, membres, nominations, politiques, journal, parrainages, numeros : identiques avant et apres',d1===d2,(d1.length)+' caracteres compares');
   test('M-2','Les reglages gardent leur valeur, sauf la confirmation par agence qui se FERME (decision S6) ; l inscription libre reste FERMEE ; le nouveau plafond apparait a 500',Object.keys(s1).every(k=>k==='phone.agencyConfirm'||s1[k]===s2[k])&&s1['phone.agencyConfirm']===1n&&s2['phone.agencyConfirm']===0n&&s2['signup.free']===0n&&s2['signup.dailyMax']===500n&&Object.keys(s2).length===12,J(s2));
+  const g2=await rows(e);
+  test('M-2c','Valeur IMPLICITE : aucune ligne enregistree pour la confirmation par agence, ni avant ni apres ; c est le defaut du module qui passe de 1 a 0',!('phone.agencyConfirm' in g1)&&!('phone.agencyConfirm' in g2)&&J(g1)===J(g2),'lignes enregistrees avant '+J(g1)+' ; apres '+J(g2));
   test('M-2b','Une agence ne peut plus confirmer un numero ; la plateforme peut rouvrir par le reglage',code(await chief.confirmPhone(ag,members[1],'+23670000001'))==='unavailable'&&code(await e.setSetting('phone.agencyConfirm',1n))==='ok'&&code(await e.setSetting('phone.agencyConfirm',0n))==='ok','confirmPhone → unavailable');
   test('M-3','Le chef et un employe retrouvent le meme acces',access1===access2,access2.slice(0,120));
   test('M-4','Un code emis avant la mise a jour reste utilisable',code(await actor(P(23)).redeem(pending))==='ok','invitation du chef');
@@ -49,6 +52,20 @@ let pass=0,fail=0;const test=(id,label,cond,detail)=>{cond?pass++:fail++;console
   const again=code(await chief.register());
   test('M-7','Une seconde mise a jour le meme jour ne remet PAS le quota a zero',w.slice(0,6).every(x=>x==='ok')&&w[6]==='limit'&&again==='limit',w.join(',')+' puis '+again);
   test('M-8','Quota atteint, le chef retire encore un droit',code(await chief.revokeMember(ag,members[0],1n))==='ok','revokeMember');
+  // Relecture de ChatGPT (demande 26) : une valeur ENREGISTREE prime sur le defaut. Second registre, meme module de depart, reglage ecrit a 1 avant la mise a jour.
+  const id2=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});
+  await pic.installCode({sender:owner,canisterId:id2,wasm:oldW,arg:IDL.encode([IDL.Principal],[admin])});
+  const actor2=p=>{const a=pic.createActor({canisterId:id2,idlFactory});a.setPrincipal(p);return a};const e2=actor2(admin);
+  ok(await e2.setSetting('signup.free',1n));const chief2=actor2(P(10));const cAcc2=ok(await chief2.register());ok(await chief2.setRecovery(P(11)));ok(await e2.setSetting('signup.free',0n));
+  const ag2=ok(await e2.registerAgency({name:'Agence Essai 2',country:'CF',city:'Bangui',reference:'R-2',key:'F',validUntil:BigInt(t0+200*day)*1000000n}));
+  ok(await e2.activate(ag2,ok(await e2.agency(ag2)).version));ok(await chief2.acceptChief(ok(await e2.proposeChief(ag2,cAcc2,'n'))));
+  const m2=ok(await actor2(P(21)).redeem(ok(await chief2.inviteMember(ag2,{files:null})).code));
+  ok(await e2.setSetting('phone.agencyConfirm',1n));const x1=await rows(e2);
+  await pic.upgradeCanister({canisterId:id2,sender:owner,wasm:newW,arg:IDL.encode([IDL.Principal],[admin]),upgradeModeOptions:keep});
+  const x2=await rows(e2);const eff=Object.fromEntries((await e2.settings()).map(x=>[x.key,x.value]))['phone.agencyConfirm'];const still=code(await chief2.confirmPhone(ag2,m2,'+23670000002'));
+  test('M-9','Valeur ENREGISTREE a 1 avant la mise a jour : elle est conservee, la confirmation par agence reste OUVERTE ; la mise a jour seule ne ferme pas',x1['phone.agencyConfirm']===1n&&x2['phone.agencyConfirm']===1n&&eff===1n&&still!=='unavailable','ligne avant '+x1['phone.agencyConfirm']+' ; apres '+x2['phone.agencyConfirm']+' ; valeur effective '+eff+' ; confirmPhone → '+still);
+  const shut=code(await e2.setSetting('phone.agencyConfirm',0n));const eff0=Object.fromEntries((await e2.settings()).map(x=>[x.key,x.value]))['phone.agencyConfirm'];const after=code(await chief2.confirmPhone(ag2,m2,'+23670000003'));
+  test('M-10','Dans ce cas, la fermeture demande un geste de la plateforme : le reglage ecrit a 0 ferme aussitot',shut==='ok'&&eff0===0n&&after==='unavailable','setSetting → '+shut+' ; valeur effective '+eff0+' ; confirmPhone → '+after);
   // Filtre a l'entree
   const big='A'.repeat(20000);const r1=await (async()=>{try{return code(await actor(P(70)).redeem(big))}catch(x){return 'rejet'}})();const r2=await (async()=>{try{return code(await e.redeem(big))}catch(x){return 'rejet'}})();
   console.log('INFO filtre a l entree, argument de 20 000 octets : inconnu →',r1,'; plateforme →',r2,'(PocketIC peut ne pas executer ce filtre : voir essai sur reseau local)');
