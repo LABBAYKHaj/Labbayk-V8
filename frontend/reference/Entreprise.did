@@ -57,6 +57,11 @@ type Result_4 =
    err: Error;
    ok: int;
  };
+type Result_30 = 
+ variant {
+   err: Error;
+   ok: opt AccountId;
+ };
 type Result_3 = 
  variant {
    err: Error;
@@ -65,7 +70,7 @@ type Result_3 =
 type Result_29 = 
  variant {
    err: Error;
-   ok: opt AccountId;
+   ok: vec bool;
  };
 type Result_28 = 
  variant {
@@ -482,7 +487,8 @@ type Entreprise =
    acceptAdmin: () -> (Result_3);
    acceptChief: (n: NominationId) -> (Result_3);
    acceptPolicy: (a: AgencyId, version: nat) -> (Result_3);
-   accountOf: (who: principal) -> (Result_29) query;
+   accountOf: (who: principal) -> (Result_30) query;
+   accountsExist: (ids: vec AccountId) -> (Result_29) query;
    activate: (a: AgencyId, expected: Version) -> (Result);
    addKey: (p: principal) -> (Result);
    agenciesBrief: (ids: vec AgencyId) -> (Result_28) query;
