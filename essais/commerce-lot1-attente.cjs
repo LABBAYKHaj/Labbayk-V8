@@ -10,7 +10,7 @@ const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
 const etat=IDL.Variant({active:IDL.Null,closed:IDL.Null,expired:IDL.Null,pending:IDL.Null,suspended:IDL.Null});
 const facIdl=({IDL})=>IDL.Service({setState:IDL.Func([etat],[],[]),afterNextAnswer:IDL.Func([etat],[],[]),setAtFixed:IDL.Func([IDL.Opt(IDL.Int)],[],[]),
- adminGoneAfterNextExists:IDL.Func([],[],[]),setAdminGone:IDL.Func([IDL.Bool],[],[]),existsCalls:IDL.Func([],[IDL.Nat],['query']),
+ adminGoneAfterNextExists:IDL.Func([],[],[]),holdNext:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAdminGone:IDL.Func([IDL.Bool],[],[]),existsCalls:IDL.Func([],[IDL.Nat],['query']),
  counters:IDL.Func([],[IDL.Record({decides:IDL.Nat,briefs:IDL.Nat,state:etat})],['query'])});
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
 const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
@@ -27,7 +27,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:path.join(tmp,'RegistreFactice.wasm'),arg:IDL.encode([IDL.Principal],[admin])});
   const com=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:com,wasm:comW,arg:IDL.encode([IDL.Principal],[reg])});
   const F=pic.createActor({canisterId:reg,idlFactory:facIdl});F.setPrincipal(owner);
-  const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return a};const anonyme=pic.createActor({canisterId:com,idlFactory:comIdl});
+  // Un message refuse par le filtre d'entree du service (avant toute acceptation, sans cout pour lui) est note « filtre ».
+  const filtre=a=>new Proxy(a,{get:(t,m)=>typeof t[m]!=='function'||m==='setPrincipal'?t[m]:async(...x)=>{try{return await t[m](...x)}catch(e){if(String(e&&e.message).includes('canister_inspect_message'))return {err:{filtre:null}};throw e}}});
+  const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return filtre(a)};const anonyme=filtre(pic.createActor({canisterId:com,idlFactory:comIdl}));
   const settle=async(ms=0)=>{if(ms)await pic.advanceTime(ms);for(let i=0;i<10;i++)await pic.tick()};
   await settle();
   const sA={agency:1n},k=C(chef);
@@ -66,6 +68,28 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('F-11','Droit du proprietaire retire PENDANT l attente de la lecture d existence : refuse, la ligne et sa version sont intactes',[r11,(x=>x.name+':'+x.version)(ok(await A.providers(0n,10n)).items[0])].join(' | '),'forbidden | Prestataire Factice:1');
   const ex0=await F.existsCalls();await F.setAdminGone(true);const r12=code(await A.setProvider(1n,1n,'Prestataire Factice',[{visa:null}],false));await F.setAdminGone(false);
   test('F-12','Desactiver une ligne en place ne depend pas de la lecture d existence (aucun appel de plus) mais toujours du droit',[r12,await F.existsCalls()-ex0,J(await A.setProvider(1n,1n,'Prestataire Factice',[{visa:null}],false)),await F.existsCalls()-ex0].join(' | '),'forbidden | 0 | '+J({ok:2n})+' | 0');
+  // ----- Deux ecritures qui se croisent PENDANT l'attente du registre. L'ordre est impose : le registre factice retient la reponse de la
+  // premiere (holdNext), la seconde aboutit entierement, puis la premiere est relachee (release). Contre-essais de ChatGPT, conserves ici. -----
+  const champs=new Map(comIdl({IDL})._fields);
+  const envoi=async(qui,methode,args)=>{const f=champs.get(methode);const appel=await pic.submitCall({canisterId:com,sender:qui,method:methode,arg:IDL.encode(f.argTypes,args)});
+   return async()=>IDL.decode(f.retTypes,await pic.awaitCall(appel))[0]};   // envoye maintenant, lu plus tard
+  const croise=async(premiere,seconde)=>{await F.holdNext();const fin=await envoi(...premiere);let n=0;
+   do{if(++n>50)throw new Error('la premiere ecriture n a jamais atteint le registre');await pic.tick()}while(!(await F.isHolding()));
+   const s=await seconde();await F.release();return [await fin(),s]};
+  const ligne=async()=>(x=>x.name+':v'+x.version+':'+(x.active?'active':'inactive'))(ok(await A.providers(0n,10n)).items[0]);
+  ok(await A.setProvider(1n,2n,'Prestataire Factice',[{visa:null}],true));   // version 3, active
+  const duo=await croise([admin,'setProvider',[1n,3n,'Premier',[{visa:null}],true]],()=>C(admin).setProvider(1n,3n,'Second',[{lodging:null}],true));
+  test('F-13','Deux modifications a la meme version, la seconde aboutit pendant l attente de la premiere : la premiere recoit stale et n ecrase rien',[duo.map(code).join(','),await ligne()].join(' | '),'stale,ok | Second:v4:active');
+  const trio=await croise([admin,'setProvider',[1n,4n,'Tardif',[{visa:null}],true]],()=>C(admin).setProvider(1n,4n,'Second',[{lodging:null}],false));
+  test('F-14','Ligne desactivee PENDANT l attente de la lecture d existence d une modification active : la modification tardive recoit stale, la ligne reste inactive',[trio.map(code).join(','),await ligne()].join(' | '),'stale,ok | Second:v5:inactive');
+  // ----- Plafond des places abaisse PENDANT que setPlaces attend la decision du registre -----
+  await F.setState({active:null});
+  const h=ok(await k.createHotel(sA,'h',{name:'Hotel Factice',city:{makkah:null},gps:[{latE6:21_419_000n,lonE6:39_826_206n}],declaredDistanceM:[],about:'fictif'}));
+  const o2=ok(await k.createOffer(sA,'o2',{...offre,rubric:{lodging:null},title:'Nuits Essai',options:[{...offre.options[0],hotels:[h]}]}));
+  const lg=async()=>(l=>l.places+':v'+l.version)(ok(await k.sellerOffers(sA,0n,10n)).items.find(x=>x.id===o2).places[0]);
+  ok(await k.setPlaces(o2,h,1n,3n));const pv=(await anonyme.settings()).find(x=>x.key==='places.max').version;
+  const course=await croise([chef,'setPlaces',[o2,h,2n,8n]],()=>A.setSetting('places.max',pv,5n));
+  test('F-15','Plafond des places abaisse a 5 pendant l attente du registre : 8 places refusees, le reglage est pose, nombre et version de la ligne intacts',[course.map(code).join(','),await lg(),(await anonyme.settings()).find(x=>x.key==='places.max').value].join(' | '),'invalid,ok | 3:v2 | 5');
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

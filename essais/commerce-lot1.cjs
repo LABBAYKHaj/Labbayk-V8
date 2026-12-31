@@ -21,7 +21,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   pic=await PocketIc.create(server.getUrl());await pic.setTime(t0);await pic.tick();
   const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:regW,arg:IDL.encode([IDL.Principal],[admin])});
   const com=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:com,wasm:comW,arg:IDL.encode([IDL.Principal],[reg])});
-  const R=p=>{const a=pic.createActor({canisterId:reg,idlFactory:regIdl});a.setPrincipal(p);return a};const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return a};
+  const R=p=>{const a=pic.createActor({canisterId:reg,idlFactory:regIdl});a.setPrincipal(p);return a};
+  // Un message refuse par le filtre d'entree du service (avant toute acceptation, sans cout pour lui) est note « filtre ».
+  const filtre=a=>new Proxy(a,{get:(t,m)=>typeof t[m]!=='function'||m==='setPrincipal'?t[m]:async(...x)=>{try{return await t[m](...x)}catch(e){if(String(e&&e.message).includes('canister_inspect_message'))return {err:{filtre:null}};throw e}}});
+  const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return filtre(a)};
   const e=R(admin);
   const person=async n=>{const a=R(P(n));const account=ok(await a.register());ok(await a.setRecovery(P(n+1)));return {key:P(n),account}};
   const chiefA=await person(10),chiefB=await person(20),salesA=await person(30),filesA=await person(40),prov=await person(50),stranger=await person(60);
@@ -45,9 +48,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('C-7','Un chef d une AUTRE agence ne cree rien chez Alpha',code(await C(chiefB.key).createHotel(sA,'k9',hotel)),'forbidden');
   test('C-8','Un chef d une autre agence ne lit pas les hotels d Alpha',code(await C(chiefB.key).sellerHotels(sA,0n,10n)),'forbidden');
   test('C-9','Un chef d une autre agence ne modifie pas un hotel d Alpha',code(await C(chiefB.key).updateHotel(h1.ok,1n,{...hotel,name:'Pirate'})),'forbidden');
-  test('C-9b','Un numero d hotel inconnu donne la MEME reponse que l hotel d un autre (aucun indice d existence)',[code(await C(chiefB.key).updateHotel(9999n,1n,hotel)),code(await C(chiefB.key).sellerHotelPhoto(9999n,0n)),code(await C(chiefB.key).setHotelActive(9999n,1n,false)),code(await pic.createActor({canisterId:com,idlFactory:comIdl}).updateHotel(9999n,1n,hotel))].join(','),'forbidden,forbidden,forbidden,unauthenticated');
+  test('C-9b','Un numero d hotel inconnu donne la MEME reponse que l hotel d un autre (aucun indice d existence)',[code(await C(chiefB.key).updateHotel(9999n,1n,hotel)),code(await C(chiefB.key).sellerHotelPhoto(9999n,0n)),code(await C(chiefB.key).setHotelActive(9999n,1n,false)),code(await filtre(pic.createActor({canisterId:com,idlFactory:comIdl})).updateHotel(9999n,1n,hotel))].join(','),'forbidden,forbidden,forbidden,filtre');
   test('C-10','Un inscrit sans agence est refuse',code(await C(stranger.key).createHotel(sA,'k8',hotel)),'forbidden');
-  test('C-11','Un anonyme est refuse',code(await pic.createActor({canisterId:com,idlFactory:comIdl}).createHotel(sA,'k7',hotel)),'unauthenticated');
+  test('C-11','Un anonyme est refuse des l entree, avant toute acceptation',code(await filtre(pic.createActor({canisterId:com,idlFactory:comIdl})).createHotel(sA,'k7',hotel)),'filtre');
   test('C-12','Le role Dossiers ne cree pas d hotel',code(await C(filesA.key).createHotel(sA,'k6',hotel)),'forbidden');
   test('C-13','Version depassee : refus',code(await C(salesA.key).updateHotel(h1.ok,7n,hotel)),'stale');
   test('C-14','Modification avec la bonne version',J(await C(salesA.key).updateHotel(h1.ok,1n,{...hotel,about:'fictif, modifie'})),J({ok:2n}));
@@ -105,7 +108,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('C-36','Le proprietaire agree un prestataire d hebergement',J(await C(admin).setProvider(prov.account,0n,'Prestataire Essai',[{lodging:null}],true)),J({ok:1n}));
   const nbP=async()=>ok(await C(admin).status()).providers;const nbP0=await nbP();
   test('C-36b','Agrement sur un numero de compte qui n existe pas encore : refuse pour le proprietaire (introuvable), actif ou non ; aucune ligne ecrite',[code(await C(admin).setProvider(9999n,0n,'Fantome',[{visa:null}],true)),code(await C(admin).setProvider(9999n,0n,'Fantome',[{visa:null}],false)),code(await C(admin).setProvider(0n,0n,'Fantome',[{visa:null}],true)),await nbP()-nbP0].join(','),'notFound,notFound,notFound,0');
-  test('C-36c','Un autre appelant n apprend pas si le compte existe : meme refus sur un compte reel et sur un numero futur ; un anonyme aussi',[code(await C(chiefA.key).setProvider(9999n,0n,'X',[{visa:null}],true)),code(await C(chiefA.key).setProvider(stranger.account,0n,'X',[{visa:null}],true)),code(await pic.createActor({canisterId:com,idlFactory:comIdl}).setProvider(9999n,0n,'X',[{visa:null}],true))].join(','),'forbidden,forbidden,unauthenticated');
+  test('C-36c','Un autre appelant n apprend pas si le compte existe : meme refus sur un compte reel et sur un numero futur ; un anonyme aussi',[code(await C(chiefA.key).setProvider(9999n,0n,'X',[{visa:null}],true)),code(await C(chiefA.key).setProvider(stranger.account,0n,'X',[{visa:null}],true)),code(await filtre(pic.createActor({canisterId:com,idlFactory:comIdl})).setProvider(9999n,0n,'X',[{visa:null}],true))].join(','),'forbidden,forbidden,filtre');
   test('C-36d','Version depassee sur un compte reel : refusee comme avant',code(await C(admin).setProvider(prov.account,0n,'Prestataire Essai',[{lodging:null}],true)),'stale');
   test('C-37','Transport, forfait ou rubrique en double interdits a un prestataire',[code(await C(admin).setProvider(stranger.account,0n,'X',[{transport:null}],true)),code(await C(admin).setProvider(stranger.account,0n,'X',[{package:null}],true)),code(await C(admin).setProvider(stranger.account,0n,'X',[{visa:null},{visa:null}],true))].join(','),'invalid,invalid,invalid');
   ok(await C(admin).setProvider(stranger.account,0n,'Prestataire Visa Essai',[{visa:null}],true));
@@ -157,6 +160,18 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   await pic.upgradeCanister({canisterId:com,sender:owner,wasm:comW,arg:IDL.encode([IDL.Principal],[reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});
   test('C-48','Mise a jour du service : hotels, photos et reglages conserves',[J(ok(await C(chiefA.key).sellerHotels(sA,0n,10n)).items)===before,code(await C(chiefA.key).sellerHotelPhoto(h1.ok,0n)),(await C(stranger.key).settings()).find(x=>x.key==='photos.max').value].join(','),'true,ok,5');
   test('C-49','Apres la mise a jour, le rejeu d une cle deja aboutie rend le meme numero',J(await C(chiefA.key).createHotel(sA,'k22',hotel)),J({ok:(await C(chiefA.key).sellerHotels(sA,0n,50n)).ok.items.at(-1).id}));
+  // ----- Filtre d'entree (revue de securite du 31 decembre) : un message trop gros ou anonyme est refuse AVANT d'etre accepte, donc sans cout -----
+  const offreDe=about=>({kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa',about,departure:[],return:[],depositXaf:[],options:[]});
+  const cout=async f=>{const b0=await pic.getCyclesBalance(com);const r=code(await f());return [r,Number(b0)-Number(await pic.getCyclesBalance(com))]};
+  const [enorme,cGros]=await cout(()=>C(stranger.key).createOffer(sA,'gros',offreDe('x'.repeat(1_900_000))));
+  const [grosAnon,cAnon]=await cout(()=>filtre(pic.createActor({canisterId:com,idlFactory:comIdl})).createOffer(sA,'gros2',offreDe('x'.repeat(1_900_000))));
+  test('C-50','Message de 1,9 Mo, d un inscrit sans droit puis d un anonyme : refuse a l entree, et le service ne paie rien (moins de 100 millions de cycles ; pres de 4 milliards sans filtre)',[enorme,grosAnon,cGros<100_000_000,cAnon<100_000_000].join(','),'filtre,filtre,true,true');
+  const plein='\u{1F54B}'.repeat(4000);   // 4000 caracteres de 4 octets : le plus long descriptif admis
+  test('C-51','Les plus gros contenus admis passent le filtre : descriptif d offre de 4000 caracteres larges, fiche d hotel de 1000, moyens de paiement de 500',[code(await C(chiefA.key).createOffer(sA,'plein',offreDe(plein))),code(await C(chiefA.key).createHotel(sA,'plein',{...hotel,name:'\u{1F54B}'.repeat(120),about:'\u{1F54B}'.repeat(1000)})),code(await C(chiefA.key).setPaymentInfo(sA,999_999n,'\u{1F54B}'.repeat(500)))].join(','),'ok,ok,stale');
+  const pmax=Number((await C(stranger.key).settings()).find(x=>x.key==='photo.maxBytes').value),jpeg=n=>{const b=new Uint8Array(n).fill(7);b.set([0xFF,0xD8,0xFF]);return b};
+  test('C-52','Photo : au poids maximal elle passe le filtre (refusee ensuite pour sa version) ; 2000 octets de plus, refusee a l entree',[code(await C(chiefA.key).addHotelPhoto(h1.ok,999_999n,'image/jpeg',jpeg(pmax))),code(await C(chiefA.key).addHotelPhoto(h1.ok,999_999n,'image/jpeg',jpeg(pmax+2000)))].join(','),'stale,filtre');
+  const visiteur=filtre(pic.createActor({canisterId:com,idlFactory:comIdl}));
+  test('C-53','Le visiteur anonyme garde ses lectures et hello() ; ses ecritures sont refusees a l entree',[code(await visiteur.hello()),(await visiteur.settings()).length>0,code(await visiteur.setSetting('photos.max',0n,1n)),code(await visiteur.blockOffer(1n,1n,'x'))].join(','),'ok,true,filtre,filtre');
  }finally{if(pic)await pic.tearDown();await server.stop()}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

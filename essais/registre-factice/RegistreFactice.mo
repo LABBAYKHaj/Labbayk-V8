@@ -1,6 +1,6 @@
 // REGISTRE FACTICE — pour les essais seulement. Jamais installe ailleurs que sous PocketIC, jamais livre.
 // Il repond a Commerce comme le registre (decide, accountOf, isAdmin, accountsExist, agenciesBrief, settings), mais l'essai commande
-// ce qui change ENTRE deux reponses : etat de l'agence apres la prochaine lecture, date d'observation rendue.
+// ce qui change ENTRE deux reponses : etat de l'agence apres la prochaine lecture, date d'observation rendue, reponse retenue.
 // Une seule agence, numero 1. Tout appelant a le compte 1. Ici ces methodes sont des ecritures, pour pouvoir changer d'etat en repondant.
 import Time "mo:core/Time";
 import Array "mo:core/Array";
@@ -17,6 +17,8 @@ persistent actor class RegistreFactice(admin : Principal) {
   var atFixed : ?Int = null;         // si elle est posee : date d'observation rendue par agenciesBrief, a la place de l'heure courante
   var decides : Nat = 0; var briefs : Nat = 0;
   var exists : Nat = 0; var dropAdmin : Bool = false; var adminGone : Bool = false;
+  // Retenue : la prochaine reponse de decide ou de accountsExist (une seule) n'est rendue qu'apres release(). L'essai impose ainsi l'ordre de deux ecritures.
+  var hold : Bool = false; var holding : Bool = false; var released : Bool = false;
   func step() { switch next { case (?s) { state := s; seq += 1; next := null }; case null {} } };
   // ----- commandes de l'essai -----
   public func setState(s : RAgencyState) : async () { state := s; seq += 1; next := null };
@@ -24,10 +26,16 @@ persistent actor class RegistreFactice(admin : Principal) {
   public func setAtFixed(ns : ?Int) : async () { atFixed := ns };
   public func adminGoneAfterNextExists() : async () { dropAdmin := true };
   public func setAdminGone(b : Bool) : async () { adminGone := b; dropAdmin := false };
+  public func holdNext() : async () { hold := true; released := false };
+  public func release() : async () { released := true };
+  public query func isHolding() : async Bool { holding };
+  public func noop() : async () {};
+  func retain() : async* () { if (hold) { hold := false; holding := true; while (not released) { await noop() }; holding := false } };
   public query func existsCalls() : async Nat { exists };
   public query func counters() : async {decides : Nat; briefs : Nat; state : RAgencyState} { {decides; briefs; state} };
   // ----- ce que Commerce appelle -----
   public func decide(agency : Nat, _who : Principal, op : ROperation) : async RResult<RDecision> {
+    await* retain();
     decides += 1; let now = Time.now();
     let r : RResult<RDecision> = if (agency != 1) #err(#notFound)
       else if (state == #active or (state == #suspended and (op == #suspendOffer or op == #safetyRead))) #ok({allowed = true; blockedBy = null; decidedAt = now; stateSeq = seq; validUntil = now + 60_000_000_000})
@@ -36,7 +44,7 @@ persistent actor class RegistreFactice(admin : Principal) {
   public func accountOf(_p : Principal) : async RResult<?Nat> { #ok(?1) };
   public func isAdmin(p : Principal) : async RResult<Bool> { #ok(p == admin and not adminGone) };
   // Le compte 1 existe, aucun autre. Si l'essai l'a commande, le proprietaire perd son droit juste APRES cette reponse.
-  public func accountsExist(ids : [Nat]) : async RResult<[Bool]> { exists += 1; let r = #ok(Array.map<Nat, Bool>(ids, func(i : Nat) : Bool { i == 1 })); if (dropAdmin) { adminGone := true; dropAdmin := false }; r };
+  public func accountsExist(ids : [Nat]) : async RResult<[Bool]> { await* retain(); exists += 1; let r = #ok(Array.map<Nat, Bool>(ids, func(i : Nat) : Bool { i == 1 })); if (dropAdmin) { adminGone := true; dropAdmin := false }; r };
   public func agenciesBrief(ids : [Nat]) : async RResult<{changeSeq : Nat; at : Int; items : [RBrief]}> {
     briefs += 1;
     let items = Array.filterMap<Nat, RBrief>(ids, func(i : Nat) : ?RBrief { if (i == 1) ?{id = 1; name = "Agence Factice"; state; seq} else null });

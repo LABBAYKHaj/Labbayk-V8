@@ -17,6 +17,7 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 | Publication, reprise, modification d'une offre publiée | Hajj : agence agréée, forfait, catégorie, paire d'hôtels par option. Forfait : deux dates. **Forfait Omra : détail par rubrique obligatoire pour chaque prix.** Hébergement : un hôtel au moins. Prestataire : ses rubriques agréées, jamais le Hajj. Hôtels actifs. Acompte au plus égal au plus petit prix |
 | Blocage (règle du propriétaire, 17 h 16) | Une offre bloquée est figée : le vendeur ne la modifie pas et ne règle plus ses places. Débloquée, elle repasse en **brouillon** ; le vendeur corrige puis republie lui-même |
 | Catalogue | Une offre est visible si elle est publiée, si son agence est active au registre (dernière observation), et, pour le Hajj, si l'agrément tient toujours. Retirer l'agrément (règle du propriétaire, 17 h 16) ou désactiver un prestataire la retire aussitôt, sans toucher à son état ; l'agrément rendu, elle reparaît sans nouvelle publication |
+| Profil public d'un vendeur | Jamais les moyens de paiement. Une agence n'y figure que si elle est active au registre **et** a une offre publiée à l'instant de la lecture : après le retrait ou le blocage de sa dernière offre publiée, le profil disparaît aussitôt, sans attendre la relecture du registre |
 | Hôtel public | Seulement s'il est cité par une offre visible. Un hôtel cité par une offre publiée ne peut pas être désactivé ; un hôtel cité ne change pas de ville |
 | Relecture du registre | Toutes les 20 secondes, et aussitôt après la première publication d'une agence. L'état est daté du départ de la relecture ou de l'heure du registre, la plus ancienne des deux. 60 secondes ou plus : toutes les lectures publiques rendent `unavailable` |
 | `hello` | Vaut 60 secondes pour l'appelant. Seuls un compte ou le propriétaire sont retenus |
@@ -31,13 +32,14 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 | Photos | Les premiers octets doivent correspondre au type annoncé (JPEG, PNG, WebP). Ce n'est pas un décodage de l'image |
 | Numéro inconnu | Pour un vendeur, un numéro d'hôtel ou d'offre inconnu donne la même réponse que l'objet d'un autre |
 | Décision du registre | Refusée à l'instant exact de son expiration |
+| Filtre d'entrée | Avant toute acceptation d'un message venu de l'extérieur : écritures refusées à l'anonyme ; 8 Ko au plus, 64 Ko pour une offre, le poids réglé d'une photo plus 1 Ko. Un message ainsi refusé ne coûte rien au service et ne reçoit pas de réponse du contrat : l'écran voit un rejet, pas `unauthenticated` |
 
 ## Preuves, en local
 
-- `node essais/commerce-lot1.cjs` : 71 contrôles (étape 1 et réserves des contre-relectures).
-- `node essais/commerce-lot1-offres.cjs` : 77 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
-- `node essais/commerce-lot1-attente.cjs` : 13 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses.
-- `node essais/commerce-lot1-fautif.cjs` : 50 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
+- `node essais/commerce-lot1.cjs` : 75 contrôles (étape 1, réserves des contre-relectures, filtre d'entrée).
+- `node essais/commerce-lot1-offres.cjs` : 81 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
+- `node essais/commerce-lot1-attente.cjs` : 16 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses et peut **retenir une réponse** : l'essai impose ainsi l'ordre de deux écritures qui se croisent, au lieu de compter sur le hasard de deux appels simultanés.
+- `node essais/commerce-lot1-fautif.cjs` : 56 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
 
 ## Contre-relecture de ChatGPT du 31 décembre, 19 h 12 : cinq observations
 
@@ -51,9 +53,17 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 
 ## Existence du compte d'un prestataire (31 décembre 2026, après la demande n° 31)
 
-`setProvider` lit `accountsExist([compte])` au registre, puis le droit du propriétaire en dernier ; après lui, plus aucune attente, et la version est relue. Sans réponse positive du registre : `notFound`, rien n'est écrit, que la ligne demandée soit active ou non. Désactiver une ligne déjà en place ne fait pas cette lecture. Un appelant qui n'est pas le propriétaire reçoit `forbidden` dans tous les cas : il n'apprend pas si un compte existe. Aucune signature ne change ; le contrat du lot reste identique octet pour octet.
+`setProvider` lit `accountsExist([compte])` au registre, puis le droit du propriétaire en dernier ; après lui, plus aucune attente, et la version est relue. Deux cas distincts, rien n'est écrit dans l'un ni dans l'autre : **le registre répond que le compte n'existe pas** : `notFound`, que la ligne demandée soit active ou non ; **le registre ne répond pas ou refuse** (panne, service non enregistré, reprise en cours) : l'erreur du registre est rendue telle quelle (`registry`, `forbidden`, `unavailable`), jamais `notFound`. Désactiver une ligne déjà en place ne fait pas cette lecture. Un appelant qui n'est pas le propriétaire reçoit `forbidden` dans tous les cas : il n'apprend pas si un compte existe. Aucune signature ne change ; le contrat du lot reste identique octet pour octet.
 
-Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre factice : droit retiré pendant l'attente, désactivation sans lecture). Cinq fautes introduites de plus.
+Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre factice). **F-11 couvre le retrait du droit du propriétaire pendant une écriture de prestataire** ; F-12, la désactivation sans lecture d'existence. Cinq fautes introduites de plus.
+
+## Contre-relecture de ChatGPT du 31 décembre, 20 h 43
+
+| Point | Suite | Preuve |
+|---|---|---|
+| Deux modifications d'une même ligne de prestataire à la même version | Essai conservé dans la suite, ordre imposé par le registre factice | F-13 (la seconde aboutit pendant l'attente de la première, qui reçoit `stale`), F-14 (désactivation pendant l'attente : la modification tardive reçoit `stale`, la ligne reste inactive). Une faute introduite (version vérifiée avant l'attente) |
+| Profil public encore rendu après le retrait ou le blocage de la dernière offre publiée, jusqu'à la relecture suivante (faible) | Corrigé : la publication courante est relue à chaque lecture du profil, le contrôle de l'état au registre est conservé | D-27b (une seconde offre demeure : profil maintenu), D-27c (retrait), D-27d (blocage), D-27e (après relecture). Deux fautes introduites |
+| Plafond des places abaissé pendant l'attente (déjà corrigé) | L'essai entre deux canisters réels dépendait de l'ordre d'arrivée de deux appels simultanés, qui n'est pas garanti. Il est refait avec le registre factice, ordre imposé | F-15 ; D-57b garde le cas sans croisement |
 
 ## Ce qui n'est pas prouvé
 
@@ -62,7 +72,9 @@ Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre facti
 - La limite de 60 secondes est encadrée à une milliseconde près (l'horloge d'essai ne se règle pas plus finement).
 - Coût au repos de la relecture (trois par minute) : non mesuré. À mesurer sur le réseau d'essai, après accord du propriétaire.
 - Date de départ déjà passée : non contrôlée à la publication.
-- Version d'une ligne de prestataire changée pendant l'attente de `setProvider` : lu dans le code (la version est relue après la dernière attente), sans essai dédié. Le droit du propriétaire retiré pendant cette attente est prouvé (F-11).
+- Version d'une ligne de prestataire changée pendant l'attente de `setProvider` : **prouvé** (F-13, F-14). Le droit du propriétaire retiré pendant cette attente est prouvé (F-11).
+- `accountsExist` en erreur côté registre pendant `setProvider` : lu dans le code, sans essai dédié avec le registre factice (le registre injoignable est éprouvé pour les autres écritures, D-61).
+- Le profil public d'un **prestataire** actif est rendu même sans offre publiée (son nom et ses rubriques, posés par le propriétaire). Non modifié : à trancher à la revue de sécurité.
 - Registre en reprise après restauration : non essayé avec Commerce (une reprise exige un registre vierge, donc sans service enregistré).
 - Les listes parcourent toutes les offres : acceptable au pilote, à revoir pour l'échelle.
 
@@ -72,4 +84,4 @@ Deux nombres de départ **confirmés par le propriétaire le 31 décembre 2026 �
 
 ## Reste à faire avant la clôture du lot
 
-Revue de sécurité du service, constats classés et marqués prouvé ou lu ; relecture de ChatGPT.
+Revue de sécurité de l'auteur : faite, `docs/SECURITE-COMMERCE-LOT1.md` (un constat élevé corrigé et prouvé ; un constat moyen, le journal, à trancher avec ChatGPT). Restent : la revue croisée de ChatGPT, la suite donnée au journal, puis une nouvelle revue après correction.

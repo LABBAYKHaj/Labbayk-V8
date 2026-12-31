@@ -20,8 +20,11 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   pic=await PocketIc.create(server.getUrl());await pic.setTime(t0);await pic.tick();
   const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:regW,arg:IDL.encode([IDL.Principal],[admin])});
   const com=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:com,wasm:comW,arg:IDL.encode([IDL.Principal],[reg])});
-  const R=p=>{const a=pic.createActor({canisterId:reg,idlFactory:regIdl});a.setPrincipal(p);return a};const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return a};
-  const anonyme=pic.createActor({canisterId:com,idlFactory:comIdl});
+  const R=p=>{const a=pic.createActor({canisterId:reg,idlFactory:regIdl});a.setPrincipal(p);return a};
+  // Un message refuse par le filtre d'entree du service (avant toute acceptation, sans cout pour lui) est note « filtre ».
+  const filtre=a=>new Proxy(a,{get:(t,m)=>typeof t[m]!=='function'||m==='setPrincipal'?t[m]:async(...x)=>{try{return await t[m](...x)}catch(e){if(String(e&&e.message).includes('canister_inspect_message'))return {err:{filtre:null}};throw e}}});
+  const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return filtre(a)};
+  const anonyme=filtre(pic.createActor({canisterId:com,idlFactory:comIdl}));
   // Le temps n'avance que sur ordre. settle : avance, puis laisse la minuterie de Commerce relire le registre.
   const settle=async(ms=0)=>{if(ms)await pic.advanceTime(ms);for(let i=0;i<10;i++)await pic.tick()};
   const e=R(admin);
@@ -57,7 +60,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   let O=await mine(chiefA.key,sA,o1);
   test('D-3','Brouillon : numeros d option 1 et 2 ; une ligne de places par hotel cite, a zero',[Object.keys(O.status)[0],O.options.map(x=>x.id).join('+'),places(O)].join(' | '),`draft | 1+2 | ${hM}:0:v1 ${hD}:0:v1`);
   test('D-4','Autre agence : ne lit, ne modifie, ne publie, ne regle rien',[code(await C(chiefB.key).sellerOffers(sA,0n,10n)),code(await C(chiefB.key).sellerOffersBrief(sA,0n,10n)),code(await C(chiefB.key).updateOffer(o1,1n,omra)),code(await C(chiefB.key).publishOffer(o1,1n)),code(await C(chiefB.key).setPlaces(o1,hM,1n,5n)),code(await C(chiefB.key).suspendOffer(o1,1n))].join(','),'forbidden,forbidden,forbidden,forbidden,forbidden,forbidden');
-  test('D-5','Inscrit sans agence, anonyme, role Dossiers : pas de creation ; le role Dossiers lit',[code(await C(stranger.key).createOffer(sA,'x1',omra)),code(await anonyme.createOffer(sA,'x2',omra)),code(await C(filesA.key).createOffer(sA,'x3',omra)),code(await C(filesA.key).sellerOffers(sA,0n,10n))].join(','),'forbidden,unauthenticated,forbidden,ok');
+  test('D-5','Inscrit sans agence, anonyme, role Dossiers : pas de creation ; le role Dossiers lit',[code(await C(stranger.key).createOffer(sA,'x1',omra)),code(await anonyme.createOffer(sA,'x2',omra)),code(await C(filesA.key).createOffer(sA,'x3',omra)),code(await C(filesA.key).sellerOffers(sA,0n,10n))].join(','),'forbidden,filtre,forbidden,ok');
   test('D-6','L hotel d une AUTRE agence ne peut pas entrer dans une offre',code(await C(salesA.key).createOffer(sA,'x4',{...omra,options:[opt('pirate',[hB],[prix(null,1n)])]})),'invalid');
   const bad=async(k,patch)=>code(await C(salesA.key).createOffer(sA,k,{...omra,...patch}));
   test('D-7','Forme : detail different du prix ; deux prix uniques ; 9 lits ; date impossible ; retour avant l aller ; numero d option a la creation ; deux hotels dans la meme ville ; prix nul',
@@ -76,7 +79,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('D-13','Le role Dossiers ne publie pas ; le commercial publie',[code(await C(filesA.key).publishOffer(o1,1n)),J(await C(salesA.key).publishOffer(o1,1n))].join(','),'forbidden,'+J({ok:2n}));
   const sansDetail=ok(await C(salesA.key).createOffer(sA,'sd',{...omra,title:'Omra sans detail',options:[opt('x',[],[prix(null,900_000n)])]}));
   test('D-13b','Forfait Omra dont un prix n a pas son detail par rubrique : publication refusee',code(await C(salesA.key).publishOffer(sansDetail,1n)),'invalid');
-  test('D-13c','Un numero d offre inconnu donne la meme reponse que l offre d un autre (aucun indice d existence)',[code(await C(chiefB.key).updateOffer(9999n,1n,omra)),code(await C(chiefB.key).publishOffer(9999n,1n)),code(await C(chiefB.key).setPlaces(9999n,hM,1n,1n)),code(await anonyme.suspendOffer(9999n,1n))].join(','),'forbidden,forbidden,forbidden,unauthenticated');
+  test('D-13c','Un numero d offre inconnu donne la meme reponse que l offre d un autre (aucun indice d existence)',[code(await C(chiefB.key).updateOffer(9999n,1n,omra)),code(await C(chiefB.key).publishOffer(9999n,1n)),code(await C(chiefB.key).setPlaces(9999n,hM,1n,1n)),code(await anonyme.suspendOffer(9999n,1n))].join(','),'forbidden,forbidden,forbidden,filtre');
   await settle();
   let pub=ok(await anonyme.publicOffer(o1));
   test('D-14','Catalogue : nom du vendeur lu au registre, prix visibles, acompte',[pub.sellerName,pub.pricesShown,pub.depositXaf[0],pub.options[0].prices[0].length].join(','),'Agence Alpha,true,300000,2');
@@ -106,6 +109,19 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const prof=ok(await anonyme.sellerProfile(sA));
   test('D-26','Profil public : nom ; aucune trace des moyens de paiement dans les lectures publiques',[prof.name,J(prof).includes('PAIEMENT'),J(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,50n)).includes('PAIEMENT'),'paymentInfo' in prof].join(','),'Agence Alpha,false,false,false');
   test('D-27','Agence sans offre publiee : pas de profil public dans Commerce',code(await anonyme.sellerProfile(sB)),'notFound');
+  // Contre-relecture de ChatGPT (31 decembre, 20 h 43) : le profil suit la publication COURANTE, sans attendre la relecture du registre.
+  {const visa=t=>({kind:{omra:null},rubric:{visa:null},tier:[],title:t,about:'fictif',departure:[],return:[],depositXaf:[],options:[{id:[],optionLabel:'',hotels:[],prices:[prix(null,85_000n)],bedsMax:[]}]});
+   const kB=C(chiefB.key),pB=async()=>code(await anonyme.sellerProfile(sB)),nB=async()=>ok(await anonyme.publicOffers({kind:[],rubric:[],seller:[sB],city:[]},0n,10n)).total;
+   const b1=ok(await kB.createOffer(sB,'b1',visa('Visa Beta 1'))),b2=ok(await kB.createOffer(sB,'b2',visa('Visa Beta 2')));
+   ok(await kB.publishOffer(b1,1n));ok(await kB.publishOffer(b2,1n));await settle(21_000);
+   const deux=await pB();ok(await kB.suspendOffer(b1,2n));const une=await pB();
+   test('D-27b','Agence avec deux offres publiees, l une retiree : une publication demeure, le profil reste',[deux,une,await nB()].join(','),'ok,ok,1');
+   ok(await kB.suspendOffer(b2,2n));   // aucune relecture du registre entre le retrait et la lecture
+   test('D-27c','Derniere offre publiee RETIREE par le vendeur : plus de profil public aussitot, sans attendre la relecture du registre',[await nB(),await pB()].join(','),'0,notFound');
+   ok(await kB.resumeOffer(b2,3n));const revenu=await pB();ok(await C(admin).blockOffer(b2,4n,'Motif fictif D-27d'));
+   test('D-27d','Derniere offre publiee BLOQUEE par le proprietaire : plus de profil public aussitot ; a la reprise le profil etait revenu',[revenu,await nB(),await pB()].join(','),'ok,0,notFound');
+   ok(await C(admin).unblockOffer(b2,5n));await settle(21_000);
+   test('D-27e','Apres la relecture du registre : toujours pas de profil, et aucun moyen de paiement dans un profil public',[await pB(),J(await anonyme.sellerProfile(sA)).includes('PAIEMENT')].join(','),'notFound,false')}
 
   // ----- Hajj : agences agreees seulement, une paire par option -----
   const hajj=(h1,h2)=>({kind:{hajj:null},rubric:{package:null},tier:[{vip:null}],title:'Hajj Essai VIP',about:'fictif',departure:[20270520],return:[20270615],depositXaf:[],options:[{id:[],optionLabel:'Paire',hotels:h2==null?[h1]:[h1,h2],prices:[prix(null,4_000_000n)],bedsMax:[4]}]});
@@ -187,11 +203,12 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const nA=ok(await C(chiefA.key).sellerOffers(sA,0n,1n)).total;
   test('D-57','Reglage « offres par vendeur » abaisse au nombre actuel : la creation suivante est refusee',[code(await C(admin).setSetting('offers.perSeller',0n,nA)),code(await C(salesA.key).createOffer(sA,'plein',omra))].join(','),'ok,limit');
   ok(await C(admin).setSetting('offers.perSeller',1n,200n));
-  // Le plafond des places change PENDANT que setPlaces attend le registre : le reglage part en premier, sa reponse revient en premier.
+  // Le plafond change PENDANT l'attente du registre : prouve avec le registre factice, ou l'ordre est impose (F-15, commerce-lot1-attente.cjs).
+  // Ici, entre deux canisters reels, l'ordre de deux appels simultanes n'est pas garanti : le reglage est donc pose d'abord, puis l'ecriture tentee.
   const lo=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM),pv=(await C(stranger.key).settings()).find(x=>x.key==='places.max').version;
-  const course=await Promise.all([C(admin).setSetting('places.max',pv,5n),C(salesA.key).setPlaces(o1,hM,lo.version,8n)]);
+  const course=[await C(admin).setSetting('places.max',pv,5n),await C(salesA.key).setPlaces(o1,hM,lo.version,8n)];
   const la=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM);
-  test('D-57b','Plafond des places abaisse a 5 pendant l attente du registre : 8 places refusees ; nombre et version de la ligne intacts',[course.map(code).join(','),la.places===lo.places,la.version===lo.version].join(','),'ok,invalid,true,true');
+  test('D-57b','Plafond des places abaisse a 5 : 8 places refusees ensuite ; nombre et version de la ligne intacts',[course.map(code).join(','),la.places===lo.places,la.version===lo.version].join(','),'ok,invalid,true,true');
   ok(await C(admin).setSetting('places.max',pv+1n,10_000n));
 
   // ----- Limite stricte de 60 secondes : registre injoignable -----

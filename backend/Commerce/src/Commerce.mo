@@ -165,6 +165,19 @@ persistent actor class Commerce(registry : Principal) {
   func sellerRow(s : Seller) : SellerRow { switch (Map.get(sellers, Text.compare, sellerKey(s))) { case (?r) r; case null ({paymentInfo = ""; version = 0; hajjApproved = false; hajjVersion = 0}) } };
   func page<T>(xs : [T], offset : Nat, limit : Nat) : [T] { let n = xs.size(); if (offset >= n) return []; let l = if (limit == 0 or limit > PAGE_MAX) PAGE_MAX else limit; let end = if (offset + l > n) n else offset + l; Array.tabulate<T>(end - offset, func(i : Nat) : T { xs[offset + i] }) };
 
+  // ======================= Filtre d'entree : avant toute acceptation, donc avant tout cout pour le service =======================
+  // Un message accepte est paye par le service a l'octet, meme s'il est refuse ensuite. Sans ce filtre, un inconnu, meme anonyme, fait payer
+  // pres de 4 milliards de cycles par message de 1,9 Mo (mesure sous PocketIC, 31 decembre 2026). Ce filtre ne remplace aucun controle de droit :
+  // il ne s'applique qu'aux messages venus de l'exterieur, et chaque methode refait ses propres controles.
+  transient let ARG_SMALL : Nat = 8_192; transient let ARG_OFFER : Nat = 65_536; transient let ARG_PHOTO_EXTRA : Nat = 1_024;
+  system func inspect({caller : Principal; arg : Blob; msg : {#addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
+    switch msg {
+      // Lectures ouvertes au visiteur, et hello() : l'anonyme y est admis.
+      case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _) arg.size() <= ARG_SMALL;
+      case (#addHotelPhoto _) not anon(caller) and arg.size() <= setting("photo.maxBytes") + ARG_PHOTO_EXTRA;
+      case (#createOffer _ or #updateOffer _) not anon(caller) and arg.size() <= ARG_OFFER;
+      case _ not anon(caller) and arg.size() <= ARG_SMALL } };
+
   // ======================= Controles aupres du registre : jamais d'identite recue en argument =======================
   func mapErr(e : RError) : Error { switch e { case (#suspended) #suspended; case (#notOperational) #notOperational; case (#expired) #notOperational; case (#notFound) #notFound; case (#unauthenticated) #unauthenticated; case (#unavailable) #unavailable; case _ #forbidden } };
   func asAdmin(caller : Principal) : async* ?Error {
@@ -576,10 +589,13 @@ persistent actor class Commerce(registry : Principal) {
     switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} }; if (not hotelPublic(hotel)) return #err(#notFound);
     let cur : [Photo] = switch (Map.get(photos, Nat.compare, hotel)) { case (?p) p; case null [] }; if (index >= cur.size()) return #err(#notFound); #ok(cur[index]) };
   // Profil public d'un vendeur : jamais les moyens de paiement. Une agence n'y figure que si elle a une offre publiee et qu'elle est active au registre.
+  // La publication est relue a l'instant de la lecture : la liste des agences observees (seen) ne se vide qu'a la relecture suivante du registre,
+  // elle ne suffit donc pas apres le retrait ou le blocage de la derniere offre publiee.
   public query ({caller}) func sellerProfile(seller : Seller) : async Result<SellerProfile> {
     switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
     switch seller {
       case (#agency a) { let ?s = Map.get(seen, Nat.compare, a) else return #err(#notFound); if (s.state != #active) return #err(#notFound);
+        if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);
         #ok({seller; name = s.name; hajjApproved = sellerRow(seller).hajjApproved; rubrics = [#package, #ticket, #lodging, #visa, #transport]; active = true}) };
       case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#notFound); if (not x.active) return #err(#notFound);
         #ok({seller; name = x.name; hajjApproved = false; rubrics = x.rubrics; active = true}) } } };
