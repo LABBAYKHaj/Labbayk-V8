@@ -30,4 +30,56 @@ test('Suspension simple limite les actions affichées',()=>{run('agency(1).activ
 test('Filtre propriétaire',()=>{run('offer(2).status="blocked";adminFilter="blocked";role="admin"');const h=run('admin()');assert.match(h,/Omra · séjour/);assert.doesNotMatch(h,/Hajj · séjour complet/);run('offer(2).status="published"')});
 test('Échappement du texte',()=>assert.equal(run('esc("<script>&")'),'&lt;script&gt;&amp;'));
 test('CSP sans réseau ni envoi de formulaire',()=>{assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(script,/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/)});
+test('Description, dates, libellé et acompte, sans détail tarifaire vide',()=>{
+ run('role="visitor";model.settings.prices=true');
+ const h=run('catalog()');assert.match(h,/Départ le .*01\/03\/2028/);assert.match(h,/Retour le .*18\/03\/2028/);assert.match(h,/Acompte de 300.000 FCFA/);
+ assert.match(h,/Chambre au choix/);assert.match(h,/Hébergement et transport inclus/);
+ assert.doesNotMatch(h.split('Visa Omra').pop(),/Détail tarifaire|Acompte de|Départ le/);
+});
+test('Texte de service échappé et montant supprimé si le prix est masqué',()=>{
+ const h=run(`(()=>{const o=publicOfferProjection(offer(1));o.about="<b>texte</b>";o.options[0].optionLabel="<i>choix</i>";o.pricesShown=false;return offerFacts(o)+publicOptionView(o,o.options[0])})()`);
+ assert.match(h,/&lt;b&gt;/);assert.match(h,/&lt;i&gt;/);assert.doesNotMatch(h,/<b>|<i>|FCFA|Acompte|Détail tarifaire/);
+});
+test('Publication sans place signalée, prestation sans hôtel non concernée',()=>{
+ run('role="agency";offer(1).status="draft";offer(1).places[2]=0');
+ assert.match(run('offers()'),/apparaîtra comme « Complet »/);
+ run('offer(1).places[2]=3');assert.doesNotMatch(run('offers()'),/apparaîtra comme/);
+ run('offer(1).status="suspended"');assert.match(run('offers()'),/Reprendre/);assert.doesNotMatch(run('offers()'),/Publier/);
+ run('offer(1).status="published";offer(3).status="draft"');assert.equal(run('publicationWarning(offer(3))'),'');run('offer(3).status="published"');
+});
+test('Offre bloquée figée et retrait minimal sur une agence suspendue',()=>{
+ run('role="agency";offer(1).status="blocked"');
+ assert.doesNotMatch(run('offers()'),/Gérer les places|Reprendre|Publier|Retirer/);
+ run('offer(1).status="published";agency(1).active=false');
+ assert.doesNotMatch(run('offers()'),/Forfait|Hôtel Azur|Les deux villes|Gérer les places/);
+ assert.match(run('offers()'),/Retirer/);run('agency(1).active=true');
+});
+test('Première lecture après hello, rappel avant échéance, limite exacte à 60 s',()=>{
+ run(`role="member";known.clear();session=null;model.settings.browse=false;model.settings.prices=false;
+ let time=100000, timer, delay, calls=0;
+ Date.now=()=>time;
+ const initialHello=helloReply;
+ helloReply=()=>{calls++;return initialHello()};
+ globalThis.setTimeout=(fn,ms)=>{timer=fn;delay=ms;return 1};
+ globalThis.clearTimeout=()=>{timer=null};
+ `);
+ assert.equal(run('"browseClosed" in publicOffersReply().err'),true);
+ assert.match(run('catalog()'),/FCFA/);assert.equal(run('calls'),1);assert.equal(run('delay'),55000);
+ run('time+=delay;timer()');assert.equal(run('calls'),2);assert.equal(run('delay'),5000);
+ assert.equal(run('session.until'),160000000000n);
+ run('time+=delay');assert.equal(run('"browseClosed" in publicOffersReply().err'),true);
+ run('timer()');assert.equal(run('calls'),3);assert.equal(run('session.until'),220000000000n);assert.match(run('$("view").innerHTML'),/FCFA/);
+});
+test('Perte de reconnaissance avec visite fermée ou prix masqués, rappel unique',()=>{
+ run('known.clear();calls=0');assert.match(run('catalog()'),/FCFA/);assert.equal(run('calls'),1);
+ run('known.clear();calls=0;model.settings.browse=true');assert.match(run('catalog()'),/FCFA/);assert.equal(run('calls'),1);
+ run('known.clear();calls=0;model.settings.browse=false');assert.ok(run('readAsViewer(()=>publicHotelReply(1n)).ok'));assert.equal(run('calls'),1);
+});
+test('Refus persistant sans inscription proposée, aucun ancien tarif, aucun rappel infini',()=>{
+ run('const realList=publicOffersReply;publicOffersReply=()=>({err:{browseClosed:null}});calls=0;render()');
+ const h=run('$("view").innerHTML');assert.match(h,/temporairement indisponible/);assert.doesNotMatch(h,/Inscrivez-vous|FCFA|<article/);assert.equal(run('calls'),1);assert.equal(run('timer'),null);
+ run('publicOffersReply=realList;known.clear();helloReply=()=>({ok:{account:[],admin:false,validUntil:999900000000n}})');
+ assert.doesNotMatch(run('catalog()'),/Inscrivez-vous|FCFA|<article/);
+ run('role="visitor";calls=0');assert.match(run('catalog()'),/Inscrivez-vous/);assert.equal(run('calls'),0);
+});
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');

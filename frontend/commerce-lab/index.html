@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-vcYE599cmLBleRGvEGwGH1a+v15ZKY6RP6vn8llsxXI='; script-src 'sha256-P4ZUp5CMdKTJUZsBvoAcimj1HXxBYjmhPH+hbFJSqiI='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4grLxYkvvrp+DX/MQFxa2cGmens7LR7bpSSd315Q68w='; script-src 'sha256-nU7SxNqTuVr9Vj/AgtyxbUiBOwy7LOf1nIue42Uj78E='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
-*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea{min-height:44px}button{cursor:pointer;border-radius:12px;border:1px solid #c8d9d3;background:white;padding:10px 14px;font-weight:650}button:hover{background:#f0f7f4}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #db932c;outline-offset:2px}button:disabled{opacity:.55;cursor:not-allowed}.primary{background:var(--green);border-color:var(--green);color:white}.primary:hover{background:#00725d}.danger{color:#a32b21}.wrap{max-width:1128px;width:calc(100% - 32px);margin:auto}header{background:#fff;border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0}.brand{font-size:25px;letter-spacing:-1px;font-weight:800;color:var(--green)}.brand span{font-family:Georgia,serif;font-size:22px;letter-spacing:0;color:#92682c;margin-left:9px}.lab{background:#fff1d9;color:#79520c;padding:5px 10px;border-radius:20px;font-weight:700;font-size:12px}.switch{background:white;padding:14px 0;border-bottom:1px solid var(--line)}.switch .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.switch label{display:flex;align-items:center;gap:8px}.switch select{width:auto;max-width:100%}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}nav .active{background:var(--mint);border-color:var(--green);color:var(--green)}main{padding:26px 0 42px}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1.3px;line-height:1.12}h2{font-size:21px;letter-spacing:-.4px}h3{font-size:18px;line-height:1.3}p,small{color:var(--muted)}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}.top p{margin-top:6px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;align-content:start;gap:12px;min-width:0;box-shadow:0 4px 14px #12392f05}.card h3{overflow-wrap:anywhere}.tag{width:max-content;max-width:100%;padding:4px 10px;font-size:12px;border-radius:20px;color:var(--green);background:var(--mint);font-weight:750}.tag.warn{background:#fff1d9;color:#79520c}.tag.red{color:#a32b21;background:#fff1ed}.row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:space-between}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters label{flex:1;min-width:150px}.money{font-weight:800;font-size:23px;color:var(--green)}.option{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:7px}.option strong{overflow-wrap:anywhere}.pillrow{display:flex;gap:6px;flex-wrap:wrap}.pillrow span{background:#f1f5f3;padding:5px 8px;border-radius:8px;font-size:12px}.note{padding:13px;background:#fff3dc;color:#76470b;border-radius:12px;overflow-wrap:anywhere}.empty{padding:24px;background:white;border:1px dashed #b8cac3;border-radius:14px}.field{display:grid;gap:6px;font-weight:650}input,select,textarea{background:#fbfdfc;border:1px solid #c8d9d3;padding:10px;border-radius:10px;width:100%;min-width:0}textarea{min-height:80px}input[type=checkbox]{width:20px;min-height:20px}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}form{display:grid;gap:12px}dialog{border:0;border-radius:20px;padding:0;width:min(650px,calc(100% - 24px));max-height:90dvh;color:inherit;overflow:auto;box-shadow:0 24px 90px #05261f2b}dialog::backdrop{background:#06282285}.dialoghead{background:white;position:sticky;top:0;padding:16px 20px;border-bottom:1px solid var(--line);z-index:2}.dialogbody{padding:20px}.footer{padding:16px 0;text-align:center;color:var(--muted);font-size:12px}.flash{margin:12px 0;color:var(--green);background:var(--mint);padding:12px;border-radius:10px}.flash:empty{display:none}.error{color:#a32b21;background:#fff1ed;padding:9px;border-radius:8px}.error:empty{display:none}.stock{display:grid;gap:8px;padding:10px;background:#f3f7f5;border-radius:12px}.stock label{display:flex;align-items:center;gap:8px;justify-content:space-between}.stock input{width:100px;flex:none}.rate{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}.rate h3{font-size:15px}.agencySection{margin-top:24px}.hidden,[hidden]{display:none!important}@media(max-width:600px){.wrap{width:calc(100% - 24px)}.brand{font-size:21px}.brand span{font-size:18px}.switch label{width:100%;justify-content:space-between}.switch .wrap{gap:6px}main{padding-top:18px}nav{gap:6px}nav button{flex:1;font-size:13px;padding:8px}.card{padding:15px}dialog{width:100%;max-width:100%;margin:auto auto 0;border-radius:22px 22px 0 0}.dialogbody{padding:16px}.top>button{width:100%}}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea{min-height:44px}button{cursor:pointer;border-radius:12px;border:1px solid #c8d9d3;background:white;padding:10px 14px;font-weight:650}button:hover{background:#f0f7f4}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #db932c;outline-offset:2px}button:disabled{opacity:.55;cursor:not-allowed}.primary{background:var(--green);border-color:var(--green);color:white}.primary:hover{background:#00725d}.danger{color:#a32b21}.wrap{max-width:1128px;width:calc(100% - 32px);margin:auto}header{background:#fff;border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0}.brand{font-size:25px;letter-spacing:-1px;font-weight:800;color:var(--green)}.brand span{font-family:Georgia,serif;font-size:22px;letter-spacing:0;color:#92682c;margin-left:9px}.lab{background:#fff1d9;color:#79520c;padding:5px 10px;border-radius:20px;font-weight:700;font-size:12px}.switch{background:white;padding:14px 0;border-bottom:1px solid var(--line)}.switch .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.switch label{display:flex;align-items:center;gap:8px}.switch select{width:auto;max-width:100%}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}nav .active{background:var(--mint);border-color:var(--green);color:var(--green)}main{padding:26px 0 42px}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1.3px;line-height:1.12}h2{font-size:21px;letter-spacing:-.4px}h3{font-size:18px;line-height:1.3}p,small{color:var(--muted)}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}.top p{margin-top:6px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;align-content:start;gap:12px;min-width:0;box-shadow:0 4px 14px #12392f05}.card,.option,.stock label{overflow-wrap:anywhere}.card>*{min-width:0}.card .description{white-space:pre-line}.dates{font-weight:650}.deposit{background:var(--mint);border-radius:10px;padding:9px 12px;color:var(--green)}.tag{width:max-content;max-width:100%;padding:4px 10px;font-size:12px;border-radius:20px;color:var(--green);background:var(--mint);font-weight:750}.tag.warn{background:#fff1d9;color:#79520c}.tag.red{color:#a32b21;background:#fff1ed}.row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:space-between}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.filters label{flex:1;min-width:150px}.money{font-weight:800;font-size:23px;color:var(--green)}.option{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:7px}.option strong{overflow-wrap:anywhere}.pillrow{display:flex;gap:6px;flex-wrap:wrap}.pillrow span{background:#f1f5f3;padding:5px 8px;border-radius:8px;font-size:12px}.note{padding:13px;background:#fff3dc;color:#76470b;border-radius:12px;overflow-wrap:anywhere}.empty{padding:24px;background:white;border:1px dashed #b8cac3;border-radius:14px}.field{display:grid;gap:6px;font-weight:650}input,select,textarea{background:#fbfdfc;border:1px solid #c8d9d3;padding:10px;border-radius:10px;width:100%;min-width:0}textarea{min-height:80px}input[type=checkbox]{width:20px;min-height:20px}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}form{display:grid;gap:12px}dialog{border:0;border-radius:20px;padding:0;width:min(650px,calc(100% - 24px));max-height:90dvh;color:inherit;overflow:auto;box-shadow:0 24px 90px #05261f2b}dialog::backdrop{background:#06282285}.dialoghead{background:white;position:sticky;top:0;padding:16px 20px;border-bottom:1px solid var(--line);z-index:2}.dialogbody{padding:20px}.footer{padding:16px 0;text-align:center;color:var(--muted);font-size:12px}.flash{margin:12px 0;color:var(--green);background:var(--mint);padding:12px;border-radius:10px}.flash:empty{display:none}.error{color:#a32b21;background:#fff1ed;padding:9px;border-radius:8px}.error:empty{display:none}.stock{display:grid;gap:8px;padding:10px;background:#f3f7f5;border-radius:12px}.stock label{display:flex;align-items:center;gap:8px;justify-content:space-between}.stock input{width:100px;flex:none}.rate{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}.rate h3{font-size:15px}.agencySection{margin-top:24px}.hidden,[hidden]{display:none!important}@media(max-width:600px){.wrap{width:calc(100% - 24px)}.brand{font-size:21px}.brand span{font-size:18px}.switch label{width:100%;justify-content:space-between}.switch .wrap{gap:6px}main{padding-top:18px}nav{gap:6px}nav button{flex:1;font-size:13px;padding:8px}.card{padding:15px}dialog{width:100%;max-width:100%;margin:auto auto 0;border-radius:22px 22px 0 0}.dialogbody{padding:16px}.top>button{width:100%}}
 </style>
 </head>
 <body>
@@ -25,9 +25,9 @@ const model={
   settings:{browse:true,prices:true,registryFresh:true,assistant:true}, agencies:[{id:1,name:"Agence Horizon",approved:true,active:true},{id:2,name:"Labbayk Travel",approved:false,active:true}],
   hotels:[{id:1,seller:1,name:"Hôtel Azur (fictif)",city:"La Mecque",dist:450},{id:2,seller:1,name:"Hôtel Palmier (fictif)",city:"Médine",dist:850},{id:3,seller:2,name:"Hôtel Safa (fictif)",city:"La Mecque",dist:600}],
   offers:[
-    {id:1,seller:1,kind:"Hajj",rubric:"Forfait",tier:"Ordinaire",title:"Hajj · séjour complet",status:"published",departure:"2028-03-01",returnDate:"2028-03-18",options:[{id:1,hotels:[1,2],rates:[{beds:null,amounts:[540000,850000,110000,200000]}]}],places:{1:10,2:3}},
-    {id:2,seller:2,kind:"Omra",rubric:"Forfait",tier:null,title:"Omra · séjour à La Mecque",status:"published",departure:"2028-02-28",returnDate:"2028-03-10",options:[{id:1,hotels:[3],rates:[{beds:2,amounts:[320000,280000,75000,45000]},{beds:4,amounts:[320000,140000,75000,45000]}]}],places:{3:7}},
-    {id:3,seller:2,kind:"Omra",rubric:"Visa",tier:null,title:"Visa Omra",status:"published",departure:"",returnDate:"",options:[{id:1,hotels:[],rates:[{beds:null,amounts:[0,0,85000,0]}]}],places:{}}
+    {id:1,seller:1,kind:"Hajj",rubric:"Forfait",tier:"Ordinaire",title:"Hajj · séjour complet",about:"Séjour à La Mecque et à Médine.",depositXaf:300000,status:"published",departure:"2028-03-01",returnDate:"2028-03-18",options:[{id:1,optionLabel:"Les deux villes",hotels:[1,2],rates:[{beds:null,amounts:[540000,850000,110000,200000]}]}],places:{1:10,2:3}},
+    {id:2,seller:2,kind:"Omra",rubric:"Forfait",tier:null,title:"Omra · séjour à La Mecque",about:"Hébergement et transport inclus.",depositXaf:120000,status:"published",departure:"2028-02-28",returnDate:"2028-03-10",options:[{id:1,optionLabel:"Chambre au choix",hotels:[3],rates:[{beds:2,amounts:[320000,280000,75000,45000]},{beds:4,amounts:[320000,140000,75000,45000]}]}],places:{3:7}},
+    {id:3,seller:2,kind:"Omra",rubric:"Visa",tier:null,title:"Visa Omra",status:"published",departure:"",returnDate:"",options:[{id:1,hotels:[],rates:[{beds:null,amounts:[0,0,85000,0],noBreakdown:true}]}],places:{}}
   ]
 };
 const $=id=>document.getElementById(id);
@@ -50,7 +50,24 @@ function say(msg){$("flash").textContent=msg}
 function dialog(title,html){$("dialogTitle").textContent=title;$("dialogBody").innerHTML=html;$("dialog").showModal()}
 function closeDialog(){$("dialog").close()}
 function tabs(){const allowed=role==="admin"?[["catalog","Catalogue"],["admin","Contrôle"],["settings","Réglages"]]:sellerId()?[["catalog","Catalogue"],["offers","Mes offres"],["hotels","Mes hôtels"]]:[["catalog","Catalogue"]];if(role!=="visitor"||model.settings.assistant)allowed.push(["help","Assistance IA"]);$("nav").innerHTML=allowed.map(([key,label])=>btn(label,"tab",key,key===page?"active":"")).join("")}
-function render(){tabs();$("view").innerHTML=page==="catalog"?catalog():page==="help"?help():page==="offers"?offers():page==="hotels"?hotels():page==="admin"?admin():settings()}
+let lastCatalog="";
+function render(){
+ stopRefresh();
+ tabs();
+ lastCatalog=page==="catalog"?catalog():"";
+ $("view").innerHTML=page==="catalog"?lastCatalog:page==="help"?help():page==="offers"?offers():page==="hotels"?hotels():page==="admin"?admin():settings();
+}
+function renewCatalog(){
+ if(page!=="catalog"||role==="visitor")return;
+ session=null;
+ const view=catalog();
+ // Une simple reconfirmation de l'identité préserve la saisie et les détails ouverts.
+ if(view!==lastCatalog){lastCatalog=view;$("view").innerHTML=view}
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden)stopRefresh();
+ else renewCatalog();
+});
 function tag(s,cls=""){return '<span class="tag '+cls+'">'+esc(s)+'</span>'}
 // Réponses publiques selon le contrat V3, sans accès réseau.
 const variant=k=>({[k]:null}), opt=v=>v==null?[]:[v], nat=n=>BigInt(n);
@@ -59,11 +76,69 @@ const rubricLabel={package:"Forfait",ticket:"Billet",lodging:"Hébergement",visa
 const kindLabel={hajj:"Hajj",omra:"Omra"};
 const sellerRef=id=>({agency:nat(id)});
 const day=d=>{if(!d)return [];const [y,m,j]=d.split("-").map(Number);return [y*10000+m*100+j]};
-const publicError=()=>!model.settings.registryFresh?"unavailable":role==="visitor"&&!model.settings.browse?"browseClosed":null;
+// Le rôle sélectionné n'accorde pas directement les lectures d'un inscrit.
+// L'horloge du service et la réponse à hello() sont simulées. validUntil est en ns.
+const nowNs=()=>BigInt(Date.now())*1000000n;
+const known=new Map();
+let session=null, wakeup=null;
+function helloReply(){
+ if(!model.settings.registryFresh)return {err:variant("registry")};
+ const now=nowNs(), cached=known.get(role);
+ if(cached && now<cached.validUntil)return {ok:cached};
+ const info={account:opt(({member:1n,agency:2n,travel:3n})[role]),admin:role==="admin",
+   browseOpen:model.settings.browse,validUntil:now+60000000000n};
+ if(info.account.length||info.admin)known.set(role,info);
+ return {ok:info};
+}
+const recognized=()=>role!=="visitor"&&known.get(role)?.validUntil>nowNs();
+function stopRefresh(){
+ if(wakeup!==null){clearTimeout(wakeup);wakeup=null}
+}
+function refreshSession(){
+ const r=helloReply();
+ session=null;
+ if(!r.ok||(!r.ok.account.length&&!r.ok.admin)||r.ok.validUntil<=nowNs())return false;
+ session={actor:role,until:r.ok.validUntil};
+ return true;
+}
+function scheduleRefresh(){
+ stopRefresh();
+ if(!session||session.actor!==role||role==="visitor"||page!=="catalog"||typeof setTimeout!=="function")return;
+ const remaining=Number(session.until-nowNs())/1e6;
+ // Le service peut retourner la même échéance lors du rappel anticipé.
+ // Dans ce cas, la lecture suivante renouvelle la session à l’échéance réelle.
+ const delay=remaining>5000?remaining-5000:remaining;
+ const current=role;
+ wakeup=setTimeout(()=>{
+  if(role!==current||page!=="catalog")return;
+  renewCatalog();
+ },Math.max(1,Math.ceil(delay)));
+}
+function readAsViewer(read){
+ if(role==="visitor")return read();
+ const unavailable=()=>{session=null;stopRefresh();return {err:variant("unavailable")}};
+ if(!session||session.actor!==role||session.until<=nowNs()){
+  if(!refreshSession())return unavailable();
+  scheduleRefresh();
+ }
+ const lost=r=>r.err?.browseClosed!==undefined||r.ok?.items?.some(item=>!item.pricesShown);
+ let r=read();
+ if(lost(r)){
+  // Une seule nouvelle reconnaissance et une seule relecture. Jamais de boucle.
+  if(!refreshSession())return unavailable();
+  scheduleRefresh();
+  r=read();
+  if(lost(r))return unavailable();
+ }
+ if(r.err && !("notFound" in r.err))return unavailable();
+ return r;
+}
+const publicError=()=>!model.settings.registryFresh?"unavailable":!recognized()&&!model.settings.browse?"browseClosed":null;
+const offerVersion=o=>o.version??1n;
 function publicOfferProjection(o){
- const pricesShown=model.settings.prices||role!=="visitor";
- return {id:nat(o.id),seller:sellerRef(o.seller),sellerName:agency(o.seller).name,kind:variant(o.kind.toLowerCase()),rubric:variant(rubricKey(o.rubric)),tier:opt(o.tier?variant(o.tier==="VIP"?"vip":"ordinary"):null),title:o.title,about:"",departure:day(o.departure),return:day(o.returnDate),depositXaf:[],full:isFull(o),pricesShown,updatedAt:0n,version:1n,
- options:o.options.map(v=>({id:nat(v.id),optionLabel:"",hotels:v.hotels.map(nat),available:opt(available(o,v)==null?null:nat(available(o,v))),full:available(o,v)===0,bedsMax:[],prices:pricesShown?[v.rates.map(r=>({beds:opt(r.beds),priceXaf:nat(total(r)),breakdown:r.amounts.flatMap((n,i)=>n>0?[{amountXaf:nat(n),rubric:variant(rubricKey(rubrics[i]))}]:[])}))]:[]}))};
+ const pricesShown=model.settings.prices||recognized();
+ return {id:nat(o.id),seller:sellerRef(o.seller),sellerName:agency(o.seller).name,kind:variant(o.kind.toLowerCase()),rubric:variant(rubricKey(o.rubric)),tier:opt(o.tier?variant(o.tier==="VIP"?"vip":"ordinary"):null),title:o.title,about:o.about??"",departure:day(o.departure),return:day(o.returnDate),depositXaf:pricesShown?opt(o.depositXaf==null?null:nat(o.depositXaf)):[],full:isFull(o),pricesShown,updatedAt:0n,version:offerVersion(o),
+ options:o.options.map(v=>({id:nat(v.id),optionLabel:v.optionLabel??"",hotels:v.hotels.map(nat),available:opt(available(o,v)==null?null:nat(available(o,v))),full:available(o,v)===0,bedsMax:[],prices:pricesShown?[v.rates.map(r=>({beds:opt(r.beds),priceXaf:nat(total(r)),breakdown:r.noBreakdown?[]:r.amounts.flatMap((n,i)=>n>0?[{amountXaf:nat(n),rubric:variant(rubricKey(rubrics[i]))}]:[])}))]:[]}))};
 }
 function publicOffersReply(){
  const e=publicError();if(e)return {err:variant(e)};
@@ -75,43 +150,122 @@ function publicHotelReply(id){
  const h=hotel(Number(id));if(!h||!model.offers.some(o=>readable(o)&&o.options.some(v=>v.hotels.includes(h.id))))return {err:variant("notFound")};
  return {ok:{id:nat(h.id),seller:sellerRef(h.seller),name:h.name,city:variant(h.city==="La Mecque"?"makkah":"madinah"),about:"",active:true,photos:0n,gps:[],distanceComputed:false,distanceM:opt(nat(h.dist)),updatedAt:0n,version:1n}};
 }
-const publicHotelName=id=>{const r=publicHotelReply(id);return r.ok?.name||"Fiche indisponible"};
+const publicHotelName=id=>{const r=readAsViewer(()=>publicHotelReply(id));return r.ok?.name||"Fiche indisponible"};
 const firstKey=o=>Object.keys(o)[0];
+function rateView(r){
+ const label=r.beds.length?r.beds[0]+" lits":"Prix par personne";
+ const rows=r.breakdown.map(line=>'<div class="row"><small>'+esc(rubricLabel[firstKey(line.rubric)])+'</small><small>'+fmt(line.amountXaf)+'</small></div>').join("");
+ return '<div class="row"><span>'+esc(label)+'</span><strong>'+fmt(r.priceXaf)+'</strong></div>'+
+   (rows?'<details><summary>Détail tarifaire</summary>'+rows+'</details>':"");
+}
 function publicOptionView(o,v){
  const n=v.available[0];
- return '<section class="option"><div class="row"><strong>'+esc(v.hotels.map(publicHotelName).join(" + ")||"Sans hôtel")+'</strong>'+tag(v.full?"Complet":n==null?"Sans compteur":String(n)+" places",v.full?"warn":"")+'</div>'+(!o.pricesShown||!v.prices.length?'<p>Prix masqué</p>':v.prices[0].map(r=>'<div class="row"><span>'+esc(r.beds.length?r.beds[0]+" lits":"Prix par personne")+'</span><strong>'+fmt(r.priceXaf)+'</strong></div><details><summary>Détail tarifaire</summary>'+r.breakdown.map(line=>'<div class="row"><small>'+esc(rubricLabel[firstKey(line.rubric)])+'</small><small>'+fmt(line.amountXaf)+'</small></div>').join("")+'</details>').join(""))+'</section>'
+ const count=v.full?"Complet":n==null?"Sans compteur":String(n)+(n===1n?" place":" places");
+ const names=v.hotels.map(publicHotelName).join(" + ")||"Sans hôtel";
+ return '<section class="option">'+(v.optionLabel?'<strong>'+esc(v.optionLabel)+'</strong>':"")+
+   '<div class="row"><span>'+esc(names)+'</span>'+tag(count,v.full?"warn":"")+'</div>'+
+   (!o.pricesShown||!v.prices.length?'<p>Prix masqué</p>':v.prices[0].map(rateView).join(""))+'</section>';
+}
+function dateView(day){
+ const d=String(day);
+ return '<time datetime="'+esc(d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6))+'">'+esc(d.slice(6)+"/"+d.slice(4,6)+"/"+d.slice(0,4))+'</time>';
+}
+function offerFacts(o){
+ const dates=[];
+ if(o.departure.length)dates.push("Départ le "+dateView(o.departure[0]));
+ if(o.return.length)dates.push("Retour le "+dateView(o.return[0]));
+ return (o.about?'<p class="description">'+esc(o.about)+'</p>':"")+
+   (dates.length?'<p class="dates">'+dates.join("<br>")+'</p>':"")+
+   (o.pricesShown&&o.depositXaf.length?'<p class="deposit">Acompte de '+fmt(o.depositXaf[0])+'</p>':"");
 }
 function catalog(){
- const r=publicOffersReply();
+ const r=readAsViewer(publicOffersReply);
+ if(!r.err)scheduleRefresh();
  if(r.err){
   if("browseClosed" in r.err)return pageHeading("Bienvenue","Connectez-vous pour accéder au catalogue.")+'<div class="card"><h2>Inscrivez-vous</h2><p>La visite libre est fermée. Dans ce prototype, choisissez « Pèlerin inscrit » pour simuler un compte reconnu.</p></div>';
   return pageHeading("Hajj & Omra","Catalogue temporairement indisponible.")+'<div class="empty" role="status">Les informations ne peuvent pas être actualisées. Réessayez plus tard.</div>';
  }
  const list=r.ok.items.filter(o=>(kind==="Tous"||kindLabel[firstKey(o.kind)]===kind)&&[o.title,o.sellerName,rubricLabel[firstKey(o.rubric)]].join(" ").toLowerCase().includes(search.toLowerCase()));
- return pageHeading("Hajj & Omra","Découvrez les offres des agences.")+'<div class="filters"><label class="field">Voyage<select id="kind">'+["Tous","Hajj","Omra"].map(k=>'<option '+(k===kind?"selected":"")+'>'+k+'</option>').join("")+'</select></label><label class="field">Rechercher<input id="search" value="'+esc(search)+'" placeholder="Agence, offre, prestation"></label></div><div class="grid">'+(list.length?list.map(o=>'<article class="card"><div class="row">'+tag(kindLabel[firstKey(o.kind)])+(o.full?tag("Complet","warn"):"")+'</div><h3>'+esc(o.title)+'</h3><p>'+esc(o.sellerName)+' · '+esc(rubricLabel[firstKey(o.rubric)])+(o.tier.length?" · "+(firstKey(o.tier[0])==="vip"?"VIP":"Ordinaire"):"")+'</p>'+o.options.map(v=>publicOptionView(o,v)).join("")+'</article>').join(""):'<div class="empty">Aucune offre disponible.</div>')+'</div>'
+ return pageHeading("Hajj & Omra","Découvrez les offres des agences.")+'<div class="filters"><label class="field">Voyage<select id="kind">'+["Tous","Hajj","Omra"].map(k=>'<option '+(k===kind?"selected":"")+'>'+k+'</option>').join("")+'</select></label><label class="field">Rechercher<input id="search" value="'+esc(search)+'" placeholder="Agence, offre, prestation"></label></div><div class="grid">'+(list.length?list.map(o=>'<article class="card"><div class="row">'+tag(kindLabel[firstKey(o.kind)])+(o.full?tag("Complet","warn"):"")+'</div><h3>'+esc(o.title)+'</h3><p>'+esc(o.sellerName)+' · '+esc(rubricLabel[firstKey(o.rubric)])+(o.tier.length?" · "+(firstKey(o.tier[0])==="vip"?"VIP":"Ordinaire"):"")+'</p>'+offerFacts(o)+o.options.map(v=>publicOptionView(o,v)).join("")+'</article>').join(""):'<div class="empty">Aucune offre disponible.</div>')+'</div>'
 }
 function help(){
  if(role==="visitor"&&!model.settings.assistant)return catalog();
  const closed=role==="visitor"&&!model.settings.browse;
  return pageHeading("Assistance IA","Aide guidée · règles locales, aucun modèle externe.")+'<div class="card"><h2>Comment Labbayk fonctionne</h2><p>Créez votre compte ou connectez-vous pour utiliser les services réservés aux inscrits.</p>'+(!closed&&model.settings.registryFresh?btn("Consulter le catalogue","tab","catalog","primary"):'<p>'+ (closed?'La visite libre est fermée. Inscrivez-vous ou connectez-vous.':'Le catalogue est temporairement indisponible.')+'</p>')+'</div>'
 }
-function offers(){const a=agency(sellerId());const list=model.offers.filter(o=>o.seller===a.id);return pageHeading("Mes offres",a.name,a.active?btn("Créer une offre","newOffer","","primary"):"")+(a.active?"":'<p class="note">Agence suspendue : retrait de ses propres offres uniquement.</p>')+'<div class="grid">'+(list.length?list.filter(o=>a.active||o.status==="published").map(o=>'<article class="card"><div class="row">'+tag(o.kind)+tag(statusText[o.status],o.status==="blocked"?"red":"")+'</div><h3>'+esc(o.title)+'</h3><p>'+esc(o.rubric)+'</p>'+(a.active?o.options.map(opt=>'<div class="option"><strong>'+esc(opt.hotels.map(id=>hotel(id)?.name).join(" + ")||"Sans hôtel")+'</strong><small>'+ (available(o,opt)===null?"Sans compteur":available(o,opt)+" places disponibles")+'</small></div>').join(""):"")+(o.status==="blocked"&&a.active?'<p class="note">'+esc(o.reason)+'</p>':"")+'<div class="row">'+(a.active&&Object.keys(o.places).length?btn("Gérer les places","stock",o.id):"")+(a.active&&["draft","suspended"].includes(o.status)?btn("Publier","publish",o.id,"primary"):"")+(o.status==="published"?btn("Retirer","withdraw",o.id,"danger"):"")+'</div></article>').join(""):'<div class="empty">Aucune offre enregistrée.</div>')+'</div>'}
+// Les trois transitions ont des états de départ et des méthodes Candid distincts.
+const transitions={
+ publishOffer:["draft","published","Publier","Offre publiée dans le LAB."],
+ resumeOffer:["suspended","published","Reprendre","Offre remise en ligne dans le LAB."],
+ suspendOffer:["published","suspended","Retirer","Offre retirée du catalogue."]
+};
+function moveReply(method,id,expected){
+ const o=offer(Number(id)),a=agency(sellerId());
+ if(!o||!a||o.seller!==a.id)return {err:variant("forbidden")};
+ const [from,to]=transitions[method];
+ if(!a.active&&method!=="suspendOffer")return {err:variant("suspended")};
+ if(offerVersion(o)!==expected)return {err:variant("stale")};
+ if(o.status!==from)return {err:{invalid:"status"}};
+ if(to==="published"&&o.kind==="Hajj"&&!a.approved)return {err:variant("hajjNotApproved")};
+ o.status=to;o.version=expected+1n;
+ return {ok:o.version};
+}
+function publicationAction(o,a){
+ const method=Object.keys(transitions).find(key=>transitions[key][0]===o.status);
+ if(!method||(!a.active&&method!=="suspendOffer"))return "";
+ const removing=method==="suspendOffer";
+ return '<button type="button" data-action="'+method+'" data-id="'+o.id+'" data-version="'+offerVersion(o)+'" class="'+(removing?"danger":"primary")+'">'+transitions[method][2]+'</button>';
+}
+function publicationWarning(o){
+ return ["draft","suspended"].includes(o.status)&&isFull(o)
+  ?'<p class="note">Cette offre apparaîtra comme « Complet ». Ajustez les places des hôtels pour la rendre disponible.</p>':"";
+}
+function sellerCard(o,a){
+ const options=(a.active?o.options:[]).map(v=>{
+  const count=available(o,v);
+  return '<div class="option">'+(v.optionLabel?'<strong>'+esc(v.optionLabel)+'</strong>':"")+
+   '<span>'+esc(v.hotels.map(id=>hotel(id)?.name).join(" + ")||"Sans hôtel")+'</span><small>'+
+   (count===null?"Sans compteur":count===1?"1 place disponible":count+" places disponibles")+'</small></div>';
+ }).join("");
+ const manage=a.active&&o.status!=="blocked"&&Object.keys(o.places).length;
+ return '<article class="card"><div class="row">'+(a.active?tag(o.kind):"")+tag(statusText[o.status],o.status==="blocked"?"red":"")+
+  '</div><h3>'+esc(o.title)+'</h3>'+(a.active?'<p>'+esc(o.rubric)+'</p>'+options+publicationWarning(o):"")+
+  (o.status==="blocked"&&a.active?'<p class="note">'+esc(o.reason)+'</p>':"")+
+  '<div class="row">'+(manage?btn("Gérer les places","stock",o.id):"")+publicationAction(o,a)+'</div></article>';
+}
+function offers(){
+ const a=agency(sellerId());
+ const list=model.offers.filter(o=>o.seller===a.id&&(a.active||o.status==="published"));
+ return pageHeading("Mes offres",a.name,a.active?btn("Créer une offre","newOffer","","primary"):"")+
+  (a.active?"":'<p class="note">Agence suspendue. Seul le retrait de vos offres est possible.</p>')+
+  '<div class="grid">'+(list.length?list.map(o=>sellerCard(o,a)).join(""):'<div class="empty">Aucune offre disponible.</div>')+'</div>';
+}
 function hotels(){const a=agency(sellerId());if(!a.active)return pageHeading("Mes hôtels","Accès suspendu");return pageHeading("Mes hôtels",a.name,btn("Ajouter un hôtel","newHotel","","primary"))+'<div class="grid">'+model.hotels.filter(h=>h.seller===a.id).map(h=>'<article class="card">'+tag(h.city)+'<h3>'+esc(h.name)+'</h3><p>'+esc(h.dist)+' m · distance déclarée</p></article>').join("")+'</div>'}
 function admin(){const list=model.offers.filter(o=>(adminFilter==="Tous"||o.status===adminFilter)&&(adminSeller==="Tous"||o.seller===Number(adminSeller)));return pageHeading("Contrôle des offres","Surveillez les publications et les agréments.")+'<div class="filters"><label class="field">État<select id="adminFilter"><option>Tous</option>'+Object.entries(statusText).map(([key,label])=>'<option value="'+key+'" '+(adminFilter===key?"selected":"")+'>'+label+'</option>').join("")+'</select></label><label class="field">Agence<select id="adminSeller"><option>Tous</option>'+model.agencies.map(a=>'<option value="'+a.id+'" '+(String(a.id)===adminSeller?"selected":"")+'>'+esc(a.name)+'</option>').join("")+'</select></label></div><div class="grid">'+(list.length?list.map(o=>'<article class="card"><div class="row">'+tag(o.kind)+tag(statusText[o.status],o.status==="blocked"?"red":"")+'</div><h3>'+esc(o.title)+'</h3><p>'+esc(agency(o.seller).name)+'</p>'+(o.reason?'<p class="note">'+esc(o.reason)+'</p>':"")+'<div class="row">'+(o.status==="blocked"?btn("Débloquer","unblock",o.id):btn("Bloquer","block",o.id,"danger"))+'</div></article>').join(""):'<p class="empty">Aucune offre.</p>')+'</div><div class="top agencySection"><h2>Agences</h2></div><div class="grid">'+model.agencies.map(a=>'<article class="card"><div class="row"><h3>'+esc(a.name)+'</h3>'+tag(a.active?"Active":"Suspendue",a.active?"":"red")+'</div><p>'+(a.approved?"Agréée Hajj":"Non agréée Hajj")+'</p><div class="row">'+(a.id===2?"":btn(a.approved?"Retirer agrément":"Agréer Hajj","approve",a.id))+btn(a.active?"Suspendre":"Réactiver","agencyStatus",a.id)+'</div></article>').join("")+'</div>'}
-function settings(){return pageHeading("Réglages du catalogue","Simulation des réglages du propriétaire.")+'<div class="card"><label class="row">Visite libre<input id="browse" type="checkbox" '+(model.settings.browse?"checked":"")+'></label><label class="row">Afficher les prix aux visiteurs<input id="prices" type="checkbox" '+(model.settings.prices?"checked":"")+'></label><label class="row">Assistant ouvert aux visiteurs<input id="assistant" type="checkbox" '+(model.settings.assistant?"checked":"")+'></label><label class="row">Simuler le registre disponible<input id="registryFresh" type="checkbox" '+(model.settings.registryFresh?"checked":"")+'></label><p>Simulation de réponses ; la fraîcheur de 60 secondes et l’identité ne sont pas garanties par cet écran.</p></div>'}
+function settings(){return pageHeading("Réglages du catalogue","Simulation des réglages du propriétaire.")+'<div class="card"><label class="row">Visite libre<input id="browse" type="checkbox" '+(model.settings.browse?"checked":"")+'></label><label class="row">Afficher les prix aux visiteurs<input id="prices" type="checkbox" '+(model.settings.prices?"checked":"")+'></label><label class="row">Assistant ouvert aux visiteurs<input id="assistant" type="checkbox" '+(model.settings.assistant?"checked":"")+'></label><label class="row">Simuler le registre disponible<input id="registryFresh" type="checkbox" '+(model.settings.registryFresh?"checked":"")+'></label><p>Les réponses et la durée de reconnaissance de 60 secondes sont simulées dans cet écran.</p></div>'}
 const field=(label,name,opts="")=>'<label class="field">'+label+'<input name="'+name+'" '+opts+'></label>';
 function newHotel(){dialog("Ajouter un hôtel",'<form id="hotelForm">'+field("Nom fictif","name","required maxlength=100")+'<label class="field">Ville<select name="city"><option>La Mecque</option><option>Médine</option></select></label>'+field("Distance déclarée (m)","dist","type=number min=0 max=100000 required")+'<p class="note">GPS et photos seront reliés plus tard. Ne saisissez aucune donnée réelle.</p><button class="primary" type="submit">Ajouter</button></form>')}
-function newOffer(){const a=agency(sellerId());dialog("Créer une offre",'<form id="offerForm">'+field("Intitulé fictif","title","required maxlength=120")+'<div class="formgrid"><label class="field">Voyage<select id="newKind" name="kind"><option>Omra</option>'+(a.approved?'<option>Hajj</option>':"")+'</select></label><label class="field">Rubrique<select id="rubric" name="rubric">'+["Forfait",...rubrics].map(r=>'<option>'+r+'</option>').join("")+'</select></label></div><label class="field" id="tierField" hidden>Catégorie<select name="tier"><option>Ordinaire</option><option>VIP</option></select></label><div class="formgrid">'+field("Départ","departure","type=date")+field("Retour","returnDate","type=date")+'</div><div id="hotelFields"></div><div id="rateFields"></div><p class="note">Brouillon avec une option d’hébergement ; les options multiples et modifications du descriptif viendront après le gel du contrat. Les places sont indépendantes des types de chambre.</p><div id="formError" class="error" role="alert"></div><button class="primary" type="submit">Créer le brouillon</button></form>');offerFields()}
-function offerFields(){const f=$("offerForm"),hajj=f.kind.value==="Hajj";$("tierField").hidden=!hajj;if(hajj)f.rubric.value="Forfait";f.rubric.disabled=hajj;const roomAllowed=hajj||["Forfait","Hébergement"].includes(f.rubric.value);const sel=(name,city)=>'<label class="field">'+city+'<select name="'+name+'"><option value="">Sans hôtel</option>'+model.hotels.filter(h=>h.seller===sellerId()&&(!hajj||h.city===city)).map(h=>'<option value="'+h.id+'">'+esc(h.name)+' · '+h.city+'</option>').join("")+'</select></label>'; $("hotelFields").innerHTML=roomAllowed?'<div class="formgrid">'+sel("hotelOne",hajj?"La Mecque":"Hôtel facultatif")+(hajj?sel("hotelTwo","Médine"):"")+'</div>':"";rateFields()}
+function newOffer(){const a=agency(sellerId());dialog("Créer une offre",'<form id="offerForm">'+field("Intitulé fictif","title","required maxlength=120")+'<label class="field">Description<textarea name="about" maxlength="4000"></textarea></label>'+field("Nom de l’option","optionLabel","maxlength=120")+field("Acompte facultatif (FCFA)","depositXaf","type=number min=1 max=1000000000 step=1")+'<div class="formgrid"><label class="field">Voyage<select id="newKind" name="kind"><option>Omra</option>'+(a.approved?'<option>Hajj</option>':"")+'</select></label><label class="field">Rubrique<select id="rubric" name="rubric">'+["Forfait",...rubrics].map(r=>'<option>'+r+'</option>').join("")+'</select></label></div><label class="field" id="tierField" hidden>Catégorie<select name="tier"><option>Ordinaire</option><option>VIP</option></select></label><div class="formgrid">'+field("Départ","departure","type=date min=2026-01-01 max=2100-12-31")+field("Retour","returnDate","type=date min=2026-01-01 max=2100-12-31")+'</div><div id="hotelFields"></div><div id="rateFields"></div><p class="note">Ce brouillon contient une seule option. Les types de chambre partagent les mêmes places par hôtel.</p><div id="formError" class="error" role="alert"></div><button class="primary" type="submit">Créer le brouillon</button></form>');offerFields()}
+function offerFields(){const f=$("offerForm"),hajj=f.kind.value==="Hajj";$("tierField").hidden=!hajj;if(hajj)f.rubric.value="Forfait";f.rubric.disabled=hajj;const roomAllowed=hajj||["Forfait","Hébergement"].includes(f.rubric.value);const sel=(name,city)=>'<label class="field">'+city+'<select name="'+name+'"><option value="">Sans hôtel</option>'+model.hotels.filter(h=>h.seller===sellerId()&&(!hajj||h.city===city)).map(h=>'<option value="'+h.id+'">'+esc(h.name)+' · '+esc(h.city)+'</option>').join("")+'</select></label>'; $("hotelFields").innerHTML=roomAllowed?'<div class="formgrid">'+sel("hotelOne",hajj?"La Mecque":"Hôtel facultatif")+(hajj?sel("hotelTwo","Médine"):"")+'</div>':"";rateFields()}
 function rateFields(){const f=$("offerForm");const room=!(!f.hotelOne||!f.hotelOne.value)||f.kind.value==="Hajj";const tiers=f.kind.value==="Omra"&&room?[2,3,4,5,6,7,8]:[null];$("rateFields").innerHTML='<div class="rate"><h3>Tarif par personne · FCFA</h3>'+tiers.map((beds,i)=>'<details '+(i===0?"open":"")+'><summary>'+ (beds?beds+" lits":"Prix unique")+'</summary><div class="formgrid">'+rubrics.map((r,j)=>field(r,"r"+i+"_"+j,"type=number min=0 max=1000000000 step=1 value=0")).join("")+'</div></details>').join("")+'</div>';f.dataset.beds=JSON.stringify(tiers)}
 function stock(o){dialog("Places · "+o.title,'<form id="stockForm" data-id="'+o.id+'"><p>Une quantité indépendante par hôtel de cette offre. Les chambres partagent les mêmes places.</p>'+Object.entries(o.places).map(([id,n])=>'<div class="stock"><label>'+esc(hotel(Number(id)).name)+'<input aria-label="Places '+esc(hotel(Number(id)).name)+'" name="h'+id+'" type="number" min="0" max="1000000" step="1" value="'+n+'" required></label></div>').join("")+'<button class="primary" type="submit">Enregistrer les places</button></form>')}
 function block(o){dialog("Bloquer l’offre",'<form id="blockForm" data-id="'+o.id+'"><label class="field">Motif écrit<textarea name="reason" required maxlength="300"></textarea></label><button class="primary" type="submit">Confirmer le blocage</button></form>')}
 function update(msg){closeDialog();render();say(msg)}
 $("close").onclick=closeDialog;
-$("role").onchange=e=>{closeDialog();role=e.target.value;page="catalog";kind="Tous";search="";say("");render()};
+$("role").onchange=e=>{closeDialog();session=null;role=e.target.value;page="catalog";kind="Tous";search="";say("");render()};
 document.addEventListener("change",e=>{const id=e.target.id;if(id==="kind"){kind=e.target.value;render()}else if(id==="search"){search=e.target.value;render()}else if(id==="adminFilter"){adminFilter=e.target.value;render()}else if(id==="adminSeller"){adminSeller=e.target.value;render()}else if(role==="admin"&&["browse","prices","assistant","registryFresh"].includes(id)){model.settings[id]=e.target.checked;say("Réglage fictif enregistré.")}else if(["newKind","rubric"].includes(id)){offerFields()}else if(e.target.name==="hotelOne"&&$("offerForm")){rateFields()}});
-document.addEventListener("click",e=>{const b=e.target.closest("button[data-action]");if(!b)return;const action=b.dataset.action,id=Number(b.dataset.id),o=offer(id),a=agency(sellerId());say("");if(action==="tab"){const next=b.dataset.id;if(["catalog","help"].includes(next)&&(next!=="help"||role!=="visitor"||model.settings.assistant)||a&&["offers","hotels"].includes(next)||role==="admin"&&["admin","settings"].includes(next)){page=next;render()}return}if(action==="newHotel"&&a?.active){newHotel();return}if(action==="newOffer"&&a?.active){newOffer();return}if(o&&o.seller===sellerId()){if(action==="stock"&&a.active)stock(o);if(action==="publish"&&a.active&&["draft","suspended"].includes(o.status)){if(o.kind==="Hajj"&&!a.approved){say("Agrément Hajj requis.");return}o.status="published";render();say("Offre publiée dans le LAB.")}if(action==="withdraw"&&o.status==="published"){o.status="suspended";render();say("Offre retirée du catalogue.")}}if(role==="admin"){if(action==="block"&&o)block(o);if(action==="unblock"&&o){o.status="draft";delete o.reason;render();say("Offre débloquée, remise en brouillon dans le LAB.")}if(action==="approve"&&agency(id)&&id!==2){agency(id).approved=!agency(id).approved;render()}if(action==="agencyStatus"&&agency(id)){agency(id).active=!agency(id).active;render()}}});
-document.addEventListener("submit",e=>{e.preventDefault();const f=e.target,d=new FormData(f),a=agency(sellerId());if(f.id==="hotelForm"&&a?.active){if(!String(d.get("name")).trim()){f.querySelector("[name=name]").setCustomValidity("Indiquez un nom.");f.reportValidity();f.querySelector("[name=name]").setCustomValidity("");return}model.hotels.push({id:Math.max(...model.hotels.map(h=>h.id))+1,seller:a.id,name:String(d.get("name")).trim(),city:d.get("city"),dist:Number(d.get("dist"))});update("Hôtel ajouté dans le LAB.");return}if(f.id==="offerForm"&&a?.active){const k=d.get("kind"),rubric=k==="Hajj"?"Forfait":d.get("rubric"),hotels=[d.get("hotelOne"),d.get("hotelTwo")].filter(Boolean).map(Number);let error="";if(k==="Hajj"&&(!a.approved||hotels.length!==2))error="Le Hajj exige un agrément et une paire d’hôtels.";if(rubric==="Hébergement"&&!hotels.length)error="Sélectionnez un hôtel pour l’hébergement.";const departure=d.get("departure"),returnDate=d.get("returnDate");if(rubric==="Forfait"&&(!departure||!returnDate))error="Les deux dates sont obligatoires pour un forfait.";if(departure&&returnDate&&departure>=returnDate)error="Le retour doit suivre le départ.";if(!String(d.get("title")).trim())error="Indiquez un titre.";const rates=JSON.parse(f.dataset.beds).map((beds,i)=>({beds,amounts:rubrics.map((_,j)=>Number(d.get("r"+i+"_"+j)))})).filter(r=>total(r)>0);if(!rates.length)error="Renseignez au moins un tarif.";if(rubric!=="Forfait"&&rates.some(r=>r.amounts.some((n,i)=>n>0&&rubrics[i]!==rubric)))error="Un prix hors de la rubrique choisie est présent.";if(error){$("formError").textContent=error;return}model.offers.push({id:Math.max(...model.offers.map(o=>o.id))+1,seller:a.id,kind:k,rubric,tier:k==="Hajj"?d.get("tier"):null,title:String(d.get("title")).trim(),departure,returnDate,status:"draft",options:[{id:1,hotels,rates}],places:Object.fromEntries(hotels.map(id=>[id,0]))});update("Brouillon créé. Les places commencent à zéro.");return}if(f.id==="stockForm"&&a?.active){const o=offer(Number(f.dataset.id));if(o?.seller!==a.id)return;for(const id of Object.keys(o.places))o.places[id]=Number(d.get("h"+id));update("Places enregistrées. Aucun débit de réservation effectué.");return}if(f.id==="blockForm"&&role==="admin"){const o=offer(Number(f.dataset.id)),reason=String(d.get("reason")).trim();if(!o||!reason)return;o.status="blocked";o.reason=reason;update("Offre bloquée dans le LAB.")}});
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-action]");if(!b)return;const action=b.dataset.action,id=Number(b.dataset.id),o=offer(id),a=agency(sellerId());say("");if(action==="tab"){const next=b.dataset.id;if(["catalog","help"].includes(next)&&(next!=="help"||role!=="visitor"||model.settings.assistant)||a&&["offers","hotels"].includes(next)||role==="admin"&&["admin","settings"].includes(next)){page=next;render()}return}if(action==="newHotel"&&a?.active){newHotel();return}if(action==="newOffer"&&a?.active){newOffer();return}if(o&&o.seller===sellerId()){if(action==="stock"&&a.active&&o.status!=="blocked")stock(o);
+ if(Object.hasOwn(transitions,action)){
+  const result=moveReply(action,nat(id),nat(b.dataset.version));
+  render();
+  if(result.err){say("hajjNotApproved" in result.err?"Agrément Hajj requis.":"Action refusée. Vérifiez l’état actuel de l’offre.");return}
+  say(transitions[action][3]+(o.status==="published"&&isFull(o)?" L’offre apparaît comme « Complet ».":""));
+ }
+}if(role==="admin"){if(action==="block"&&o)block(o);if(action==="unblock"&&o){o.version=offerVersion(o)+1n;o.status="draft";delete o.reason;render();say("Offre débloquée, remise en brouillon dans le LAB.")}if(action==="approve"&&agency(id)&&id!==2){agency(id).approved=!agency(id).approved;render()}if(action==="agencyStatus"&&agency(id)){agency(id).active=!agency(id).active;render()}}});
+document.addEventListener("submit",e=>{e.preventDefault();const f=e.target,d=new FormData(f),a=agency(sellerId());if(f.id==="hotelForm"&&a?.active){if(!String(d.get("name")).trim()){f.querySelector("[name=name]").setCustomValidity("Indiquez un nom.");f.reportValidity();f.querySelector("[name=name]").setCustomValidity("");return}model.hotels.push({id:Math.max(...model.hotels.map(h=>h.id))+1,seller:a.id,name:String(d.get("name")).trim(),city:d.get("city"),dist:Number(d.get("dist"))});update("Hôtel ajouté dans le LAB.");return}if(f.id==="offerForm"&&a?.active){const k=d.get("kind"),rubric=k==="Hajj"?"Forfait":d.get("rubric"),hotels=[d.get("hotelOne"),d.get("hotelTwo")].filter(Boolean).map(Number);let error="";if(k==="Hajj"&&(!a.approved||hotels.length!==2))error="Le Hajj exige un agrément et une paire d’hôtels.";if(rubric==="Hébergement"&&!hotels.length)error="Sélectionnez un hôtel pour l’hébergement.";const departure=d.get("departure"),returnDate=d.get("returnDate");if(rubric==="Forfait"&&(!departure||!returnDate))error="Les deux dates sont obligatoires pour un forfait.";if(departure&&returnDate&&departure>=returnDate)error="Le retour doit suivre le départ.";if(!String(d.get("title")).trim())error="Indiquez un titre.";const rates=JSON.parse(f.dataset.beds).map((beds,i)=>({beds,amounts:rubrics.map((_,j)=>Number(d.get("r"+i+"_"+j)))})).filter(r=>total(r)>0);const depositXaf=d.get("depositXaf")?Number(d.get("depositXaf")):null;
+if(rates.some(r=>total(r)>1000000000))error="Le tarif dépasse le plafond autorisé.";
+if(depositXaf!=null&&rates.some(r=>depositXaf>total(r)))error="L’acompte dépasse le tarif le plus bas.";
+if(!rates.length)error="Renseignez au moins un tarif.";if(rubric!=="Forfait"&&rates.some(r=>r.amounts.some((n,i)=>n>0&&rubrics[i]!==rubric)))error="Un prix hors de la rubrique choisie est présent.";if(error){$("formError").textContent=error;return}model.offers.push({id:Math.max(...model.offers.map(o=>o.id))+1,seller:a.id,kind:k,rubric,tier:k==="Hajj"?d.get("tier"):null,title:String(d.get("title")).trim(),about:String(d.get("about")).trim(),depositXaf,departure,returnDate,status:"draft",options:[{id:1,optionLabel:String(d.get("optionLabel")).trim(),hotels,rates}],places:Object.fromEntries(hotels.map(id=>[id,0]))});update(hotels.length?"Brouillon créé. Les places commencent à zéro.":"Brouillon créé.");return}if(f.id==="stockForm"&&a?.active){const o=offer(Number(f.dataset.id));if(o?.seller!==a.id||o.status==="blocked")return;for(const id of Object.keys(o.places))o.places[id]=Number(d.get("h"+id));update("Places enregistrées. Aucun débit de réservation effectué.");return}if(f.id==="blockForm"&&role==="admin"){const o=offer(Number(f.dataset.id)),reason=String(d.get("reason")).trim();if(!o||!reason)return;o.version=offerVersion(o)+1n;o.status="blocked";o.reason=reason;update("Offre bloquée dans le LAB.")}});
 render();
 </script>
 </body>
