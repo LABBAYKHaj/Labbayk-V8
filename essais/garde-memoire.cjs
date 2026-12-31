@@ -4,7 +4,7 @@
 // ou d'ecart sur les comptes, les reglages ou l'empreinte du module en place.
 const path=require('node:path'),fs=require('node:fs'),crypto=require('node:crypto');const rq=require;
 const {Principal}=rq('@icp-sdk/core/principal'),{IDL}=rq('@icp-sdk/core/candid'),{PocketIc,PocketIcServer}=rq('@dfinity/pic');
-const B=path.resolve(__dirname,'../backend');const oldW=B+'/ref/Entreprise-T1-R2-45B.wasm',newW=B+'/essai-1c/Entreprise/build/Entreprise.wasm';
+const B=path.resolve(__dirname,'../backend');const oldW=B+'/ref/Entreprise-T1-R2-45B.wasm',newW=B+'/ref/Entreprise-R3-45B.wasm';
 const {idlFactory}=require(B+'/Entreprise/build/Entreprise.idl.cjs');
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');const hOld=sha(oldW),hNew=sha(newW);
 const hex=u=>Buffer.from(u).toString('hex');

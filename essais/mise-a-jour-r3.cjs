@@ -5,7 +5,7 @@ const path=require('node:path'),fs=require('node:fs'),crypto=require('node:crypt
 const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/core/candid');
 const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
-const oldW=path.join(B,'ref/Entreprise-T1-R2-45B.wasm'),newW=path.join(B,'essai-1c/Entreprise/build/Entreprise.wasm');
+const oldW=path.join(B,'ref/Entreprise-T1-R2-45B.wasm'),newW=path.join(B,'ref/Entreprise-R3-45B.wasm');
 const {idlFactory}=require(path.join(B,'Entreprise/build/Entreprise.idl.cjs'));
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=9;return Principal.selfAuthenticating(b)};
