@@ -50,6 +50,18 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('R4-12','Un chef ne peut pas lire l etat d une autre agence par cette voie',code(await attempt(()=>chief.a.agenciesBrief([Bg]))),'forbidden');
   ok(await e.setService(svc,false));
   test('R4-13','Un service retire perd aussitot ces lectures',code(await attempt(()=>s.accountOf(chief.key))),'forbidden');ok(await e.setService(svc,true));
+  // ----- Cles et administrateur remplaces -----
+  {const dc=ok(await plain.a.issueDeviceCode()).code;ok(await actor(P(32)).redeem(dc));ok(await actor(P(32)).removeKey(plain.key));
+   const o=await attempt(()=>s.accountOf(plain.key)),n=await attempt(()=>s.accountOf(P(32)));
+   test('R4-14','Une cle retiree n a plus de compte ; la nouvelle cle porte le compte',J([o.ok,n.ok]),J([[],[plain.account]]));plain.a=actor(P(32))}
+  {ok(await e.proposeAdmin(P(41)));ok(await actor(P(41)).acceptAdmin());const s2=actor(svc);
+   const o=await attempt(()=>s2.isAdmin(admin)),n=await attempt(()=>s2.isAdmin(P(41)));
+   test('R4-15','Apres transfert, l ancien administrateur ne l est plus ; le nouveau l est',J([o.ok,n.ok]),J([false,true]));
+   ok(await actor(P(41)).proposeAdmin(admin));ok(await e.acceptAdmin())}
+  {const c=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:c,wasm,arg:IDL.encode([IDL.Principal],[admin])});
+   const a=pic.createActor({canisterId:c,idlFactory});a.setPrincipal(admin);ok(await a.restoreBegin(1n));
+   test('R4-16','Pendant une reprise, les lectures de service sont indisponibles',[code(await attempt(()=>a.accountOf(P(10)))),code(await attempt(()=>a.isAdmin(admin))),code(await attempt(()=>a.agenciesBrief([1n])))].join(','),'unavailable,unavailable,unavailable');
+   const an=pic.createActor({canisterId:c,idlFactory});test('R4-17','Pendant une reprise, la vitrine ne montre ni agence ni sequence',(r=>[r.total,r.items.length,r.changeSeq].join(','))(await an.publicAgencies({country:[],text:[],offset:0n,limit:10n})),'0,0,0')}
   // ----- Visite libre -----
   const q={country:[],text:[],offset:0n,limit:10n};const st=async()=>Object.fromEntries((await e.settings()).map(x=>[x.key,x.value]));
   test('VL-1','Au depart la visite libre est ouverte : un anonyme voit les agences actives',(await anon.publicAgencies(q)).total,1n);
@@ -57,8 +69,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('VL-3','Une agence ne peut pas changer ce reglage',code(await chief.a.setSetting('public.browse',0n)),'forbidden');
   const set=code(await e.setSetting('public.browse',0n));test('VL-4','Le proprietaire ferme la visite libre',set,'ok');
   test('VL-5','Fermee : un anonyme ne voit plus la liste',(await anon.publicAgencies(q)).total,0n);
+  test('VL-5b','Fermee : la reponse refusee ne montre pas la sequence du registre',(await anon.publicAgencies(q)).changeSeq,0n);
   test('VL-6','Fermee : un anonyme ne voit plus une fiche',J(await anon.publicAgency(A)),'[]');
   test('VL-7','Fermee : une cle sans compte ne voit rien',(await actor(P(98)).publicAgencies(q)).total,0n);
+  test('VL-7b','Fermee : un inscrit recoit la vraie sequence',(await plain.a.publicAgencies(q)).changeSeq>0n,true);
   test('VL-8','Fermee : un inscrit sans agence voit tout',(await plain.a.publicAgencies(q)).total,1n);
   test('VL-9','Fermee : un inscrit voit une fiche',(await plain.a.publicAgency(A)).length,1);
   test('VL-10','Fermee : le service enregistre lit encore',(await s.publicAgencies(q)).total,1n);

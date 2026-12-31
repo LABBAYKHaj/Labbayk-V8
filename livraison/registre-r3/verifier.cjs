@@ -47,5 +47,5 @@ const ref=JSON.parse(fs.readFileSync(path.join(racine,'backend/EMPREINTES.json')
 controle('reference backend/EMPREINTES.json',ref['backend/ref/Entreprise-R3-45B.wasm']===MODULE);
 controle('manifeste du dossier : meme empreinte',fs.readFileSync(path.join(ici,'icp.yaml'),'utf8').includes('sha256: '+MODULE));
 fs.rmSync(ext,{recursive:true,force:true});
-console.log(echecs?('\n'+echecs+' ECHEC(S)'):'\nPaquet conforme : archive, inventaire, configuration et module identiques a la reconstruction.');
+console.log(echecs?('\n'+echecs+' ECHEC(S)'):'\nPaquet conforme : archive, inventaire, configuration et module identiques a la reference R3 45B conservee dans backend/ref.');
 process.exitCode=echecs?1:0;

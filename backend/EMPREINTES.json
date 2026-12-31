@@ -1,10 +1,10 @@
 {
   "_": "Empreintes SHA-256 attendues apres `npm run build`. Toute difference doit etre expliquee avant fusion.",
-  "backend/Entreprise/build/Entreprise.wasm": "9c0b0a00d781245c6a3b807639e02c50eca66f1d7a598bdfc9648b821b744642",
+  "backend/Entreprise/build/Entreprise.wasm": "f3c7393e066a93163114afd6bc4e8447c926b58257bc51d2096dee3edb515168",
   "backend/Temoin/build/Temoin.wasm": "cb9750c2bc5e9db118d2c2dd13c17c53da8f62c75a524c533bf2a0dc3993d3c4",
   "backend/Entreprise/build/Entreprise.did": "16d56458a58d7f32b3a9e31da9bc98b3ac831043a59a7144b23f40677aa2c3da",
   "backend/Temoin/build/Temoin.did": "6338aa06fdef9f219d41b701a35629d190492249b3b02e14735552dc2ef72e0c",
-  "backend/essai-1c/Entreprise/build/Entreprise.wasm": "925dd17963596bde5563b3c03d7823fd18dd1ac59d3cbdba065fc63c41151e55",
+  "backend/essai-1c/Entreprise/build/Entreprise.wasm": "a314a2bb8b937b40ef554f67a04df113d6d226eaa9eb8f686d8bcc27d80ede59",
   "backend/essai-1c/Temoin/build/Temoin.wasm": "c0090dab610e07c67607343b75b7536cbfdb87237793f43ac40da3bd4f81a1d3",
   "contrat/Entreprise.did": "16d56458a58d7f32b3a9e31da9bc98b3ac831043a59a7144b23f40677aa2c3da",
   "contrat/Temoin.did": "6338aa06fdef9f219d41b701a35629d190492249b3b02e14735552dc2ef72e0c",

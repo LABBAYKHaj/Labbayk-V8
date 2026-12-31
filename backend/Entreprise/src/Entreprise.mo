@@ -744,7 +744,8 @@ persistent actor class Entreprise(installer : Principal) {
   // R4 (A10) — Visite libre fermee : sans compte, la vitrine est vide. L'ecran lit le reglage public.browse pour l'expliquer.
   func mayBrowse(p : Principal) : Bool { setting("public.browse") == 1 or p == admin or hasP(services, p) or acct(p) != null };
   public query ({caller}) func publicAgencies(q : PublicQuery) : async Page<PublicAgency> {
-    if (restoring or not mayBrowse(caller)) return {total = 0; items = []; changeSeq};
+    // Reponse refusee : la sequence du registre n'est pas montree (elle revelerait le rythme des modifications).
+    if (restoring or not mayBrowse(caller)) return {total = 0; items = []; changeSeq = 0};
     let needle = switch (q.text) { case (?t) ?Text.toLower(t); case null null };
     let all = Array.filterMap<AgencyRow, PublicAgency>(agencies, func(a : AgencyRow) : ?PublicAgency {
       if (stateOf(a) != #active) return null; switch (q.country) { case (?c) { if (a.country != c) return null }; case null {} };
