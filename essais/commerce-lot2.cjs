@@ -1,0 +1,145 @@
+'use strict';
+// Service Commerce, LOT 2 : reservation (annexe A12). Reserve, J'ai paye, preuve, Vendu, annulation, verification publique.
+// DEUX canisters reels sous PocketIC : le registre R4 et Commerce. Identites, agences, hotels et offres fictifs.
+// node essais/commerce-lot2.cjs [--wasm=chemin]
+const path=require('node:path');
+const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/core/candid');
+const {PocketIc,PocketIcServer}=require('@dfinity/pic');
+const B=path.resolve(__dirname,'../backend');
+const regW=path.join(B,'Entreprise/build/Entreprise.wasm'),comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,'Commerce/build/Commerce.wasm');
+const regIdl=require(path.join(B,'Entreprise/build/Entreprise.idl.cjs')).idlFactory,comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
+const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
+const admin=P(2),owner=P(1),t0=Date.parse('2027-01-01T00:00:00Z'),day=86400000;
+const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
+const code=r=>'ok' in r?'ok':Object.keys(r.err)[0];
+const ok=r=>{if(!(r&&'ok' in r))throw new Error('preparation : '+J(r));return r.ok};
+let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
+(async()=>{
+ const server=await PocketIcServer.start();let pic;
+ try{
+  pic=await PocketIc.create(server.getUrl());await pic.setTime(t0);await pic.tick();
+  const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:regW,arg:IDL.encode([IDL.Principal],[admin])});
+  const com=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:com,wasm:comW,arg:IDL.encode([IDL.Principal],[reg])});
+  const R=p=>{const a=pic.createActor({canisterId:reg,idlFactory:regIdl});a.setPrincipal(p);return a};
+  // Un message refuse par le filtre d'entree du service (avant toute acceptation, sans cout pour lui) est note « filtre ».
+  const filtre=a=>new Proxy(a,{get:(t,m)=>typeof t[m]!=='function'||m==='setPrincipal'?t[m]:async(...x)=>{try{return await t[m](...x)}catch(e){if(String(e&&e.message).includes('canister_inspect_message'))return {err:{filtre:null}};throw e}}});
+  const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return filtre(a)};
+  const anonyme=filtre(pic.createActor({canisterId:com,idlFactory:comIdl}));
+  // Le temps n'avance que sur ordre. settle : avance, puis laisse la minuterie de Commerce relire le registre.
+  const settle=async(ms=0)=>{if(ms)await pic.advanceTime(ms);for(let i=0;i<10;i++)await pic.tick()};
+  const e=R(admin);
+  const person=async n=>{const a=R(P(n));const account=ok(await a.register());ok(await a.setRecovery(P(n+1)));return {key:P(n),account}};
+  const chiefA=await person(10),chiefB=await person(20),salesA=await person(30),filesA=await person(40),prov=await person(50),stranger=await person(60);
+  const mk=async(name,key,c)=>{const ag=ok(await e.registerAgency({name,country:'CF',city:'Bangui',reference:'R-'+key,key,validUntil:BigInt(t0+200*day)*1000000n}));
+   ok(await e.activate(ag,ok(await e.agency(ag)).version));ok(await R(c.key).acceptChief(ok(await e.proposeChief(ag,c.account,'n-'+key))));return ag};
+  const A=await mk('Agence Alpha','A',chiefA),Bg=await mk('Agence Beta','B',chiefB);
+  ok(await R(chiefA.key).setMember(A,salesA.account,{sales:null},0n));ok(await R(chiefA.key).setMember(A,filesA.account,{files:null},0n));
+  const charte=ok(await e.publishPolicy('Charte fictive','empreinte-fictive-1'));ok(await R(chiefA.key).acceptPolicy(A,charte));ok(await R(chiefB.key).acceptPolicy(Bg,charte));
+  ok(await e.setService(com,true));await settle(21_000);
+  const sA={agency:A},sB={agency:Bg},sP={provider:prov.account};
+  const hot=(name,city,lat,lon)=>({name,city:{[city]:null},gps:[{latE6:lat,lonE6:lon}],declaredDistanceM:[],about:'fictif'});
+  const hM=ok(await C(salesA.key).createHotel(sA,'hM',hot('Hotel Essai La Mecque','makkah',21_419_000n,39_826_206n)));
+  const hD=ok(await C(salesA.key).createHotel(sA,'hD',hot('Hotel Essai Medine','madinah',24_470_000n,39_611_100n)));
+  const hLibre=ok(await C(salesA.key).createHotel(sA,'hL',hot('Hotel Essai Non Cite','makkah',21_420_000n,39_826_206n)));
+  const hB=ok(await C(chiefB.key).createHotel(sB,'hB',hot('Hotel Beta','makkah',21_421_000n,39_826_206n)));
+  const hB2=ok(await C(chiefB.key).createHotel(sB,'hB2',hot('Hotel Beta Medine','madinah',24_469_000n,39_611_100n)));
+  const hv=async(s,k,id)=>ok(await C(k).sellerHotels(s,0n,50n)).items.find(x=>x.id===id).version;
+  ok(await C(chiefA.key).addHotelPhoto(hM,await hv(sA,chiefA.key,hM),'image/jpeg',(b=>{b.set([0xFF,0xD8,0xFF]);return b})(new Uint8Array(1500).fill(9))));
+  ok(await C(chiefA.key).setPaymentInfo(sA,0n,'PAIEMENT-FICTIF-70000001'));
+  const prix=(beds,p,br=[])=>({beds:beds==null?[]:[beds],priceXaf:p,breakdown:br});
+  const det=p=>[{rubric:{ticket:null},amountXaf:600_000n},{rubric:{lodging:null},amountXaf:p-700_000n},{rubric:{visa:null},amountXaf:100_000n}];
+  const opt=(label,hotels,prices,id)=>({id:id==null?[]:[id],optionLabel:label,hotels,prices,bedsMax:[]});
+  const omra={kind:{omra:null},rubric:{package:null},tier:[],title:'Omra Essai Ramadan',about:'offre fictive',departure:[20270301],return:[20270315],depositXaf:[300_000n],
+   options:[opt('La Mecque et Medine',[hM,hD],[prix(2,1_500_000n,det(1_500_000n)),prix(4,1_200_000n,det(1_200_000n))]),opt('La Mecque seule',[hM],[prix(null,900_000n,det(900_000n))])]};
+  const mine=async(k,s,id)=>ok(await C(k).sellerOffers(s,0n,50n)).items.find(x=>x.id===id);
+  const places=o=>o.places.map(l=>l.hotel+':'+l.places+':v'+l.version).join(' ');
+
+
+  // ----- Preparation : une offre d'hebergement Omra a deux options, une offre de visa sans hotel, trois pelerins -----
+  const sej={kind:{omra:null},rubric:{lodging:null},tier:[],title:'Sejour Essai',about:'offre fictive',departure:[20270301],return:[20270315],depositXaf:[100_000n],
+   options:[opt('La Mecque et Medine',[hM,hD],[prix(2,500_000n),prix(4,300_000n)]),opt('La Mecque seule',[hM],[prix(null,200_000n)])]};
+  const o1=ok(await C(salesA.key).createOffer(sA,'sej',sej));ok(await C(salesA.key).setPlaces(o1,hM,1n,10n));ok(await C(salesA.key).setPlaces(o1,hD,1n,3n));ok(await C(salesA.key).publishOffer(o1,1n));
+  const visa=ok(await C(salesA.key).createOffer(sA,'visa',{kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa Essai',about:'fictif',departure:[],return:[],depositXaf:[],options:[opt('Visa',[],[prix(null,100_000n)])]}));ok(await C(salesA.key).publishOffer(visa,1n));
+  await settle(21_000);
+  const p1=await person(70),p2=await person(80),p3=await person(90);
+  const pl=async()=>places(await mine(chiefA.key,sA,o1)).replace(/:v\d+/g,'');
+  const lv=async h=>(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===h).version;
+  const trav=n=>Array.from({length:n},(_,i)=>({name:'Voyageur Fictif '+(i+1),gender:i%2?{woman:null}:{man:null}}));
+  const dem=(n,option=1n,beds=[2],extra={})=>({offer:o1,option,beds,travelers:trav(n),couples:0,contact:'+236 70 00 00 0'+n,note:'',...extra});
+  const res=async(k,id)=>ok(await C(k).myReservation(id));const st=r=>Object.keys(r.status)[0];
+  const jpg=(b=>{b.set([0xFF,0xD8,0xFF]);return b})(new Uint8Array(1200).fill(5));
+
+  // ----- Reserver -----
+  const r1r=await C(p1.key).reserve('k1',dem(2));test('L-1','Un inscrit reserve pour 2 voyageurs',code(r1r),'ok');const r1=r1r.ok;let X=await res(p1.key,r1);
+  test('L-2','Etat Reserve ; AUCUNE place retiree ; prix et moyens de paiement photographies pour le bon',[st(X),await pl(),X.snapshot.unitPriceXaf,X.snapshot.totalXaf,X.snapshot.paymentInfo,X.snapshot.hotelNames.join('+'),X.snapshot.sellerName].join(' | '),`reserved | ${hM}:10 ${hD}:3 | 500000 | 1000000 | PAIEMENT-FICTIF-70000001 | Hotel Essai La Mecque+Hotel Essai Medine | Agence Alpha`);
+  test('L-3','Numero de reservation : LBK- et 12 signes',/^LBK-[A-HJ-NP-Z2-9]{12}$/.test(X.code),true);
+  test('L-4','Rejeu : meme cle et meme contenu, meme numero ; contenu different, conflit',[J(await C(p1.key).reserve('k1',dem(2)))===J(r1r),code(await C(p1.key).reserve('k1',dem(1)))].join(','),'true,conflict');
+  test('L-5','Anonyme : filtre ; cle sans compte : refus',[code(await anonyme.reserve('k',dem(1))),code(await C(P(99)).reserve('k',dem(1)))].join(','),'filtre,forbidden');
+  test('L-6','Demandes invalides : aucun voyageur, onze voyageurs, option inconnue, type de chambre inconnu, trop de couples, contact vide',[code(await C(p2.key).reserve('a',dem(0))),code(await C(p2.key).reserve('b',dem(11))),code(await C(p2.key).reserve('c',dem(1,9n))),code(await C(p2.key).reserve('d',dem(1,1n,[7]))),code(await C(p2.key).reserve('e',dem(2,1n,[2],{couples:2}))),code(await C(p2.key).reserve('f',dem(1,1n,[2],{contact:''})))].join(','),'invalid,invalid,invalid,invalid,invalid,invalid');
+  test('L-7','Option complete pour ce nombre : 4 voyageurs alors que Medine n a que 3 places : Complet',code(await C(p2.key).reserve('g',dem(4))),'full');
+  test('L-8','La meme demande sur l option « La Mecque seule » passe',code(await C(p2.key).reserve('h',dem(4,2n,[]))),'ok');
+  // ----- Lire -----
+  test('L-9','Le pelerin lit sa reservation ; un autre pelerin non ; sa liste ne contient que les siennes',[code(await C(p1.key).myReservation(r1)),code(await C(p2.key).myReservation(r1)),ok(await C(p1.key).myReservations(0n,10n)).total,ok(await C(p2.key).myReservations(0n,10n)).total].join(','),'ok,notFound,1,1');
+  test('L-10','Le vendeur lit ses demandes (commercial, dossiers) ; une autre agence non ; filtre par etat',[ok(await C(salesA.key).sellerReservations(sA,{status:[],offer:[]},0n,10n)).total,ok(await C(filesA.key).sellerReservations(sA,{status:[{reserved:null}],offer:[o1]},0n,10n)).total,ok(await C(salesA.key).sellerReservations(sA,{status:[{sold:null}],offer:[]},0n,10n)).total,code(await C(chiefB.key).sellerReservations(sA,{status:[],offer:[]},0n,10n)),ok(await C(chiefB.key).sellerReservations(sB,{status:[],offer:[]},0n,10n)).total].join(','),'2,2,0,forbidden,0');
+  // ----- J'ai paye et preuve : facultatifs, sans effet sur l'etat ni sur les places -----
+  test('L-11','« J ai paye » avec reference',J(await C(p1.key).declarePaid(r1,1n,['TX-FICTIF-001'])),J({ok:2n}));
+  test('L-12','Photo de preuve : acceptee ; faux type refuse ; un autre pelerin ne peut pas en poser',[J(await C(p1.key).setProof(r1,2n,'image/jpeg',jpg)),code(await C(p1.key).setProof(r1,3n,'image/png',jpg)),code(await C(p2.key).setProof(r1,3n,'image/jpeg',jpg))].join(','),J({ok:3n})+',invalid,notFound');
+  X=await res(p1.key,r1);test('L-13','Apres declaration et preuve : toujours Reserve, places intactes',[st(X),X.hasProof,X.paymentRef[0],await pl()].join(' | '),`reserved | true | TX-FICTIF-001 | ${hM}:10 ${hD}:3`);
+  test('L-14','La preuve est lue par le pelerin, le vendeur concerne et le proprietaire ; pas par un autre pelerin ni une autre agence',[code(await C(p1.key).proof(r1)),code(await C(salesA.key).proof(r1)),code(await C(admin).proof(r1)),code(await C(p2.key).proof(r1)),code(await C(chiefB.key).proof(r1))].join(','),'ok,ok,ok,forbidden,forbidden');
+  // ----- Vendu -----
+  test('L-15','« Vendu » : refuse au role Dossiers, a une autre agence, au pelerin lui-meme',[code(await C(filesA.key).markSold(r1,3n,100_000n)),code(await C(chiefB.key).markSold(r1,3n,100_000n)),code(await C(p1.key).markSold(r1,3n,100_000n))].join(','),'forbidden,forbidden,forbidden');
+  test('L-16','Version depassee ; montant superieur au total',[code(await C(salesA.key).markSold(r1,1n,100_000n)),code(await C(salesA.key).markSold(r1,3n,1_000_001n))].join(','),'stale,invalid');
+  test('L-17','Le commercial marque Vendu avec l acompte recu',J(await C(salesA.key).markSold(r1,3n,200_000n)),J({ok:4n}));
+  X=await res(p1.key,r1);test('L-18','Etat Vendu ; les places diminuent de 2 dans LES DEUX hotels de l option',[st(X),X.paidXaf[0],await pl()].join(' | '),`sold | 200000 | ${hM}:8 ${hD}:1`);
+  test('L-19','Second appui : ancienne version, refus ; nouvelle version, refus ; les places ne bougent pas',[code(await C(salesA.key).markSold(r1,3n,200_000n)),code(await C(salesA.key).markSold(r1,4n,200_000n)),await pl()].join(' | '),`stale | invalid | ${hM}:8 ${hD}:1`);
+  test('L-20','Une vente ne peut plus recevoir de declaration de paiement',code(await C(p1.key).declarePaid(r1,4n,[])),'invalid');
+  // ----- Derniere place -----
+  const a2=ok(await C(p2.key).reserve('m',dem(1))),a3=ok(await C(p3.key).reserve('m',dem(1)));
+  test('L-21','Derniere place a Medine : deux demandes Reserve coexistent',[st(await res(p2.key,a2)),st(await res(p3.key,a3)),await pl()].join(' | '),`reserved | reserved | ${hM}:8 ${hD}:1`);
+  const both=await Promise.all([C(salesA.key).markSold(a2,1n,0n),C(chiefA.key).markSold(a3,1n,0n)]);
+  test('L-22','Deux « Vendu » en meme temps sur la derniere place : un seul reussit, l autre recoit Complet',both.map(code).sort().join(','),'full,ok');
+  test('L-23','Medine est a zero, jamais en dessous ; une seule reservation est vendue',[await pl(),[st(await res(p2.key,a2)),st(await res(p3.key,a3))].sort().join('+')].join(' | '),`${hM}:7 ${hD}:0 | reserved+sold`);
+  const perdant=st(await res(p2.key,a2))==='reserved'?[p2,a2]:[p3,a3];
+  test('L-24','L agence remet une place ; la demande restee Reserve est vendue',[code(await C(salesA.key).setPlaces(o1,hD,await lv(hD),1n)),code(await C(salesA.key).markSold(perdant[1],1n,0n)),await pl()].join(' | '),`ok | ok | ${hM}:6 ${hD}:0`);
+  // ----- Annulation -----
+  test('L-25','Annulation sans motif refusee ; par un tiers refusee',[code(await C(p1.key).cancelReservation(r1,4n,'')),code(await C(p2.key).cancelReservation(r1,4n,'tiers')),code(await C(chiefB.key).cancelReservation(r1,4n,'autre agence')),code(await C(filesA.key).cancelReservation(r1,4n,'role dossiers'))].join(','),'invalid,forbidden,forbidden,forbidden');
+  test('L-26','Le pelerin annule sa VENTE avec un motif : les places reviennent dans les deux hotels',[J(await C(p1.key).cancelReservation(r1,4n,'Voyage reporte (fictif)')),await pl()].join(' | '),J({ok:5n})+` | ${hM}:8 ${hD}:2`);
+  X=await res(p1.key,r1);test('L-27','Etat Annule, motif garde, annule par le pelerin',[st(X),X.cancelReason[0],X.cancelledBySeller[0]].join(' | '),'cancelled | Voyage reporte (fictif) | false');
+  test('L-28','Seconde annulation refusee : les places ne reviennent qu UNE fois',[code(await C(p1.key).cancelReservation(r1,5n,'encore')),code(await C(salesA.key).cancelReservation(r1,5n,'encore')),await pl()].join(' | '),`invalid | invalid | ${hM}:8 ${hD}:2`);
+  const r5=ok(await C(p1.key).reserve('n',dem(1)));
+  test('L-29','Le vendeur annule une simple demande : aucune place ne revient',[code(await C(salesA.key).cancelReservation(r5,1n,'Dossier incomplet (fictif)')),await pl(),(await res(p1.key,r5)).cancelledBySeller[0]].join(' | '),`ok | ${hM}:8 ${hD}:2 | true`);
+  // ----- Prix fige -----
+  const r6=ok(await C(p3.key).reserve('prix',dem(1)));let O=await mine(chiefA.key,sA,o1);
+  ok(await C(salesA.key).updateOffer(o1,O.version,{kind:O.kind,rubric:O.rubric,tier:O.tier,title:'Sejour Essai (nouveau tarif)',about:O.about,departure:O.departure,return:O.return,depositXaf:O.depositXaf,options:O.options.map(o=>({id:[o.id],optionLabel:o.optionLabel,hotels:o.hotels,prices:o.prices.map(p=>({...p,priceXaf:p.priceXaf+50_000n})),bedsMax:o.bedsMax}))}));
+  X=await res(p3.key,r6);test('L-30','Prix fige : apres une hausse du tarif, la demande garde le prix et le titre du moment de la reservation',[X.snapshot.unitPriceXaf,X.snapshot.offerTitle].join(' | '),'500000 | Sejour Essai');
+  test('L-31','Une nouvelle demande prend le nouveau tarif',(await res(p2.key,ok(await C(p2.key).reserve('prix2',dem(1))))).snapshot.unitPriceXaf,550000n);
+  // ----- Offre retiree -----
+  O=await mine(chiefA.key,sA,o1);ok(await C(salesA.key).suspendOffer(o1,O.version));await settle(21_000);
+  test('L-32','Offre retiree : plus de nouvelle demande ; « Vendu » refuse sur une demande existante ; la demande reste lisible',[code(await C(p1.key).reserve('ret',dem(1))),code(await C(salesA.key).markSold(r6,1n,0n)),st(await res(p3.key,r6))].join(','),'notFound,invalid,reserved');
+  O=await mine(chiefA.key,sA,o1);ok(await C(salesA.key).resumeOffer(o1,O.version));await settle(21_000);
+  test('L-33','Offre reprise : « Vendu » aboutit',code(await C(salesA.key).markSold(r6,1n,0n)),'ok');
+  // ----- Plafond de demandes ouvertes -----
+  const pq=await person(100);const many=[];for(let i=0;i<6;i++)many.push(code(await C(pq.key).reserve('q'+i,{...dem(1,2n,[]),offer:o1})));
+  test('L-34','Cinq demandes Reserve ouvertes par personne ; la sixieme est refusee',many.join(','),'ok,ok,ok,ok,ok,limit');
+  // ----- Prestation sans hotel -----
+  const rv=ok(await C(p1.key).reserve('visa',{offer:visa,option:1n,beds:[],travelers:trav(3),couples:1,contact:'+236 70 00 00 09',note:'fictif'}));
+  test('L-35','Visa, sans hotel : reservation puis Vendu, aucun compteur',[code(await C(salesA.key).markSold(rv,1n,300_000n)),st(await res(p1.key,rv)),(await mine(chiefA.key,sA,visa)).places.length].join(','),'ok,sold,0');
+  // ----- Verification publique et reclamation -----
+  const V=await anonyme.verifyReservation((await res(p1.key,rv)).code);
+  test('L-36','Verification publique d un numero par un anonyme : etat, agence, offre, nombre de voyageurs',V.ok?[Object.keys(V.ok.status)[0],V.ok.sellerName,V.ok.offerTitle,V.ok.travelers].join(' | '):code(V),'sold | Agence Alpha | Visa Essai | 3');
+  test('L-37','Elle ne rend rien de personnel : ni nom, ni contact, ni montant, ni reference',V.ok?Object.keys(V.ok).sort().join(','):'','code,offerTitle,sellerName,soldAt,status,travelers');
+  test('L-38','Numero inconnu : introuvable',code(await anonyme.verifyReservation('LBK-AAAAAAAAAAAA')),'notFound');
+  test('L-39','Reclamation : le proprietaire lit une reservation par son numero ; un chef d agence non',[code(await C(admin).adminReservation((await res(p1.key,rv)).code)),code(await C(chiefA.key).adminReservation((await res(p1.key,rv)).code))].join(','),'ok,forbidden');
+  // ----- Cle retiree du compte, registre arrete, mise a jour -----
+  ok(await R(pq.key).issueDeviceCode().then(async c=>{ok(await R(P(101+100)).redeem(ok(c).code));return R(P(201)).removeKey(pq.key)}));
+  test('L-40','Appareil retire du compte au registre : il ne lit plus les reservations ; le nouvel appareil les retrouve',[code(await C(pq.key).myReservations(0n,10n)),ok(await C(P(201)).myReservations(0n,10n)).total].join(','),'forbidden,5');
+  const avant=await pl();await pic.stopCanister({canisterId:reg,sender:owner});
+  test('L-41','Registre arrete : ni reservation, ni Vendu, ni annulation ; rien n est ecrit',[code(await C(p2.key).reserve('panne',dem(1))),code(await C(salesA.key).markSold(perdant[1],2n,0n)),code(await C(p3.key).cancelReservation(r6,2n,'panne'))].join(','),'registry,registry,registry');
+  await pic.startCanister({canisterId:reg,sender:owner});await settle(21_000);
+  test('L-42','Registre revenu : places inchangees, la meme cle de reservation aboutit',[await pl()===avant,code(await C(p2.key).reserve('panne',dem(1)))].join(','),'true,ok');
+  const dump=J(ok(await C(p1.key).myReservations(0n,50n)).items);
+  await pic.upgradeCanister({canisterId:com,sender:owner,wasm:comW,arg:IDL.encode([IDL.Principal],[reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});await settle(21_000);
+  test('L-43','Mise a jour du service : reservations, preuve et places conservees',[J(ok(await C(p1.key).myReservations(0n,50n)).items)===dump,code(await C(p1.key).proof(r1)),await pl()===avant].join(','),'true,ok,true');
+ }finally{if(pic)await pic.tearDown();await server.stop()}
+ console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
+})().catch(e=>{console.error('ERREUR',e);process.exit(2)});

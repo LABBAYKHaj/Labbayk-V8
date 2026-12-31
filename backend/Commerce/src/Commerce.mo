@@ -1,4 +1,4 @@
-// LABBAYK V8 — service Commerce, tranche 2, lot 1. Contrat gele : contrat/Commerce-lot1.did (version 3).
+// LABBAYK V8 — service Commerce, tranche 2. Lot 1 : contrat gele contrat/Commerce-lot1.did (version 3). Lot 2 (reservation) : PROJET, contrat/Commerce-lot2.did, non gele.
 // Lot 1 complet : plateforme, vendeurs, hotels, photos (etape 1) ; offres, places, hello, relecture du registre et lectures publiques (etape 2).
 import Map "mo:core/Map";
 import Nat "mo:core/Nat";
@@ -11,6 +11,7 @@ import Float "mo:core/Float";
 import Principal "mo:core/Principal";
 import Timer "mo:core/Timer";
 import Nat32 "mo:core/Nat32";
+import Nat8 "mo:core/Nat8";
 persistent actor class Commerce(registry : Principal) {
   public type AgencyId = Nat; public type AccountId = Nat; public type OfferId = Nat; public type HotelId = Nat; public type OptionId = Nat;
   public type Time = Int; public type Version = Nat;
@@ -21,6 +22,7 @@ persistent actor class Commerce(registry : Principal) {
     #registry;        // le registre n'a pas repondu : rien n'a ete ecrit, l'appel peut etre rejoue avec la meme cle
     #browseClosed;    // visite libre fermee par le proprietaire : il faut un compte (« Inscrivez-vous »)
     #hajjNotApproved; // offre Hajj par une agence non agreee
+    #full;            // LOT 2 : plus assez de places pour cette option (« Complet »)
   };
   public type Result<T> = {#ok : T; #err : Error};
   // anchor : repere stable de la liste. S'il change entre deux pages, l'ecran reprend la liste au debut.
@@ -95,10 +97,45 @@ persistent actor class Commerce(registry : Principal) {
   public type Hello = {account : ?AccountId; admin : Bool; browseOpen : Bool; validUntil : Time};
 
 
+  // =============================== LOT 2 : reservation (annexe A12) ===============================
+  public type ReservationId = Nat;
+  public type ReservationStatus = {#reserved; #sold; #cancelled};      // trois etats seulement
+  public type Gender = {#man; #woman};
+  public type Traveler = {name : Text; gender : Gender};
+  // Ce que le pelerin envoie. Aucune quantite de places : elle se deduit du nombre de voyageurs.
+  public type ReserveInput = {
+    offer : OfferId; option : OptionId;
+    beds : ?Nat8;            // le prix choisi dans l'option : type de chambre, ou null pour le prix unique
+    travelers : [Traveler];  // 1 a 10 (reglage) ; le premier est le responsable
+    couples : Nat8;          // information : nombre de couples maries, loges en chambre de 2
+    contact : Text;          // numero WhatsApp ou telephone a joindre, montre a l'agence
+    note : Text };
+  // Photographie prise a la reservation : le bon et la confirmation ne changent pas si le vendeur modifie ensuite son offre.
+  public type Snapshot = {
+    sellerName : Text; offerTitle : Text; kind : Kind; rubric : Rubric; tier : ?Tier; optionLabel : Text;
+    hotelNames : [Text]; departure : ?Day; return_ : ?Day;
+    unitPriceXaf : Nat; totalXaf : Nat; depositXaf : ?Nat;
+    paymentInfo : Text };    // moyens de paiement du vendeur au moment de la reservation
+  public type Reservation = {
+    id : ReservationId;
+    code : Text;             // numero imprime sur les deux PDF, verifiable par tous
+    seller : Seller; offer : OfferId; option : OptionId; account : AccountId;
+    status : ReservationStatus; version : Version;
+    beds : ?Nat8; travelers : [Traveler]; couples : Nat8; contact : Text; note : Text;
+    snapshot : Snapshot;
+    declaredPaidAt : ?Time; paymentRef : ?Text; hasProof : Bool;   // « J'ai paye », facultatif ; ne change ni l'etat ni les places
+    soldAt : ?Time; paidXaf : ?Nat;                                 // saisi par le vendeur a « Vendu »
+    cancelledAt : ?Time; cancelledBySeller : ?Bool; cancelReason : ?Text;
+    createdAt : Time; updatedAt : Time };
+  public type ReservationFilter = {status : ?ReservationStatus; offer : ?OfferId};
+  // Verification publique d'un numero : le strict necessaire, aucun nom, aucun contact, aucun montant.
+  public type Verification = {code : Text; status : ReservationStatus; sellerName : Text; offerTitle : Text; travelers : Nat; soldAt : ?Time};
+  public type Proof = {mime : Text; data : Blob};
+
   // ======================= Registre : seule source des comptes, des droits et de l'administrateur =======================
   type RError = {#recoveryRequired; #conflict; #expired; #notOperational; #invalid : Text; #forbidden; #limit; #alreadyLinked; #stale; #notFound; #unauthenticated; #policyRequired; #suspended; #unavailable};
   type RResult<T> = {#ok : T; #err : RError};
-  type ROperation = {#createDraft; #editOffer; #publishOffer; #suspendOffer; #resumeOffer; #readOffers; #safetyRead; #manageTeam};
+  type ROperation = {#createDraft; #editOffer; #publishOffer; #suspendOffer; #resumeOffer; #readOffers; #safetyRead; #manageTeam; #readRequests; #decideRequest; #cancelRequest};
   type RDecision = {allowed : Bool; blockedBy : ?RError; decidedAt : Int; stateSeq : Nat; validUntil : Int};
   type RAgencyState = {#active; #closed; #expired; #pending; #suspended};
   type RBrief = {id : Nat; name : Text; state : RAgencyState; seq : Nat};
@@ -131,6 +168,11 @@ persistent actor class Commerce(registry : Principal) {
     title : Text; about : Text; departure : ?Day; return_ : ?Day; depositXaf : ?Nat; options : [Option]; lines : [Line]; nextOption : Nat;
     blockedReason : ?Text; createdAt : Time; updatedAt : Time};
   var nextOffer : Nat = 1;
+  // ----- Lot 2 : reservations, preuves de paiement, numeros publics -----
+  var nextReservation : Nat = 1; var proofBytes : Nat = 0;
+  let reservations = Map.empty<Nat, Reservation>();
+  let proofs = Map.empty<Nat, Proof>();
+  let codeIndex = Map.empty<Text, Nat>();
   let offers = Map.empty<Nat, OfferRow>();
   // Observation du registre, datee du moment ou le registre l'a vue (jamais du moment ou la reponse est arrivee).
   type Seen = {name : Text; state : RAgencyState};
@@ -154,7 +196,11 @@ persistent actor class Commerce(registry : Principal) {
     ("hotels.perSeller", 1, 2_000, 100),
     ("places.max", 1, 1_000_000, 10_000),
     ("photoBytes.perSeller", 1_000_000, 2_000_000_000, 30_000_000),   // poids total des photos d'un vendeur
-    ("photoBytes.total", 1_000_000, 20_000_000_000, 500_000_000),     // poids total des photos du service        // plus grand nombre de places accepte pour un hotel d'une offre
+    ("photoBytes.total", 1_000_000, 20_000_000_000, 500_000_000),
+    ("travelers.max", 1, 50, 10),                                     // lot 2 : voyageurs par reservation
+    ("reservations.openPerAccount", 1, 100, 5),                        // lot 2 : demandes « Reserve » ouvertes par personne
+    ("proofBytes.total", 1_000_000, 20_000_000_000, 500_000_000),      // lot 2 : poids total des preuves de paiement
+     // poids total des photos du service        // plus grand nombre de places accepte pour un hotel d'une offre
   ];
   func settingDef(k : Text) : ?(Text, Nat, Nat, Nat) { Array.find(SETTINGS, func(s : (Text, Nat, Nat, Nat)) : Bool { s.0 == k }) };
   func setting(k : Text) : Nat { switch (Map.get(settingRows, Text.compare, k)) { case (?r) r.value; case null { switch (settingDef(k)) { case (?d) d.3; case null 0 } } } };
@@ -170,11 +216,11 @@ persistent actor class Commerce(registry : Principal) {
   // pres de 4 milliards de cycles par message de 1,9 Mo (mesure sous PocketIC, 31 decembre 2026). Ce filtre ne remplace aucun controle de droit :
   // il ne s'applique qu'aux messages venus de l'exterieur, et chaque methode refait ses propres controles.
   transient let ARG_SMALL : Nat = 8_192; transient let ARG_OFFER : Nat = 65_536; transient let ARG_PHOTO_EXTRA : Nat = 1_024;
-  system func inspect({caller : Principal; arg : Blob; msg : {#addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
+  system func inspect({caller : Principal; arg : Blob; msg : {#reserve : Any; #declarePaid : Any; #setProof : Any; #removeProof : Any; #myReservations : Any; #myReservation : Any; #cancelReservation : Any; #sellerReservations : Any; #markSold : Any; #proof : Any; #adminReservation : Any; #verifyReservation : Any; #addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
     switch msg {
       // Lectures ouvertes au visiteur, et hello() : l'anonyme y est admis.
-      case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _) arg.size() <= ARG_SMALL;
-      case (#addHotelPhoto _) not anon(caller) and arg.size() <= setting("photo.maxBytes") + ARG_PHOTO_EXTRA;
+      case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _ or #verifyReservation _) arg.size() <= ARG_SMALL;
+      case (#addHotelPhoto _ or #setProof _) not anon(caller) and arg.size() <= setting("photo.maxBytes") + ARG_PHOTO_EXTRA;
       case (#createOffer _ or #updateOffer _) not anon(caller) and arg.size() <= ARG_OFFER;
       case _ not anon(caller) and arg.size() <= ARG_SMALL } };
 
@@ -604,4 +650,126 @@ persistent actor class Commerce(registry : Principal) {
     Array.map<(Text, Nat, Nat, Nat), Setting>(SETTINGS, func(d : (Text, Nat, Nat, Nat)) : Setting {
       let (value, version) : (Nat, Version) = switch (Map.get(settingRows, Text.compare, d.0)) { case (?r) (r.value, r.version); case null (d.3, 0) };
       {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };
+
+  // =============================== LOT 2 : reservation (annexe A12) ===============================
+  // Trois etats : Reserve, Vendu, Annule. Les places ne bougent qu'a « Vendu » (retrait) et a l'annulation d'une vente (retour, une seule fois).
+  transient let CODE_ALPHABET : [Char] = ['A','B','C','D','E','F','G','H','J','K','L','M','N','P','Q','R','S','T','U','V','W','X','Y','Z','2','3','4','5','6','7','8','9'];
+  func asAccount(caller : Principal) : async* {#ok : AccountId; #err : Error} {
+    if (anon(caller)) return #err(#unauthenticated);
+    try { switch (await reg.accountOf(caller)) { case (#ok (?a)) #ok(a); case (#ok null) #err(#forbidden); case (#err e) #err(mapErr(e)) } } catch (_) { registryFailures += 1; #err(#registry) } };
+  func mintCode() : async* ?Text {
+    try { let rnd = await (actor "aaaaa-aa" : actor { raw_rand : () -> async Blob }).raw_rand(); var t = "LBK-"; var i = 0;
+      for (x in rnd.vals()) { if (i < 12) { t #= Text.fromChar(CODE_ALPHABET[Nat8.toNat(x) % 32]); i += 1 } }; if (i == 12) ?t else null } catch (_) null };
+  func reservationsWhere(pred : Reservation -> Bool) : [Reservation] { Array.filter(Iter.toArray(Map.values(reservations)), pred) };
+  func putRes(r : Reservation, who : Principal, what : Text) : Version { Map.add(reservations, Nat.compare, r.id, r); changeSeq += 1; log(who, what, r.id); r.version };
+  // Places de l'option : (suffisantes pour n ?, lignes de l'offre apres application de delta)
+  func optionHotels(o : OfferRow, option : OptionId) : ?[HotelId] { switch (Array.find(o.options, func(x : Option) : Bool { x.id == option })) { case (?x) ?x.hotels; case null null } };
+  func enough(o : OfferRow, hs : [HotelId], n : Nat) : Bool { Array.all(hs, func(h : HotelId) : Bool { switch (Array.find(o.lines, func(l : Line) : Bool { l.cited and l.hotel == h })) { case (?l) l.places >= n; case null false } }) };
+  func shift(o : OfferRow, hs : [HotelId], n : Nat, add : Bool) : OfferRow {
+    {o with lines = Array.map<Line, Line>(o.lines, func(l : Line) : Line {
+      if (l.cited and Array.any(hs, func(h : HotelId) : Bool { h == l.hotel })) ({l with places = if (add) l.places + n else (if (l.places >= n) (l.places - n : Nat) else 0); version = l.version + 1; updatedAt = Time.now()}) else l })} };
+
+  // ----- Pelerin -----
+  public shared ({caller}) func reserve(key : Text, input : ReserveInput) : async Result<ReservationId> {
+    if (not okText(key, 64)) return #err(#invalid("key"));
+    let n = input.travelers.size(); if (n == 0 or n > setting("travelers.max")) return #err(#invalid("travelers"));
+    for (t in input.travelers.vals()) { if (not okText(t.name, 80)) return #err(#invalid("travelers")) };
+    if (Nat8.toNat(input.couples) * 2 > n) return #err(#invalid("couples")); if (not okText(input.contact, 40)) return #err(#invalid("contact")); if (input.note.size() > 500) return #err(#invalid("note"));
+    // Les deux attentes d'abord (numero tire au hasard, compte lu au registre) ; ensuite tout est verifie et ecrit sans autre attente.
+    let ?code = await* mintCode() else return #err(#unavailable);
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let kk = "u" # Nat.toText(acc) # "/reserve/" # key; let content = to_candid (input);
+    switch (Map.get(keys, Text.compare, kk)) { case (?k) { return if (k.content == content) #ok(k.id) else #err(#conflict) }; case null {} };
+    if (freshSnap() == null) return #err(#unavailable);
+    let ?o = Map.get(offers, Nat.compare, input.offer) else return #err(#notFound); let ?sellerName = visible(o) else return #err(#notFound);
+    let ?opt = Array.find(o.options, func(x : Option) : Bool { x.id == input.option }) else return #err(#invalid("option"));
+    let ?price = Array.find(opt.prices, func(p : RoomPrice) : Bool { p.beds == input.beds }) else return #err(#invalid("beds"));
+    if (not enough(o, opt.hotels, n)) return #err(#full);
+    if (reservationsWhere(func(r : Reservation) : Bool { r.account == acc and r.status == #reserved }).size() >= setting("reservations.openPerAccount")) return #err(#limit);
+    if (Map.get(codeIndex, Text.compare, code) != null) return #err(#unavailable);
+    let hotelNames = Array.map<HotelId, Text>(opt.hotels, func(h : HotelId) : Text { switch (Map.get(hotels, Nat.compare, h)) { case (?x) x.name; case null "" } });
+    let now = Time.now(); let id = nextReservation; nextReservation += 1;
+    let r : Reservation = {id; code; seller = o.seller; offer = o.id; option = opt.id; account = acc; status = #reserved; version = 1;
+      beds = input.beds; travelers = input.travelers; couples = input.couples; contact = input.contact; note = input.note;
+      snapshot = {sellerName; offerTitle = o.title; kind = o.kind; rubric = o.rubric; tier = o.tier; optionLabel = opt.optionLabel; hotelNames; departure = o.departure; return_ = o.return_;
+        unitPriceXaf = price.priceXaf; totalXaf = price.priceXaf * n; depositXaf = o.depositXaf; paymentInfo = sellerRow(o.seller).paymentInfo};
+      declaredPaidAt = null; paymentRef = null; hasProof = false; soldAt = null; paidXaf = null; cancelledAt = null; cancelledBySeller = null; cancelReason = null; createdAt = now; updatedAt = now};
+    Map.add(codeIndex, Text.compare, code, id); Map.add(keys, Text.compare, kk, {content; id}); ignore putRes(r, caller, "reservation.created"); #ok(id) };
+  // Le pelerin retrouve SA reservation : compte lu au registre, puis relecture de la ligne apres l'attente.
+  func mine(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : Error} {
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.account != acc) return #err(#notFound); #ok(r) };
+  public shared ({caller}) func declarePaid(reservation : ReservationId, expected : Version, paymentRef : ?Text) : async Result<Version> {
+    switch paymentRef { case (?t) { if (not okText(t, 80)) return #err(#invalid("paymentRef")) }; case null {} };
+    let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
+    #ok(putRes({r with declaredPaidAt = ?Time.now(); paymentRef; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.declaredPaid")) };
+  public shared ({caller}) func setProof(reservation : ReservationId, expected : Version, mime : Text, data : Blob) : async Result<Version> {
+    if (mime != "image/jpeg" and mime != "image/png" and mime != "image/webp") return #err(#invalid("mime"));
+    if (data.size() == 0 or data.size() > setting("photo.maxBytes")) return #err(#invalid("size")); if (looksLike(mime, data) == false) return #err(#invalid("mime"));
+    let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    if (r.version != expected) return #err(#stale); if (r.status == #cancelled) return #err(#invalid("status"));
+    if (data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));
+    let old : Nat = switch (Map.get(proofs, Nat.compare, r.id)) { case (?p) p.data.size(); case null 0 };
+    if (proofBytes - old + data.size() > setting("proofBytes.total")) return #err(#limit);
+    Map.add(proofs, Nat.compare, r.id, {mime; data}); proofBytes := proofBytes - old + data.size();
+    #ok(putRes({r with hasProof = true; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.proofSet")) };
+  public shared ({caller}) func removeProof(reservation : ReservationId, expected : Version) : async Result<Version> {
+    let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    if (r.version != expected) return #err(#stale); let ?p = Map.get(proofs, Nat.compare, r.id) else return #err(#notFound);
+    ignore Map.delete(proofs, Nat.compare, r.id); proofBytes -= p.data.size();
+    #ok(putRes({r with hasProof = false; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.proofRemoved")) };
+  public shared ({caller}) func myReservations(offset : Nat, limit : Nat) : async Result<Page<Reservation>> {
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let all = reservationsWhere(func(r : Reservation) : Bool { r.account == acc }); #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
+  public shared ({caller}) func myReservation(reservation : ReservationId) : async Result<Reservation> { await* mine(caller, reservation) };
+  // ----- Annulation : le pelerin (son compte) ou le vendeur (droit cancelRequest). Annuler une vente rend les places, une seule fois. -----
+  public shared ({caller}) func cancelReservation(reservation : ReservationId, expected : Version, reason : Text) : async Result<Version> {
+    if (not okText(reason, 300)) return #err(#invalid("reason")); if (anon(caller)) return #err(#unauthenticated);
+    let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);
+    // Qui appelle ? D'abord le titulaire ; sinon le vendeur, dont le droit est lu en dernier.
+    let asOwner : Bool = switch (await* asAccount(caller)) { case (#ok a) a == r0.account; case (#err(#registry)) return #err(#registry); case (#err _) false };
+    if (not asOwner) { switch (await* asSeller(caller, r0.seller, #cancelRequest)) { case (?e) return #err(e); case null {} } };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
+    if (r.version != expected) return #err(#stale); if (r.status == #cancelled) return #err(#invalid("status"));
+    if (r.status == #sold) { switch (Map.get(offers, Nat.compare, r.offer)) { case (?o) { switch (optionHotels(o, r.option)) { case (?hs) { ignore put(shift(o, hs, r.travelers.size(), true), caller, "offer.placesReturned") }; case null {} } }; case null {} } };
+    #ok(putRes({r with status = #cancelled; cancelledAt = ?Time.now(); cancelledBySeller = ?(not asOwner); cancelReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.cancelled")) };
+  // ----- Vendeur -----
+  public shared ({caller}) func sellerReservations(seller : Seller, filter : ReservationFilter, offset : Nat, limit : Nat) : async Result<Page<Reservation>> {
+    switch (await* asSeller(caller, seller, #readRequests)) { case (?e) return #err(e); case null {} };
+    let all = reservationsWhere(func(r : Reservation) : Bool { r.seller == seller and (switch (filter.status) { case (?st) r.status == st; case null true }) and (switch (filter.offer) { case (?o) r.offer == o; case null true }) });
+    #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
+  // « Vendu » : toutes les places de l'option sont verifiees puis retirees dans la meme etape, apres la derniere attente ; sinon rien.
+  public shared ({caller}) func markSold(reservation : ReservationId, expected : Version, paidXaf : Nat) : async Result<Version> {
+    if (paidXaf > AMOUNT_MAX * 100) return #err(#invalid("paidXaf")); if (anon(caller)) return #err(#unauthenticated);
+    let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);
+    switch (await* asSeller(caller, r0.seller, #decideRequest)) { case (?e) return #err(e); case null {} };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
+    if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
+    if (paidXaf > r.snapshot.totalXaf) return #err(#invalid("paidXaf"));
+    let ?o = Map.get(offers, Nat.compare, r.offer) else return #err(#invalid("offer"));
+    if (o.status != #published or publishable(o) != null) return #err(#invalid("offer"));   // offre retiree, bloquee ou agrement retire : pas de vente
+    let ?hs = optionHotels(o, r.option) else return #err(#invalid("option"));
+    let n = r.travelers.size(); if (not enough(o, hs, n)) return #err(#full);
+    if (hs.size() > 0) { ignore put(shift(o, hs, n, false), caller, "offer.placesSold") };
+    #ok(putRes({r with status = #sold; soldAt = ?Time.now(); paidXaf = ?paidXaf; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.sold")) };
+  // ----- Preuve de paiement : le pelerin, le vendeur concerne, ou le proprietaire (lecture journalisee) -----
+  public shared ({caller}) func proof(reservation : ReservationId) : async Result<Proof> {
+    if (anon(caller)) return #err(#unauthenticated);
+    let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);
+    let isOwner : Bool = switch (await* asAccount(caller)) { case (#ok a) a == r0.account; case (#err(#registry)) return #err(#registry); case (#err _) false };
+    if (not isOwner) {
+      let isAdmin : Bool = switch (await* asAdmin(caller)) { case null true; case (?#registry) return #err(#registry); case _ false };
+      if (isAdmin) { log(caller, "proof.readByAdmin", reservation) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
+    let ?p = Map.get(proofs, Nat.compare, reservation) else return #err(#notFound); #ok(p) };
+  // ----- Proprietaire, en cas de reclamation : lecture journalisee -----
+  public shared ({caller}) func adminReservation(code : Text) : async Result<Reservation> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?id = Map.get(codeIndex, Text.compare, code) else return #err(#notFound); let ?r = Map.get(reservations, Nat.compare, id) else return #err(#notFound);
+    log(caller, "reservation.readByAdmin", id); #ok(r) };
+  // ----- Verification publique d'un numero : rien de personnel -----
+  public query func verifyReservation(code : Text) : async Result<Verification> {
+    if (code.size() > 32) return #err(#invalid("code"));
+    let ?id = Map.get(codeIndex, Text.compare, code) else return #err(#notFound); let ?r = Map.get(reservations, Nat.compare, id) else return #err(#notFound);
+    #ok({code = r.code; status = r.status; sellerName = r.snapshot.sellerName; offerTitle = r.snapshot.offerTitle; travelers = r.travelers.size(); soldAt = r.soldAt}) };
 };
