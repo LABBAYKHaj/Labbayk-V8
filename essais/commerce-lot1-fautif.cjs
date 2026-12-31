@@ -1,0 +1,63 @@
+'use strict';
+// Essais qui DOIVENT echouer sur un code fautif (methode de la tranche 2). Chaque faute est introduite dans une copie du
+// service Commerce, compilee a part, puis la suite indiquee est rejouee dessus : elle doit sortir en erreur ET les controles
+// attendus doivent etre ceux qui tombent. Aucune copie fautive n'est conservee. node essais/commerce-lot1-fautif.cjs
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
+const racine=path.resolve(__dirname,'..'),src=fs.readFileSync(path.join(racine,'backend/Commerce/src/Commerce.mo'),'utf8');
+const E1='commerce-lot1.cjs',E2='commerce-lot1-offres.cjs';
+const FAUTES=[
+ // ----- etape 1 : vendeurs, hotels -----
+ [E1,'les moyens de paiement ouverts au commercial','asSeller(caller, seller, #manageTeam)','asSeller(caller, seller, #editOffer)',['C-24']],
+ [E1,'le compte du prestataire non compare a celui de l appelant','if (acc != p) return ?#forbidden; ','',['C-39']],
+ [E1,'la version d un hotel non reverifiee apres l attente','if (h.version != expected) return #err(#stale);   // relu apres l\'attente\n    if (input.city','if (input.city',['C-13']],
+ [E1,'le rejeu sans comparaison du contenu','if (k.digest == digest) #same(k.id) else #conflict','#same(k.id)',['C-4']],
+ // ----- etape 2 : offres et places -----
+ [E2,'l hotel d un autre vendeur accepte dans une offre','if (x.seller != seller) return #err(#invalid("hotel"));','',['D-6']],
+ [E2,'le detail par rubrique different du prix accepte','if (pr.breakdown.size() > 0 and sum != pr.priceXaf) return ?#invalid("breakdown");','',['D-7']],
+ [E2,'une modification du descriptif qui remet les places a zero','if (c == l.cited) l else if (c)','if (c == l.cited) ({l with places = 0}) else if (c)',['D-18']],
+ [E2,'un numero d option qui ressert','var next : Nat = switch old { case (?r) r.nextOption; case null 1 };','var next : Nat = 1;',['D-18']],
+ [E2,'la version d une offre non reverifiee apres l attente','if (r.version != expected) return #err(#stale);   // relu apres l\'attente\n    let (options, nextOption)','let (options, nextOption)',['D-17']],
+ [E2,'la version d une ligne de places non verifiee','else return #err(#notFound); if (l.version != expected) return #err(#stale);','else return #err(#notFound);',['D-10']],
+ [E2,'une offre publiee modifiable sans rester publiable','if (n.status == #published) { switch (publishable(n)) { case (?e) return #err(e); case null {} } };','',['D-22','D-23']],
+ [E2,'un hotel cite par une offre publiee desactivable','if (not active and cites(hotel, func(r : OfferRow) : Bool { r.status == #published })) return #err(#invalid("inUse"));','',['D-24']],
+ // ----- publication -----
+ [E2,'le Hajj publiable par une agence non agreee','case (#agency _) { if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return ?#hajjNotApproved };','case (#agency _) {};',['D-28','D-38']],
+ [E2,'le Hajj publiable sans paire d hotels','if (r.kind == #hajj and o.hotels.size() != 2) return ?#invalid("hotels");','',['D-29']],
+ [E2,'un prestataire publiant hors de ses rubriques agreees','if (not Array.any(x.rubrics, func(q : Rubric) : Bool { q == r.rubric })) return ?#forbidden } };',' } };',['D-39']],
+ [E2,'le blocage d une offre ouvert a tout appelant','if (not okText(reason, 500)) return #err(#invalid("reason"));\n    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };','if (not okText(reason, 500)) return #err(#invalid("reason"));',['D-32']],
+ [E2,'un deblocage qui republie sans reverifier les regles','case (?#published) { if (publishable(r) == null) #published else #suspended };','case (?#published) #published;',['D-37']],
+ // ----- catalogue public -----
+ [E2,'une offre bloquee encore au catalogue','func visible(r : OfferRow) : ?Text {\n    if (r.status != #published) return null;','func visible(r : OfferRow) : ?Text {\n    if (r.status != #published and r.status != #blocked) return null;',['D-34']],
+ [E2,'une offre Hajj encore au catalogue apres le retrait de l agrement','if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return null; ?s.name','?s.name',['D-31']],
+ [E2,'les offres d une agence suspendue encore au catalogue','if (s.state != #active) return null; if (r.kind == #hajj','if (r.kind == #hajj',['D-51']],
+ [E2,'un hotel non cite lisible par tous','if (not hotelPublic(hotel)) return #err(#notFound); #ok(h) };','#ok(h) };',['D-25']],
+ [E2,'les prix non masques quand le reglage est ferme','prices = if shown ?o.prices else null;','prices = ?o.prices;',['D-42']],
+ [E2,'l acompte non masque quand le reglage est ferme','depositXaf = if shown r.depositXaf else null;','depositXaf = r.depositXaf;',['D-42']],
+ [E2,'la visite fermee non appliquee','if (not s.browseOpen and not rec) return #err(#browseClosed);','',['D-44','D-45','D-46','D-48']],
+ // Deux gardes se couvrent l'une l'autre (une cle sans compte n'est ni retenue, ni reconnue) : la faute retire les deux.
+ [E2,'une cle sans compte retenue puis reconnue apres hello()',['k.until > Time.now() and (k.account != null or k.admin); case null false','if (account != null or admin) { if (Map.size(known)'],['k.until > Time.now(); case null false','if (true) { if (Map.size(known)'],['D-45']],
+ [E2,'la limite de 60 secondes non appliquee','if (Time.now() - s.seenAt < FRESH_NS) ?s else null','?s',['D-60','D-62','D-64']],
+ [E2,'une limite de 61 secondes au lieu de 60','FRESH_NS : Int = 60_000_000_000;','FRESH_NS : Int = 61_000_000_000;',['D-60']],
+ [E2,'un echec de relecture qui garde l etat pour frais (date d arrivee au lieu de date d observation)','case (#err _) { registryFailures += 1; return } };','case (#err _) { registryFailures += 1; switch snap { case (?c) snap := ?{c with seenAt = Time.now()}; case null {} }; return } };',['D-64']],
+ [E2,'le compteur d echecs de relecture jamais remis a zero','if (changed) snapGen += 1; registryFailures := 0;','if (changed) snapGen += 1;',['D-58']],
+];
+// Les copies fautives sont compilees en parallele ; les suites sont rejouees l'une apres l'autre (un seul serveur PocketIC a la fois).
+// Une suite peut aussi s'arreter sur une preparation impossible (code 2) : la faute est detectee si les controles attendus sont tombes avant.
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'commerce-lot1-fautif-'));let ko=0;
+const compiler=n=>new Promise(res=>{const av=[].concat(FAUTES[n][2]),ap=[].concat(FAUTES[n][3]);let fautif=src;
+ for(let i=0;i<av.length;i++){if(src.split(av[i]).length!==2)return res('texte a remplacer introuvable ou multiple');fautif=fautif.replace(av[i],ap[i])}
+ const d=path.join(tmp,String(n+1));fs.mkdirSync(d);fs.writeFileSync(path.join(d,'Commerce.mo'),fautif);
+ cp.execFile(process.execPath,[path.join(racine,'backend/build.cjs'),'Commerce',path.join(d,'Commerce.mo'),d],{encoding:'utf8'},(e,o,se)=>res(e?'la copie fautive ne compile pas\n'+se:null))});
+(async()=>{
+ const erreurs=new Array(FAUTES.length);let suivant=0;
+ const ouvrier=async()=>{while(suivant<FAUTES.length){const n=suivant++;erreurs[n]=await compiler(n)}};
+ await Promise.all(Array.from({length:Math.max(1,Math.min(4,os.cpus().length))},ouvrier));
+ for(let n=0;n<FAUTES.length;n++){const [suite,nom,,,attendus]=FAUTES[n];const tete='faute '+(n+1)+' ('+suite.replace('.cjs','')+') — '+nom+' : ';
+  if(erreurs[n]){ko++;console.log('FAIL '+tete+erreurs[n]);continue}
+  const r=cp.spawnSync(process.execPath,[path.join(__dirname,suite),'--wasm='+path.join(tmp,String(n+1),'Commerce.wasm')],{encoding:'utf8',maxBuffer:1<<26});
+  const tombes=(r.stdout.match(/^FAIL (\S+)/gm)||[]).map(x=>x.slice(5));
+  const bon=(r.status===1||r.status===2)&&attendus.every(a=>tombes.includes(a));if(!bon)ko++;
+  console.log((bon?'PASS ':'FAIL ')+tete+'code de sortie '+r.status+', controles tombes '+(tombes.join(', ')||'aucun')+' (attendus au moins '+attendus.join(', ')+')')}
+ fs.rmSync(tmp,{recursive:true,force:true});
+ console.log(ko?ko+' faute(s) non detectee(s)':'Les '+FAUTES.length+' fautes introduites sont toutes detectees.');process.exitCode=ko?1:0;
+})();
