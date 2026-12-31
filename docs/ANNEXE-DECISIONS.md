@@ -161,7 +161,7 @@ Trois niveaux : **non confirmé** (inscription libre) ; **confirmé** (par une a
 
 1. **Tout reste faisable et optionnel.** Les possibilités discutées (messages avant réservation, code WhatsApp, niveaux de confirmation, médias, limites) sont des options que le propriétaire active, désactive ou ajuste. Aucune n'est figée dans le code.
 2. **Le visiteur libre voit le maximum d'informations** (sauf si le propriétaire ferme la visite libre : A10), sans inscription : offres, agences, achats groupés, règles par pays, pages d'information.
-3. **Le visiteur libre peut utiliser l'assistant.** *Remplacé le 31 décembre 2026 (A8) : l'assistant est réservé aux inscrits ; le réglage existant le ferme aux visiteurs.*
+3. **Le visiteur libre peut utiliser l'assistant.** *Réservé aux inscrits le 31 décembre 2026 à 05 h 20 (A8), puis **rétabli pour tous le même jour à 17 h 25 (A13)** : cette règle est de nouveau en vigueur.*
 4. **L'assistant a les outils nécessaires** pour guider les nouveaux venus, les aider à s'inscrire, puis aider les inscrits à faire le reste.
 5. **Simplicité pour l'usager** : c'est la règle qui l'emporte en cas de doute.
 6. **Souplesse des ajustements** : le propriétaire règle la plateforme sans nouvelle version.
@@ -248,6 +248,15 @@ Remplace la retenue de 2 heures décidée à 13 h 11 le même jour, ainsi que le
 **Texte en tête du bon de réservation**, proposé par ChatGPT et retenu : « Ce bon enregistre votre demande. Les places restent disponibles à la vente jusqu'à la confirmation de l'agence. »
 
 **Principe** : toute règle doit pouvoir être ajustée après développement ; ce qui est un chiffre ou un interrupteur est construit comme réglage du propriétaire.
+
+## A13 — Assistant ouvert à tous (31 décembre 2026, 17 h 25)
+
+Mots du propriétaire : « Assistant ia pour tout le monde ». Cette décision remplace, sur ce seul point, celle de 05 h 20 (A8) qui réservait l'assistant aux inscrits.
+
+- Le visiteur sans compte peut utiliser l'assistant, comme le prévoyait A6. Le réglage `assistant.visitor` reste à 1 ; rien à changer sur le réseau d'essai.
+- Le reste d'A8 ne change pas : il faut être inscrit pour réserver, écrire et noter.
+- Garde-fous conservés : l'assistant du visiteur ne lit que des informations publiques ; son usage reste plafonné par le réglage `assistant.visitorDaily` (20 par jour au départ) ; le propriétaire peut le refermer par le réglage.
+- **Décidé à 17 h 50** : quand la visite libre est fermée (A10), l'assistant d'un visiteur sans compte explique la plateforme et guide vers l'inscription, sans montrer d'agence ni d'offre.
 
 ## Points encore ouverts, mineurs
 
