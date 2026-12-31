@@ -244,7 +244,7 @@ Adresse définitive de l'application · qui tient les clés de la plateforme, la
 
 ### 7.4 Peuvent attendre
 
-Paiement réel et prestataire · documents réels · tarifs Essentiel et Pro · autorités nationales · cloud engine dédié · usage d'Open SaaS · magasins d'applications · localisation · Nusuk.
+Paiement réel et prestataire · documents réels · tarifs Essentiel et Pro · autorités nationales · cloud engine dédié · usage d'Open SaaS · magasins d'applications · localisation · Nusuk · **programme d'innovation du ministère saoudien du Hajj, édition du Hajj 2028 (annexe A14)**.
 
 ---
 

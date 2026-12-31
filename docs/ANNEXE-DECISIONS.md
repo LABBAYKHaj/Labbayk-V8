@@ -258,6 +258,18 @@ Mots du propriétaire : « Assistant ia pour tout le monde ». Cette décision r
 - Garde-fous conservés : l'assistant du visiteur ne lit que des informations publiques ; son usage reste plafonné par le réglage `assistant.visitorDaily` (20 par jour au départ) ; le propriétaire peut le refermer par le réglage.
 - **Décidé à 17 h 50** : quand la visite libre est fermée (A10), l'assistant d'un visiteur sans compte explique la plateforme et guide vers l'inscription, sans montrer d'agence ni d'offre.
 
+## A14 — Objectif « plus tard » : programme d'innovation du Hajj, édition 2028 (31 décembre 2026, 21 h 18)
+
+Le propriétaire a signalé le programme « Innovation et entrepreneuriat » du ministère saoudien du Hajj et de la Omra pour le Hajj 1448 (2027), et a répondu « Oui » à son inscription dans la liste « plus tard ». **Aucune candidature à l'édition 2027** ; rien n'est construit pour cela.
+
+**Faits lus le 31 décembre 2026, dans la presse, non vérifiés auprès du ministère** : dépôt des dossiers sur le portail Nabtaker jusqu'au 16 janvier 2027 ; six domaines, dont l'intelligence artificielle et les services aux pèlerins ; entreprise basée en Arabie saoudite, n'ayant jamais participé ; capacité de servir au moins 50 000 pèlerins ; solution prête pour la saison ; évaluation sur l'innovation, l'état de préparation, la capacité à grandir et le coût.
+
+**Écart de Labbayk à cette date** : pas d'entité en Arabie saoudite ; pilote limité à 20 000 comptes, sans essai de charge ; production fermée.
+
+**Ce que cela oriente, sans rien autoriser** : l'étape « passage à l'échelle » après le pilote vise une preuve de charge à 50 000 utilisateurs au moins ; la question d'un partenaire ou d'une société en Arabie saoudite relève d'un conseil juridique local, à la charge du propriétaire. Les conditions de l'édition 2028 seront à relire quand elles paraîtront.
+
+Sources : Saudi Gazette, Gulf News, Aaj English TV, The Islamic Information, articles des 29 et 30 décembre 2026.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
