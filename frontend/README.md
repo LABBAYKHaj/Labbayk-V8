@@ -86,7 +86,9 @@ Le client conserve ses 12 lectures et 15 écritures. Le contrat complet de réf�
 
 Lorsque `public.browse=0`, un visiteur ou une identité connectée sans compte voit une invitation à s’inscrire ou à se connecter (si l’inscription est fermée, uniquement la connexion et les codes existants). La recherche et la fiche sont indisponibles ; les comptes et le propriétaire restent autorisés. Le registre garde la décision effective. L’écran relit le réglage en naviguant, au retour sur l’onglet et avant d’ouvrir une fiche ; une vue déjà ouverte ne constitue pas un contrôle de droits.
 
-Empreintes de contrôle local R4 : HTML `7accd59a46e020fad40434b6f0324fcc61d969dfb76cc8a02d369b19bf4c64cd` ; HTML décoré D4 `3e8b2721afc50ffa838360ee19c4e5762db5d227672136f152bde8232de6040b`. Ce ne sont pas des empreintes de livraison réseau.
+Sur mobile et tablette, la barre de navigation occupe une zone réservée, distincte du conteneur de défilement de la page. Elle ne peut masquer ni une ligne de réglage ni une action en bas de page, même avec le texte à 130 %. Le parcours navigateur aligne chaque réglage au bas de la zone, contrôle sa géométrie et le point de clic, puis exerce les ouvertures/fermetures réelles sur Wasm R4.
+
+Empreintes de contrôle local R4 : HTML `39e619f9e1fc043f271b0147be4e61ea5b1d7ea6c1b2e69d44b4db4b773fc8d8` ; HTML décoré D4 `6eb68bdf688a4e4958ccb77c3354ff51ee2d11b62e88b1441ffbf482c80a53d7`. Ce ne sont pas des empreintes de livraison réseau.
 
 Sur une installation locale neuve, le test `tests/parcours-45.py` ferme l’assistant aux visiteurs par le réglage du propriétaire. Il vérifie une page d’aide déjà ouverte, la consultation publique des agences, l’accès avec un compte et la déconnexion. Il ferme et réouvre aussi la visite libre, en distinguant le visiteur, l’identité sans compte, le compte et le propriétaire. Cet essai ne modifie aucun réglage sur le réseau. Les valeurs enregistrées lors d’une mise à jour peuvent différer des valeurs initiales.
 

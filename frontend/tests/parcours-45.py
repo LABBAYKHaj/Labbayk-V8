@@ -38,20 +38,46 @@ def scenario(browser,width,height):
         assert not page.locator('[data-act=signup]').count()
         click(page,'account','header');click(page,'ii')
         return page
+    def settings_geometry(p):
+        # Provoquer la position à risque : chaque ligne alignée au bas du
+        # conteneur défilant, au lieu de laisser Playwright choisir un centrage.
+        # La barre doit être en dehors de ce conteneur, à toutes les tailles.
+        old=p.locator('html').get_attribute('data-text-size')
+        try:
+            for size in ('normal','xl'):
+                p.locator('html').evaluate('(el,size)=>el.dataset.textSize=size',size)
+                rows=p.locator('main [data-act="cfg-edit"]')
+                assert rows.count()>=10
+                for i in range(rows.count()):
+                    target=rows.nth(i)
+                    target.evaluate("el=>el.scrollIntoView({block:'end',inline:'nearest',behavior:'instant'})")
+                    result=target.evaluate("""el=>{
+                        const r=el.getBoundingClientRect(), nav=document.querySelector('nav.bottom');
+                        const b=nav.getBoundingClientRect(), mobile=getComputedStyle(nav).display!=='none';
+                        return {name:el.dataset.v, top:r.top,bottom:r.bottom,navTop:mobile?b.top:innerHeight,
+                          hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+                    }""")
+                    assert result['top']>=-1 and result['bottom']<=result['navTop']+1 and result['hit'],(width,size,result)
+                    target.click(trial=True)
+        finally:
+            p.locator('html').evaluate('(el,size)=>size===null?el.removeAttribute("data-text-size"):el.setAttribute("data-text-size",size)',old)
+            p.locator('main').evaluate("el=>el.scrollIntoView({block:'start'})")
+        print(width,'px • toutes les lignes propriétaire atteignables (100 % et 130 %, clics réels vérifiés ensuite).',flush=True)
     def toggle(on):
         admin.locator('[data-act="cfg-edit"][data-v="signup.free"]').click()
         ready(admin)
         assert ('fermeture est manuelle' if on else 'nouvelles agences') in admin.locator('#panel').inner_text()
         if on and shots and width==390:admin.screenshot(path=str(Path(shots)/'ouverture-simulee-390.png'))
         admin.click('#submit');ready(admin)
-        assert ('Inscription libre ouverte' if on else 'Inscription libre fermée') in admin.locator('main').inner_text()
+        assert ('Oui' if on else 'Non') in admin.locator('[data-act="cfg-edit"][data-v="signup.free"]').inner_text()
         assert state()['open']==int(on)
     try:
         admin=enter(2);chief=enter(3);other=enter(4)
         click(admin,'settings')
-        assert 'Inscription libre fermée' in admin.locator('main').inner_text()
+        assert 'Non' in admin.locator('[data-act="cfg-edit"][data-v="signup.free"]').inner_text()
         assert 'inscriptions sont fermées' in chief.locator('main').inner_text()
         assert state()['count']==0 and not state()['writes']
+        settings_geometry(admin)
         toggle(True)
         # Un deuxième visiteur reste sur un formulaire périmé, sans valider.
         for p in (other,chief):
@@ -120,5 +146,6 @@ def scenario(browser,width,height):
         assert not proc.returncode
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None,headless=True,args=['--no-sandbox','--disable-gpu','--disable-background-networking','--disable-dev-shm-usage'])
-    for wh in ((390,844),(820,1080),(1366,870)):scenario(b,*wh)
+    print('Chromium',b.version,flush=True)
+    for wh in ((390,844),(320,690),(820,1080),(1366,870)):scenario(b,*wh)
     b.close()

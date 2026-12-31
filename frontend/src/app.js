@@ -103,6 +103,7 @@ function navItems(){
   return [['home','home','Découvrir'],['agencies','agency','Agences'],...(helpOpen()?[['assistant','stars',assistanceLabel]]:[]),['account','user',person?'Mon espace':'Connexion']];
 }
 function show(page,content){
+  const previousScroll=page==='assistant'&&view==='assistant'?$('.page-scroll')?.scrollTop||0:0;
   view=page;
   document.documentElement.classList.toggle('accueil',page==='home');
   const items=navItems();
@@ -111,11 +112,12 @@ function show(page,content){
   const reload=link('reload','Recharger l’application');
   const banner=version?'<div id="version-alert" class="version-alert" hidden><span role="status">Une mise à jour est disponible.</span>'+reload+'</div>':'';
   const info=version?'<div class="version-info"><span id="version-status" role="status"></span><span id="version-reload">'+reload+'</span></div>':'';
-  app.innerHTML=`<header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
+  app.innerHTML=`<div class="page-scroll"><header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
    <div class="tools">${btn('account',I('user',17)+'<span>'+label+'</span>','btn access','',label)}${person?icon('lock','lock','Verrouiller'):''}</div></div></header>
-   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main>
+   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main></div>
    <nav class="bottom" aria-label="Navigation mobile">${items.map(([a,i,t])=>btn(a,I(i,19)+'<span>'+t+'</span>',current(a))).join('')}</nav>`;
   version?.paint();
+  $('.page-scroll').scrollTop=previousScroll;
   if(page!=='assistant')window.scrollTo(0,0);
 }
 function connectionNote(){
