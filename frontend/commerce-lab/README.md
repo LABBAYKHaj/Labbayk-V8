@@ -1,15 +1,33 @@
-# LAB Commerce — préparation locale du lot 1 de la tranche 2
+# LAB Commerce — préparation locale des lots 1 et 2 de la tranche 2
 
 ChatGPT, 31 décembre 2026. Base develop 6abfc076893b507b0e6f9514bc6f7a562d384401. Référence : plan V1.7, A7–A13 et contrat **V3 gelé**, copié depuis la demande nº 30 au commit c28fef9. Empreinte SHA-256 du Candid : `99ad1d44a764f8dd8bc3ccfe530b232ca6d3aa699df8c82b0759b01e744c0270`. Cette page simule les lectures publiques, la reconnaissance du compte et les transitions d’état du contrat. Aucun appel réseau.
 
 ## Ouvrir le prototype
 Ouvrir `index.html` localement. Le menu de profils est **une simulation** : visiteur, pèlerin inscrit, agence fictive, Labbayk Travel, propriétaire. Pas de connexion, stockage, identifiants ou données réelles. Réinitialisation au rechargement. La CSP bloque les connexions et les envois de formulaires. Aucune modification des fichiers existants, de la PWA, de la configuration, du registre, des canisters ni des sauvegardes.
 
-## Parcours préparés
+## Réservation du lot 2 en simulation
+
+Le parcours suit A11 et A12, les décisions de 23 h 07 et le projet nº 33 à `3aa2f78`. Le contrat du lot 2 reste en discussion. La référence Candid du lot 1 reste intacte. La simulation utilise une seule identité pèlerin et deux agences fictives. Aucun raccordement, aucune identité réelle, aucun transfert d’argent.
+
+1. Sélectionner **Réserver** depuis le catalogue. Un visiteur poursuit avec le profil pèlerin fictif. Choisir le tarif, indiquer les voyageurs et un contact fictif. La demande fige le prix, les hôtels et les modalités de l’agence. Une offre modifiée avant validation doit être relue. Aucune place n’est retirée à cette étape. Le propriétaire peut régler les deux plafonds dans **Réglages** (cinq demandes ouvertes par compte et dix voyageurs par défaut).
+2. Dans **Mes réservations**, ouvrir le dossier et télécharger le bon. La déclaration **J’ai payé** est facultative, avec ou sans référence et avec ou sans photo. Utiliser uniquement une image fictive JPEG, PNG ou WebP. Le navigateur la redimensionne et la réencode en JPEG de 300 000 octets au plus. La déclaration ne modifie pas les places.
+3. Passer au profil vendeur de l’offre, **Agence Horizon** pour le Hajj de démonstration ou **Labbayk Travel** pour les exemples Omra. Dans **Réservations**, filtrer par état et offre. Le bouton **Moyens de paiement** modifie les indications des prochains bons de l’agence. Ouvrir la demande puis **Vendu** et confirmer le montant reçu. Avec ou sans déclaration, cette action vérifie les places de tous les hôtels avant tout retrait. Si les places manquent, chaque partie retrouve l’alerte dans son dossier. Aucune garantie de disponibilité, aucune notification externe.
+4. Revenir à **Pèlerin inscrit**, ouvrir le même numéro et télécharger la confirmation. Les deux PDF sont générés séparément à la demande, d’après la réservation en mémoire. Pages A4 en image, texte non sélectionnable. Une nouvelle copie après annulation porte la mention d’annulation. Les exemplaires déjà téléchargés restent sur l’appareil. **Vérifier** indique l’état courant sans nom de voyageur, contact, prix, référence de paiement ni photo. Le prototype masque aussi les noms de l’offre et de l’agence au visiteur quand la visite libre est fermée.
+5. L’agence ou le pèlerin peut annuler avec un motif. Seule une vente rend des places, une seule fois. Pour changer la demande, l’annuler et recommencer depuis le catalogue.
+
+### Points ouverts et limites
+
+Le premier voyageur est provisoirement présenté comme responsable, suivant le gabarit. Pour essayer une vente, renseigner un montant positif au plus égal au total. Pour un voyageur seul, le LAB contrôle l’acompte renseigné. Pour un groupe, l’unité de l’acompte attend l’arbitrage du propriétaire et le LAB ne valide aucun minimum de groupe. Le solde est indicatif, sans encaissement ultérieur. Ces choix de démonstration restent à confirmer avant tout raccordement. Aucun accès du profil propriétaire aux justificatifs sans procédure de réclamation.
+
+Le changement de profil montre le cloisonnement visuel seulement. Les données en mémoire sont fictives et techniquement accessibles dans le navigateur. Le service reste responsable des droits, versions, relectures après attente, clés de rejeu, numéros uniques, plafonds, journaux, dépôt durable des documents et alertes privées. Les tests d’interface simulent des changements entre l’ouverture d’un formulaire et la confirmation. Ils ne démontrent aucune propriété de concurrence entre canisters.
+
+`CHROMIUM=/chemin/chromium python -u test-reservations.py` exécute 45 contrôles Playwright hors ligne, dont les deux PDF et leur index, dix noms longs, les preuves, la limite de cinq, la dernière place, la baisse du stock, l’annulation avant confirmation et les largeurs de 320 à 1280 px. Aucun essai sur appareil physique.
+
+## Catalogue du lot 1
 
 - Catalogue Hajj / Omra, filtres et détail des prix par personne. Prix, détails et acompte absents de la réponse publique simulée lorsqu’ils sont masqués au visiteur ; le compte inscrit doit être reconnu par la simulation de `hello()`. La carte montre les dates, la description, le nom d’option et l’acompte fournis par le service. Un prix sans ventilation ne présente aucun panneau de détail. Les données fictives restent dans le code.
 - Deux agences cloisonnées dans les vues. Labbayk Travel sans Hajj. Création d'un hôtel (distance déclarée), brouillon d'offre à une option, tarif par type de chambre, publication depuis le brouillon, retrait et reprise distincts (`publishOffer`, `suspendOffer`, `resumeOffer`). L’état et la version sont vérifiés pour ces trois transitions simulées. Le vendeur est prévenu avant de publier ou reprendre une offre complète, sans empêcher la publication à zéro. Une offre bloquée reste figée.
-- Places indépendantes par couple (offre, hôtel) : exemple Hajj 10 + 3 donne 3 ; une ligne à zéro donne « Complet ». Aucun compteur sans hôtel. Aucun débit à la réservation : celle-ci appartient au lot 2.
+- Places indépendantes par couple (offre, hôtel) : exemple Hajj 10 + 3 donne 3 ; une ligne à zéro donne « Complet ». Aucun compteur sans hôtel. Le débit intervient à la vente du lot 2.
 - Réglages de visite libre et de prix, contrôle des offres par état/agence, blocage motivé, suspension et agrément fictifs. Sous suspension, affichage de retrait minimal. Déblocage remis en brouillon, conformément à la décision du 31 décembre à 17 h 16. Retrait d’agrément : disparition puis retour des offres toujours publiées si l’agrément revient.
 - L'interface reprend le vert et les couleurs du portail ; maquette responsive à éprouver sur téléphone, tablette, ordinateur.
 
@@ -33,5 +51,5 @@ La simulation utilise l’horloge monotone de la page pour le service fictif et 
 - Contrôle complémentaire ponctuel du 31 décembre, hors des scripts ci-dessus. 23 vérifications réussies avec les réponses des Wasm de la demande nº 30 à `1f198d0` en mémoire sous V8, dont le rappel à 55 secondes, l’expiration à 60 secondes, le retrait et la reprise. Les réponses ont été injectées dans le rendu de la page. Le prototype reste déconnecté.
 
 ## Suite : raccordement au service après revue du backend
-Adapter aussi les écritures et les lectures privées au Candid V3, intégrer ensuite au portail sans modifier les fichiers verrouillés avant revue, puis mettre en œuvre les parcours restants : options multiples et modifications, prestataires, GPS et photos, moyens de paiement gérés par l'agence, gestion des versions et conflits, droits effectifs, cache public, accessibilité et essais navigateur. Réservations/PDF, paiements déclarés, documents et avis : uniquement dans les lots prévus au plan.
+Adapter aussi les écritures et les lectures privées au Candid V3, intégrer ensuite au portail sans modifier les fichiers verrouillés avant revue, puis mettre en œuvre les parcours restants : options multiples et modifications, prestataires, GPS et photos, gestion effective des modalités de paiement, gestion des versions et conflits, droits effectifs, cache public, accessibilité et essais navigateur. Les réservations, PDF et paiements déclarés restent simulés. Les autres documents et avis suivent le plan.
 Pas de fusion de ce brouillon avant revue croisée. Production NO-GO.
