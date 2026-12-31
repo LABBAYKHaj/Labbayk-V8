@@ -45,4 +45,6 @@ jobs:
       - name: Vérifier le parcours R4 et l'accessibilité des réglages
         if: ${{ hashFiles('backend/build.cjs') != '' }}
         working-directory: frontend
-        run: python -u tests/parcours-45.py
+        run: |
+          python -u tests/parcours-45.py
+          python -u tests/interface15.py

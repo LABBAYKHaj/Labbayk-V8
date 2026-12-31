@@ -41,7 +41,7 @@ export function packageD4(html){
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const html=readFileSync('dist/index.html','utf8');
-  if(!html.includes("connect-src 'none'") || hash(html)!=='39e619f9e1fc043f271b0147be4e61ea5b1d7ea6c1b2e69d44b4db4b773fc8d8')
+  if(!html.includes("connect-src 'none'") || hash(html)!=='3b31ef089a5ce37802e4e244fdeafca8a622bb216e58dead95768349b38540f8')
     throw Error('Référence verrouillée R4 attendue');
   const entries=packageD4(html);
   mkdirSync('dist-d4',{recursive:true});

@@ -88,7 +88,7 @@ Lorsque `public.browse=0`, un visiteur ou une identité connectée sans compte v
 
 Sur mobile et tablette, la barre de navigation occupe une zone réservée, distincte du conteneur de défilement de la page. Elle ne peut masquer ni une ligne de réglage ni une action en bas de page, même avec le texte à 130 %. Le parcours navigateur aligne chaque réglage au bas de la zone, contrôle sa géométrie et le point de clic, puis exerce les ouvertures/fermetures réelles sur Wasm R4.
 
-Empreintes de contrôle local R4 : HTML `39e619f9e1fc043f271b0147be4e61ea5b1d7ea6c1b2e69d44b4db4b773fc8d8` ; HTML décoré D4 `6eb68bdf688a4e4958ccb77c3354ff51ee2d11b62e88b1441ffbf482c80a53d7`. Ce ne sont pas des empreintes de livraison réseau.
+Empreintes de contrôle local R4 : HTML `3b31ef089a5ce37802e4e244fdeafca8a622bb216e58dead95768349b38540f8` ; HTML décoré D4 `ab4871282c595f3202027a57c68ac05b5a65d14fdcec0844c027999231f4d435`. Ce ne sont pas des empreintes de livraison réseau.
 
 Sur une installation locale neuve, le test `tests/parcours-45.py` ferme l’assistant aux visiteurs par le réglage du propriétaire. Il vérifie une page d’aide déjà ouverte, la consultation publique des agences, l’accès avec un compte et la déconnexion. Il ferme et réouvre aussi la visite libre, en distinguant le visiteur, l’identité sans compte, le compte et le propriétaire. Cet essai ne modifie aucun réglage sur le réseau. Les valeurs enregistrées lors d’une mise à jour peuvent différer des valeurs initiales.
 
@@ -118,3 +118,5 @@ Le contrôle dans `dist/` conserve un fichier HTML unique avec son empreinte pro
 2. Vérifier la prise en charge des types et chemins sur l’hébergement d’essai avant de le modifier. Conserver les certificats, en-têtes, le chemin de retour Internet Identity et le fichier séparé `/.well-known/ic-architecture`. Toute politique CSP livrée en en-tête doit autoriser le manifeste et les PNG de même origine. Préparer une restauration vérifiée des anciens fichiers avant la mise à jour.
 3. Limiter la livraison à l’interface d’essai. Contrôler ensuite par HTTPS les réponses 200 et les types de la racine, de `/manifest.webmanifest` (application/manifest+json) et des trois PNG (image/png), sans substitution par le HTML. Comparer les octets aux empreintes ciblées.
 4. Sur Android, ouvrir le site d’essai en navigation normale dans Chrome. Distinguer l’ancien raccourci de l’application « Labbayk Essai ». Vérifier l’installation puis la réouverture par son icône sans barre d’adresse, la connexion, le retour d’Internet Identity et Aa après fermeture. Ne pas effacer les données du navigateur. Garder le ticket D4 ouvert jusqu’à confirmation sur téléphone.
+
+Au retour sur un onglet, le rafraîchissement est différé pendant une saisie anonyme et repris à la fermeture du formulaire. Les fiches d’agence ouvertes sont fermées à la mise en arrière-plan et revalidées au retour. La fermeture de sécurité des sessions et des accès provisoires demeure active.
