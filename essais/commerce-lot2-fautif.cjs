@@ -4,7 +4,7 @@
 // attendus doivent etre ceux qui tombent. Aucune copie fautive n'est conservee. node essais/commerce-lot2-fautif.cjs
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
 const racine=path.resolve(__dirname,'..'),src=fs.readFileSync(path.join(racine,'backend/Commerce/src/Commerce.mo'),'utf8');
-const E='commerce-lot2.cjs';
+const E='commerce-lot2.cjs',W='commerce-lot2-attente.cjs',JL='commerce-lot2-journal.cjs';
 const FAUTES=[
  [E,'« Vendu » sans verification des places','if (not enough(o, hs, n)) { if (r.placeAlertAt == null)','if (false) { if (r.placeAlertAt == null)',['L-22']],
  [E,'« Vendu » qui debite les hotels actuels de l option au lieu de ceux du bon','if (not sameHotels(cur, r.hotels)) return #err(#invalid("option"));   // l\'option ne cite plus les hotels du bon : on ne debite jamais un autre hotel\n    let hs = r.hotels;','let hs = cur;',['L-45']],
@@ -32,6 +32,12 @@ const FAUTES=[
  [E,'le prix relu dans l offre au lieu d etre fige','unitPriceXaf = price.priceXaf; totalXaf = price.priceXaf * n;','unitPriceXaf = 0; totalXaf = price.priceXaf * n;',['L-2']],
  [E,'les dossiers de reclamation ouverts a tout inscrit','public shared ({caller}) func claims(offset : Nat, limit : Nat) : async BookingResult<Page<ClaimBrief>> {\n    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };','public shared ({caller}) func claims(offset : Nat, limit : Nat) : async BookingResult<Page<ClaimBrief>> {\n    if (anon(caller)) return #err(#unauthenticated);',['L-39e']],
  [E,'un type de photo de preuve cru sur parole','if (data.size() == 0 or data.size() > setting("photo.maxBytes")) return #err(#invalid("size")); if (looksLike(mime, data) == false) return #err(#invalid("mime"));\n    let r = switch (await* mine(caller, reservation))','if (data.size() == 0 or data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));\n    let r = switch (await* mine(caller, reservation))',['L-12']],
+ [W,'« Vendu » qui se fie a la demande lue AVANT l attente du registre','let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);\n    if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));\n    if (paidXaf > r.snapshot.totalXaf)','let r = r0;\n    if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));\n    if (paidXaf > r.snapshot.totalXaf)',['W-1','W-14']],
+ [W,'une annulation qui se fie a la demande lue AVANT l attente du registre','let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);\n    if (r.version != expected) return #err(#stale); if (r.status == #cancelled) return #err(#invalid("status"));','let r = r0;\n    if (r.version != expected) return #err(#stale); if (r.status == #cancelled) return #err(#invalid("status"));',['W-3','W-11']],
+ [W,'un reglage de places sans verification de la version apres l attente','let ?l = Array.find(r.lines, func(x : Line) : Bool { x.cited and x.hotel == hotel }) else return #err(#notFound); if (l.version != expected) return #err(#stale);','let ?l = Array.find(r.lines, func(x : Line) : Bool { x.cited and x.hotel == hotel }) else return #err(#notFound);',['W-8']],
+ [W,'« Vendu » qui retire les places hotel par hotel et s arrete au premier manque','if (not enough(o, hs, n)) {','if (not enough(o, [hs[0]], n)) {',['W-5']],
+ [JL,'le dossier de reclamation servi au proprietaire sans trace quand le journal est plein','if (not logMust(caller, "reservation.readByAdmin", reservation)) return #err(#unavailable); #ok(r) };','ignore logMust(caller, "reservation.readByAdmin", reservation); #ok(r) };',['J-3']],
+ [JL,'la preuve servie au proprietaire sans trace quand le journal est plein','if (not logMust(caller, "proof.readByAdmin", reservation)) return #err(#unavailable) }','ignore logMust(caller, "proof.readByAdmin", reservation) }',['J-4']],
 ];
 // Les copies fautives sont compilees en parallele ; les suites sont rejouees l'une apres l'autre (un seul serveur PocketIC a la fois).
 // Une suite peut aussi s'arreter sur une preparation impossible (code 2) : la faute est detectee si les controles attendus sont tombes avant.
@@ -46,7 +52,7 @@ const compiler=n=>new Promise(res=>{const av=[].concat(FAUTES[n][2]),ap=[].conca
  await Promise.all(Array.from({length:Math.max(1,Math.min(4,os.cpus().length))},ouvrier));
  for(let n=0;n<FAUTES.length;n++){const [suite,nom,,,attendus]=FAUTES[n];const tete='faute '+(n+1)+' ('+suite.replace('.cjs','')+') — '+nom+' : ';
   if(erreurs[n]){ko++;console.log('FAIL '+tete+erreurs[n]);continue}
-  const r=cp.spawnSync(process.execPath,[path.join(__dirname,suite),'--wasm='+path.join(tmp,String(n+1),'Commerce.wasm')],{encoding:'utf8',maxBuffer:1<<26});
+  const r=cp.spawnSync(process.execPath,[path.join(__dirname,suite),'--wasm='+path.join(tmp,String(n+1),'Commerce.wasm'),'--src='+path.join(tmp,String(n+1),'Commerce.mo')],{encoding:'utf8',maxBuffer:1<<26});
   const tombes=(r.stdout.match(/^FAIL (\S+)/gm)||[]).map(x=>x.slice(5));
   const bon=(r.status===1||r.status===2)&&attendus.every(a=>tombes.includes(a));if(!bon)ko++;
   console.log((bon?'PASS ':'FAIL ')+tete+'code de sortie '+r.status+', controles tombes '+(tombes.join(', ')||'aucun')+' (attendus au moins '+attendus.join(', ')+')')}

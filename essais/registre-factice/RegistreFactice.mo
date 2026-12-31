@@ -7,7 +7,7 @@ import Array "mo:core/Array";
 persistent actor class RegistreFactice(admin : Principal) {
   type RError = {#recoveryRequired; #conflict; #expired; #notOperational; #invalid : Text; #forbidden; #limit; #alreadyLinked; #stale; #notFound; #unauthenticated; #policyRequired; #suspended; #unavailable};
   type RResult<T> = {#ok : T; #err : RError};
-  type ROperation = {#createDraft; #editOffer; #publishOffer; #suspendOffer; #resumeOffer; #readOffers; #safetyRead; #manageTeam};
+  type ROperation = {#createDraft; #editOffer; #publishOffer; #suspendOffer; #resumeOffer; #readOffers; #safetyRead; #manageTeam; #readRequests; #decideRequest; #cancelRequest};
   type RDecision = {allowed : Bool; blockedBy : ?RError; decidedAt : Int; stateSeq : Nat; validUntil : Int};
   type RAgencyState = {#active; #closed; #expired; #pending; #suspended};
   type RBrief = {id : Nat; name : Text; state : RAgencyState; seq : Nat};
@@ -17,6 +17,7 @@ persistent actor class RegistreFactice(admin : Principal) {
   var atFixed : ?Int = null;         // si elle est posee : date d'observation rendue par agenciesBrief, a la place de l'heure courante
   var decides : Nat = 0; var briefs : Nat = 0;
   var exists : Nat = 0; var dropAdmin : Bool = false; var adminGone : Bool = false;
+  var accounts : [(Principal, Nat)] = [];
   var existsMode : Nat = 0;   // lecture d'existence : 0 repond ; 1 rend l'erreur unavailable ; 2 rend forbidden (service non enregistre) ; 3 s'arrete (panne)
   // Retenue : la prochaine reponse de decide ou de accountsExist (une seule) n'est rendue qu'apres release(). L'essai impose ainsi l'ordre de deux ecritures.
   var hold : Bool = false; var holding : Bool = false; var released : Bool = false;
@@ -43,7 +44,9 @@ persistent actor class RegistreFactice(admin : Principal) {
       else if (state == #active or (state == #suspended and (op == #suspendOffer or op == #safetyRead))) #ok({allowed = true; blockedBy = null; decidedAt = now; stateSeq = seq; validUntil = now + 60_000_000_000})
       else #ok({allowed = false; blockedBy = ?(if (state == #suspended) #suspended else #notOperational); decidedAt = now; stateSeq = seq; validUntil = now + 60_000_000_000});
     step(); r };
-  public func accountOf(_p : Principal) : async RResult<?Nat> { #ok(?1) };
+  // Tout appelant a le compte 1, sauf ceux que l'essai a designes (lot 2 : un pelerin distinct du vendeur).
+  public func setAccount(p : Principal, n : Nat) : async () { accounts := Array.concat(Array.filter<(Principal, Nat)>(accounts, func(x : (Principal, Nat)) : Bool { x.0 != p }), [(p, n)]) };
+  public func accountOf(p : Principal) : async RResult<?Nat> { switch (Array.find<(Principal, Nat)>(accounts, func(x : (Principal, Nat)) : Bool { x.0 == p })) { case (?x) #ok(?x.1); case null #ok(?1) } };
   public func isAdmin(p : Principal) : async RResult<Bool> { #ok(p == admin and not adminGone) };
   // Le compte 1 existe, aucun autre. Si l'essai l'a commande, le proprietaire perd son droit juste APRES cette reponse.
   public func accountsExist(ids : [Nat]) : async RResult<[Bool]> { await* retain(); exists += 1;

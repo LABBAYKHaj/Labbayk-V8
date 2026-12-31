@@ -1,0 +1,91 @@
+'use strict';
+// Service Commerce, LOT 2 : ce qui se croise PENDANT l'attente du registre. Commerce reel, REGISTRE FACTICE
+// (essais/registre-factice/RegistreFactice.mo, compile ici, jamais livre). L'ordre est IMPOSE : le registre factice retient la reponse
+// de la premiere ecriture, la seconde aboutit entierement, puis la premiere est relachee. Contre-essais demandes par ChatGPT (n° 34).
+// Identites et donnees fictives. node essais/commerce-lot2-attente.cjs [--wasm=chemin]
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
+const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/core/candid');
+const {PocketIc,PocketIcServer}=require('@dfinity/pic');
+const B=path.resolve(__dirname,'../backend');
+const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,'Commerce/build/Commerce.wasm');
+const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
+const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[])});
+const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
+const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
+const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
+const code=r=>'ok' in r?'ok':Object.keys(r.err)[0];
+const ok=r=>{if(!(r&&'ok' in r))throw new Error('preparation : '+J(r));return r.ok};
+let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
+(async()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'registre-factice-'));
+ cp.execFileSync(process.execPath,[path.join(B,'build.cjs'),'RegistreFactice',path.join(__dirname,'registre-factice/RegistreFactice.mo'),tmp],{stdio:['ignore','ignore','inherit']});
+ const server=await PocketIcServer.start();let pic;
+ try{
+  pic=await PocketIc.create(server.getUrl());await pic.setTime(t0);await pic.tick();
+  const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:path.join(tmp,'RegistreFactice.wasm'),arg:IDL.encode([IDL.Principal],[admin])});
+  const com=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:com,wasm:comW,arg:IDL.encode([IDL.Principal],[reg])});
+  const F=pic.createActor({canisterId:reg,idlFactory:facIdl});F.setPrincipal(owner);
+  const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return a};
+  const settle=async(ms=0)=>{if(ms)await pic.advanceTime(ms);for(let i=0;i<10;i++)await pic.tick()};
+  await settle();
+  // Le vendeur (chef de l'agence 1) a le compte 1 ; chaque pelerin recoit un compte distinct, pour ne jamais etre pris pour le vendeur.
+  const sA={agency:1n},k=C(chef);let np=0;
+  const pelerin=async()=>{const p=P(100+(++np));await F.setAccount(p,BigInt(100+np));return p};
+  const hot=(name,city,lat,lon)=>({name,city:{[city]:null},gps:[{latE6:lat,lonE6:lon}],declaredDistanceM:[],about:'fictif'});
+  const hM=ok(await k.createHotel(sA,'hM',hot('Hotel Essai La Mecque','makkah',21_419_000n,39_826_206n)));
+  const hD=ok(await k.createHotel(sA,'hD',hot('Hotel Essai Medine','madinah',24_470_000n,39_611_100n)));
+  ok(await k.setPaymentInfo(sA,0n,'PAIEMENT-FICTIF-70000001'));
+  const sej={kind:{omra:null},rubric:{lodging:null},tier:[],title:'Sejour Essai',about:'offre fictive',departure:[20270301],return:[20270315],depositXaf:[100_000n],
+   options:[{id:[],optionLabel:'La Mecque et Medine',hotels:[hM,hD],prices:[{beds:[2],priceXaf:500_000n,breakdown:[]}],bedsMax:[]}]};
+  const o1=ok(await k.createOffer(sA,'sej',sej));ok(await k.setPlaces(o1,hM,1n,20n));ok(await k.setPlaces(o1,hD,1n,20n));ok(await k.publishOffer(o1,1n));await settle(21_000);
+  const mine=async()=>ok(await k.sellerOffers(sA,0n,50n)).items.find(x=>x.id===o1);
+  const pl=async()=>(await mine()).places.map(l=>(l.hotel===hM?'Mecque':'Medine')+':'+l.places).join(' ');
+  const lv=async h=>(await mine()).places.find(l=>l.hotel===h).version;
+  const regler=async(m,d)=>{ok(await k.setPlaces(o1,hM,await lv(hM),m));ok(await k.setPlaces(o1,hD,await lv(hD),d))};
+  let nr=0;const demande=async(p,n=2)=>ok(await C(p).reserve('r'+(++nr),{offer:o1,option:1n,offerVersion:(await mine()).version,beds:[2],
+   travelers:Array.from({length:n},(_,i)=>({name:'Voyageur Fictif '+(i+1),gender:i%2?{woman:null}:{man:null}})),couples:0,contact:'+236 70 00 00 01',note:''}));
+  const vue=async(p,id)=>{const r=ok(await C(p).myReservation(id));return Object.keys(r.status)[0]+':v'+r.version+':signal='+(r.placeAlertAt.length?'oui':'non')+':verifier='+(r.placesCheckAt.length?'oui':'non')};
+  const champs=new Map(comIdl({IDL})._fields);
+  const envoi=async(qui,methode,args)=>{const f=champs.get(methode);const appel=await pic.submitCall({canisterId:com,sender:qui,method:methode,arg:IDL.encode(f.argTypes,args)});
+   return async()=>IDL.decode(f.retTypes,await pic.awaitCall(appel))[0]};   // envoye maintenant, lu plus tard
+  const croise=async(premiere,seconde)=>{await F.holdNext();const fin=await envoi(...premiere);let n=0;
+   do{if(++n>50)throw new Error('la premiere ecriture n a jamais atteint le registre');await pic.tick()}while(!(await F.isHolding()));
+   const s=await seconde();await F.release();return [code(await fin()),code(s)].join(',')};
+
+  // ----- 1. « Vendu » retenu, l'annulation du pelerin passe d'abord -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p);
+    test('W-1','« Vendu » en attente du registre, le pelerin annule entre-temps : la vente est refusee (perimee), l annulation tient',await croise([chef,'markSold',[id,1n,0n]],()=>C(p).cancelReservation(id,1n,'essai')),'stale,ok');
+    test('W-2','Aucune place retiree, la demande est Annulee, sans signal',[await pl(),await vue(p,id)].join(' | '),'Mecque:20 Medine:20 | cancelled:v2:signal=non:verifier=non') }
+  // ----- 2. Ordre inverse : l'annulation du vendeur retenue, « Vendu » passe d'abord -----
+  { const p=await pelerin(),id=await demande(p);
+    test('W-3','Annulation du vendeur en attente, « Vendu » aboutit entre-temps : l annulation perimee est refusee, la vente tient',await croise([chef,'cancelReservation',[id,1n,'essai']],()=>k.markSold(id,1n,0n)),'stale,ok');
+    test('W-4','Les places de la vente restent retirees (2 sur chaque hotel), rien n est rendu',[await pl(),await vue(p,id)].join(' | '),'Mecque:18 Medine:18 | sold:v2:signal=non:verifier=non') }
+  // ----- 3. « Vendu » retenu, le deuxieme hotel passe sous l'effectif -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p,3);
+    test('W-5','« Vendu » de 3 voyageurs en attente, Medine est ramene a 2 entre-temps : Complet',await croise([chef,'markSold',[id,1n,0n]],async()=>k.setPlaces(o1,hD,await lv(hD),2n)),'full,ok');
+    const a=ok(await C(p).myReservation(id)).placeAlertAt[0];
+    test('W-6','Aucun debit partiel : La Mecque garde ses 20 places ; la demande reste Reservee, meme version, avec un signal date',[await pl(),await vue(p,id)].join(' | '),'Mecque:20 Medine:2 | reserved:v1:signal=oui:verifier=non');
+    await settle(5_000);
+    test('W-7','Repetition : encore Complet, le signal garde sa premiere date (un seul signal)',[code(await k.markSold(id,1n,0n)),ok(await C(p).myReservation(id)).placeAlertAt[0]===a].join(','),'full,true');
+    ok(await C(p).cancelReservation(id,1n,'fin')) }
+  // ----- 4. Ordre inverse : la baisse des places retenue, « Vendu » passe d'abord -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p,3);const v=await lv(hD);
+    test('W-8','Baisse de Medine en attente, « Vendu » de 3 aboutit entre-temps : le reglage perime est refuse',await croise([chef,'setPlaces',[o1,hD,v,2n]],()=>k.markSold(id,1n,0n)),'stale,ok');
+    test('W-9','Le compteur est celui de la vente (17), jamais ecrase par le reglage perime',[await pl(),await vue(p,id)].join(' | '),'Mecque:17 Medine:17 | sold:v2:signal=non:verifier=non') }
+  // ----- 5. Deux annulations d'une meme vente : une seule restitution -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p);ok(await k.markSold(id,1n,0n));
+    test('W-10','Temoin : la vente a retire 2 places sur chaque hotel',await pl(),'Mecque:18 Medine:18');
+    test('W-11','Annulation du vendeur en attente, celle du pelerin aboutit entre-temps : une seule est acceptee',await croise([chef,'cancelReservation',[id,2n,'vendeur']],()=>C(p).cancelReservation(id,2n,'pelerin')),'stale,ok');
+    test('W-12','Les places sont rendues UNE fois (20, pas 22)',[await pl(),await vue(p,id)].join(' | '),'Mecque:20 Medine:20 | cancelled:v3:signal=non:verifier=non');
+    test('W-13','Troisieme annulation, apres coup : refusee, compteurs inchanges',[code(await k.cancelReservation(id,3n,'encore')),await pl()].join(' | '),'invalid | Mecque:20 Medine:20') }
+  // ----- 6. Deux « Vendu » de la meme demande : un seul debit -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p);
+    test('W-14','Deux « Vendu » de la meme demande, le premier en attente : un seul reussit',await croise([chef,'markSold',[id,1n,0n]],()=>k.markSold(id,1n,0n)),'stale,ok');
+    test('W-15','Un seul debit (18, pas 16)',await pl(),'Mecque:18 Medine:18') }
+  // ----- 7. « Vendu » retenu, l'offre est retiree de la vente entre-temps -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p);
+    test('W-16','« Vendu » en attente, l offre est suspendue entre-temps : pas de vente',await croise([chef,'markSold',[id,1n,0n]],async()=>k.suspendOffer(o1,(await mine()).version)),'invalid,ok');
+    test('W-17','Aucun debit, la demande reste Reservee',[await pl(),await vue(p,id)].join(' | '),'Mecque:20 Medine:20 | reserved:v1:signal=non:verifier=non') }
+  console.log(`\nTOTAL ${pass+fail} — reussis ${pass}, echecs ${fail}`);process.exitCode=fail?1:0;
+ }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exit(1)});

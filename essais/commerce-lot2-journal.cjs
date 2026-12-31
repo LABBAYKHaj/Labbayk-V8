@@ -8,7 +8,8 @@ const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/cor
 const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const fsJ=require('node:fs'),osJ=require('node:os'),cpJ=require('node:child_process');
-const srcJ=fsJ.readFileSync(path.join(B,'Commerce/src/Commerce.mo'),'utf8');if(srcJ.split('transient let MAX_EVENTS : Nat = 20_000;').length!==2)throw new Error('constante du journal introuvable');
+// --src=chemin : rejouer sur une autre source du service (copie fautive de commerce-lot2-fautif.cjs).
+const srcJ=fsJ.readFileSync(process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'Commerce/src/Commerce.mo'),'utf8');if(srcJ.split('transient let MAX_EVENTS : Nat = 20_000;').length!==2)throw new Error('constante du journal introuvable');
 const tmpJ=fsJ.mkdtempSync(path.join(osJ.tmpdir(),'commerce-journal-'));fsJ.writeFileSync(path.join(tmpJ,'Commerce.mo'),srcJ.replace('transient let MAX_EVENTS : Nat = 20_000;','transient let MAX_EVENTS : Nat = 150;'));
 cpJ.execFileSync(process.execPath,[path.join(B,'build.cjs'),'Commerce',path.join(tmpJ,'Commerce.mo'),tmpJ],{encoding:'utf8'});
 const regW=path.join(B,'Entreprise/build/Entreprise.wasm'),comW=path.join(tmpJ,'Commerce.wasm');
