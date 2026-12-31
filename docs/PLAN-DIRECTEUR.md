@@ -72,7 +72,7 @@ Une seule tranche ouverte à la fois. Serveur et écrans avancent ensemble. L'in
 | Tranche | Contenu | Preuve attendue |
 |---|---|---|
 | **1. Compte et agence** | Deux agences fictives. Créer, affecter, retirer, remplacer. Accueil mobile. Première aide de l'assistant | Un ancien chef perd tout accès, même si une confirmation se perd |
-| **2. Offre et réservation** | **V1.7 :** nouveau service Commerce appuyé sur le registre ; P2.1 reste une source d'idées et d'essais, il n'est pas modifié. Trois lots : vendeurs, hôtels et offres ; réservation ; suivi, prestataires et signalement. Inscription du public par numéro, réglage « Visite libre » | **V1.7 :** un second appui sur « Vendu » ne retire pas deux fois les places ; une réponse perdue ne double rien ; une agence ne lit ni ne modifie rien d'une autre ; visite libre fermée : aucune offre lisible sans compte |
+| **2. Offre et réservation** | **V1.7 :** nouveau service Commerce appuyé sur le registre ; P2.1 reste une source d'idées et d'essais, il n'est pas modifié. Trois lots : vendeurs, hôtels et offres ; réservation ; suivi, prestataires et signalement. Inscription du public par numéro, réglage « Visite libre » | **V1.7 :** une place restante, deux « Vendu » simultanés d'une place : un seul réussit ; un second appui sur « Vendu » ne retire pas deux fois les places ; une réponse perdue ne double rien ; une agence ne lit ni ne modifie rien d'une autre ; visite libre fermée : aucune offre lisible sans compte |
 | **3. Voyage et dossier minimal** | Voyageurs, références et états rattachés au voyage permanent. Report et annulation. Aucune pièce réelle | Un report conserve membres et historique |
 | **4. Messagerie** | Fil privé pèlerin–agence, groupe par voyage, transmission volontaire au support. Texte, plus vocaux et photos dans les groupes selon 3.1 | Séparation des départs ; retrait d'un droit pendant une réponse ; coupure de réseau |
 | **5. Parcours complet** | Départ, retour, assistance, export puis restauration | Tout fonctionne sur deux téléphones, dans un environnement d'essai isolé |
@@ -88,7 +88,7 @@ Section relue par ChatGPT le 28 décembre 2026 : avis favorable, trois réserves
 | Sujet | Décision |
 |---|---|
 | Agence vers son groupe | Vocaux et photos |
-| Pèlerin dans son groupe | Vocaux seulement, au plus 10 par pèlerin et par jour |
+| Pèlerin dans son groupe | Vocaux seulement, au plus 10 par pèlerin et par jour. **Remplacé en V1.7 (A8) : l'audio est réservé aux agences et aux prestataires** |
 | Audience | Tout message d'un groupe est entendu et vu par tous ses membres |
 | Durée d'un vocal | Une minute au plus |
 | Conservation | 30 jours pour les vocaux, puis effacement |
@@ -137,7 +137,7 @@ Le registre existant reste l'annexe de référence et n'est pas réécrit. Chaqu
 | Famille du registre | Points | Place dans le plan |
 |---|---|---|
 | Entreprise et gouvernance | 001–014 | Tranche 1. Le point 012 (activation par agence) reste reporté |
-| Catalogue | 015–032 | Tranche 2 pour l'essentiel. Avis, promotions, vitrines : plus tard |
+| Catalogue | 015–032 | Tranche 2 pour l'essentiel. **V1.7 :** avis au lot 3 de la tranche 2. Promotions, vitrines : plus tard |
 | Dossiers pèlerins | 033–047 | Tranche 3. Pièces réelles et coffre (045–047) : plus tard |
 | Gestion | 048–057 | Tableau de bord et tâches : tranches 3 et 5. Comptabilité, factures, paie (055–057) : hors périmètre, voir 5.3 |
 | Abonnements | 058–064 | Plus tard |
@@ -228,8 +228,8 @@ Le détail et les mots du propriétaire sont dans l'annexe, A7 à A12. En résum
 | Tranche 1 | Clôturée par le propriétaire le 31 décembre 2026 à 00 h 32 | |
 | Périmètre de la version | Huit éléments de gestion pour l'agence ; Hajj réservé aux agences agréées ; Omra pour toute agence active ; prestataires agréés (visa, hébergement, billet) ; aucun argent par Labbayk | Précise la tranche 2 et la tranche 3 |
 | Accès | Chacun regarde ; il faut être inscrit pour réserver, écrire, noter et utiliser l'assistant. Réglage « Visite libre » du propriétaire | Complète A6 |
-| Inscription | Numéro de téléphone et code par SMS ou WhatsApp, simulé au pilote ; faite pendant la première réservation | Précise A5 ; la confirmation par agence est fermée par réglage |
-| Réservation | Trois états : Réservé, Vendu, Annulé. Un nombre de places par hôtel d'une offre, réglé par l'agence. Bon de réservation puis confirmation, en PDF. « J'ai payé » et photo de preuve facultatifs | Remplace « une place, deux acceptations simultanées, un seul succès » |
+| Inscription | Numéro de téléphone et code par SMS ou WhatsApp, simulé au pilote ; possible à tout moment, et proposée dans le parcours de la première réservation | Précise A5 ; la confirmation par agence est fermée par réglage |
+| Réservation | Trois états : Réservé, Vendu, Annulé. Un nombre de places par hôtel d'une offre, réglé par l'agence. Bon de réservation puis confirmation, en PDF. « J'ai payé » et photo de preuve facultatifs | L'essai de la dernière place se fait désormais au moment de « Vendu » : deux demandes « Réservé » peuvent coexister, une seule vente réussit |
 | Messagerie | Un inscrit écrit à une agence avant de réserver, et à un prestataire. Aucun message direct entre pèlerins. Audio réservé aux agences et prestataires | Modifie D3 sur un point : le fil avec l'agence s'ouvre avant la réservation |
 | Avis | Notes et commentaires publics, réservés aux clients ayant réservé ; signalement ; masquage par le propriétaire | Nouveau |
 | Sécurité | Revue de sécurité croisée à chaque tranche, constats classés, corrections prouvées. Codes à 8 signes conservés pour le pilote. Délai de 24 h sur les changements de secours : avant la production | Ajoute le point 8 de la méthode |

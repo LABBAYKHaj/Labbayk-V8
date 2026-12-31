@@ -160,8 +160,8 @@ Trois niveaux : **non confirmé** (inscription libre) ; **confirmé** (par une a
 **Règle générale, qui s'applique à toutes les tranches.**
 
 1. **Tout reste faisable et optionnel.** Les possibilités discutées (messages avant réservation, code WhatsApp, niveaux de confirmation, médias, limites) sont des options que le propriétaire active, désactive ou ajuste. Aucune n'est figée dans le code.
-2. **Le visiteur libre voit le maximum d'informations**, sans inscription : offres, agences, achats groupés, règles par pays, pages d'information.
-3. **Le visiteur libre peut utiliser l'assistant.**
+2. **Le visiteur libre voit le maximum d'informations** (sauf si le propriétaire ferme la visite libre : A10), sans inscription : offres, agences, achats groupés, règles par pays, pages d'information.
+3. **Le visiteur libre peut utiliser l'assistant.** *Remplacé le 31 décembre 2026 (A8) : l'assistant est réservé aux inscrits ; le réglage existant le ferme aux visiteurs.*
 4. **L'assistant a les outils nécessaires** pour guider les nouveaux venus, les aider à s'inscrire, puis aider les inscrits à faire le reste.
 5. **Simplicité pour l'usager** : c'est la règle qui l'emporte en cas de doute.
 6. **Souplesse des ajustements** : le propriétaire règle la plateforme sans nouvelle version.
@@ -185,11 +185,11 @@ Trois niveaux : **non confirmé** (inscription libre) ; **confirmé** (par une a
 
 - **Gestion pour l'agence, huit éléments** : offre avec options d'hébergement ; places ; suivi de l'acompte et du solde, sans paiement réel ; fiche du voyageur ; état des pièces ; répartition des chambres ; liste de contrôle ; tableau de bord. Le moyen de paiement de l'agence est affiché.
 - **Hajj** : seulement par les agences agréées par l'autorité, marquées par le propriétaire. Forfait complet, détaillé pour information, ordinaire ou VIP. Hôtels par paires La Mecque et Médine ; le pèlerin choisit la paire ; l'agence répartit les chambres et indique le nombre de lits au plus par chambre.
-- **Omra** : par toute agence aux documents valides. Forfait ou par rubrique (billet, hébergement, visa, transport). Hébergement facultatif ; le pèlerin choisit l'hôtel et indique le type de chambre souhaité, de 2 à 8 lits.
+- **Omra** : par toute agence aux documents valides. Forfait ou par rubrique (billet, hébergement, visa, transport). **Le forfait affiche le montant de chaque rubrique.** Hébergement facultatif ; le pèlerin choisit l'hôtel et le type de chambre, de 2 à 8 lits ; **le prix par personne dépend du type de chambre**.
 - **Hôtel** : fiche avec position GPS ; distance calculée par la plateforme, sinon distance déclarée et signalée comme telle.
 - **Hommes et femmes séparés ; couples mariés en chambre de 2.** Le pèlerin indique homme, femme ou couple. L'agence attribue chambre et lit.
 - **Prestataires agréés par Labbayk** (visa, hébergement, billet ; pas le transport) : un compte par prestataire, sans équipe. Labbayk est garant du sérieux et du recours ; le paiement va directement au prestataire.
-- **Labbayk Travel** est une agence comme les autres, sans Hajj, et ne voit les données d'aucune autre agence.
+- **Labbayk Travel** est une agence comme les autres, sans Hajj. Elle a le même accès au catalogue public que les autres. Elle ne voit les données privées d'aucune autre agence, et aucune autre ne voit les siennes.
 - **Paiement par Labbayk avec commission** : version Pro, plus tard (activité réglementée, partenaire agréé, avocat).
 - **Étape « passage à l'échelle »** après le pilote : charge, coût, langues et pays, secours, droit, assistance. Objectif du propriétaire : jusqu'à un à deux millions d'utilisateurs.
 
@@ -229,15 +229,19 @@ Texte complet dans le ticket n° 22. Retenu, hors réservation (voir A12) :
 
 ## A12 — Règle de réservation simplifiée (31 décembre 2026, 14 h 17 à 14 h 35, « Oui publie »)
 
-Remplace la retenue de 2 heures décidée à 13 h 11 le même jour.
+Remplace la retenue de 2 heures décidée à 13 h 11 le même jour, ainsi que les points 9 et 10 et le comptage du point 13 du paquet de 13 h 13 (A11). Aucune retenue, aucune échéance, aucune suppression ni validation automatique.
 
-1. Le pèlerin réserve ; s'il est nouveau, il s'inscrit dans le même parcours.
-2. La demande est à l'état **Réservé**. La plateforme dépose dans sa boîte un **bon de réservation** en PDF, avec les moyens de paiement acceptés par l'agence.
-3. Il paie l'agence directement. Il peut, sans obligation, appuyer sur « J'ai payé » et joindre une photo de la preuve : la plateforme est garante en cas de réclamation.
+1. Le pèlerin réserve ; s'il est nouveau, il s'inscrit dans le même parcours. L'inscription reste possible à tout autre moment (pour écrire, utiliser l'aide, ou voir le catalogue si la visite est fermée). Une réservation garde un responsable et la liste des voyageurs.
+2. La demande est à l'état **Réservé**. La plateforme dépose dans sa boîte un **bon de réservation** en PDF : agence, offre, hôtels éventuels, voyageurs, montant, moyens de paiement acceptés par l'agence.
+3. Il paie l'agence directement ; l'acompte fixé par l'agence suffit. Il peut ne rien déclarer, appuyer sur « J'ai payé » sans photo, ou joindre une seule photo réduite par son téléphone. La photo est lisible par lui, par l'agence concernée, et par le propriétaire seulement en cas de réclamation. La déclaration ne change ni l'état ni les places : l'agence peut marquer « Vendu » sans elle.
 4. L'agence appuie sur **Vendu** : les places diminuent du nombre de voyageurs ; le pèlerin reçoit la **confirmation de réservation** en PDF.
-5. L'agence ou le pèlerin peut **annuler**. À zéro place : « Complet ».
+5. L'agence ou le pèlerin peut **annuler**, avec un motif écrit. Annuler une demande « Réservé » ne rend aucune place ; annuler une vente rend une seule fois les places retirées. À zéro place : « Complet ».
 
-**Places** : un seul nombre par hôtel d'une offre, que l'agence augmente ou diminue elle-même, car elle vend aussi hors plateforme. L'agence répond de ses places ; la plateforme ne garantit pas contre une double vente. Pas de comptage par type de chambre ni par catégorie : homme, femme, couple et type de chambre souhaité sont des informations.
+**Dernière place** : deux demandes « Réservé » peuvent coexister. Avec une place restante et deux « Vendu » simultanés, une seule vente réussit. L'agence reste responsable de ses ventes hors plateforme.
+
+**En attente de la décision du propriétaire** : à partir de quel état s'ouvrent les droits de client et le droit de noter (proposition : « Vendu ») ; qui tient les moyens de paiement du bon (proposition : l'agence seule).
+
+**Places** : un seul nombre par hôtel d'une offre, que l'agence augmente ou diminue elle-même, car elle vend aussi hors plateforme. Pour une paire d'hôtels, chaque hôtel a son nombre. Une prestation sans hôtel n'a aucun compteur. L'agence répond de ses places ; la plateforme ne garantit pas contre une double vente. Pas de comptage par type de chambre ni par catégorie : homme, femme, couple et type de chambre souhaité sont des informations.
 
 **Paiement fait, plus de place** (décision du 31 décembre 2026, 15 h 00) : la réservation reste « Réservé » ; les deux parties sont prévenues en privé ; l'agence propose une autre option ou rembourse elle-même. La plateforme ne rembourse rien et ne promet aucun remboursement automatique ; le pèlerin garde son recours auprès du propriétaire. Aucun passage à « Vendu » sans places suffisantes.
 
