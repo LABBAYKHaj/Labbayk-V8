@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4grLxYkvvrp+DX/MQFxa2cGmens7LR7bpSSd315Q68w='; script-src 'sha256-cZ9qG7bGARPnfDGMKJgxcKbAAXDkMMFTF/Di7BEZQdQ='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4grLxYkvvrp+DX/MQFxa2cGmens7LR7bpSSd315Q68w='; script-src 'sha256-LjJ0Sw9z0hd+Tc45RzZ/pM2ztbc3LHx8D1lPs5ZvW3U='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -86,7 +86,8 @@ const day=d=>{if(!d)return [];const [y,m,j]=d.split("-").map(Number);return [y*1
 // L'horloge du service et la réponse à hello() sont simulées. validUntil est en ns.
 // Dans le LAB, le service fictif et la page ont la même origine fixe.
 // Un réglage de l'heure du téléphone ne doit ni prolonger ni écourter le délai.
-const nowNs=()=>BigInt(Math.floor(performance.timeOrigin+performance.now()))*1000000n;
+// L’horloge de test initialise son origine lors du premier appel à now().
+const nowNs=()=>BigInt(Math.floor(performance.now()+performance.timeOrigin))*1000000n;
 const known=new Map();
 let session=null, wakeup=null;
 function helloReply(){

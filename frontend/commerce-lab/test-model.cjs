@@ -54,6 +54,19 @@ test('Offre bloquée figée et retrait minimal sur une agence suspendue',()=>{
  assert.doesNotMatch(run('offers()'),/Forfait|Hôtel Azur|Les deux villes|Gérer les places/);
  assert.match(run('offers()'),/Retirer/);run('agency(1).active=true');
 });
+test('Horloge initialisée au premier now(), échéance stable dès la première lecture',()=>{
+ const previous=context.performance, reads=[];
+ let origin=-1;
+ context.performance={
+  get timeOrigin(){reads.push('timeOrigin');return origin},
+  now(){reads.push('now');origin=1798718400000;return 5}
+ };
+ try{
+  assert.equal(run('nowNs()'),1798718400005000000n);
+  assert.equal(run('nowNs()'),1798718400005000000n);
+  assert.deepEqual(reads,['now','timeOrigin','now','timeOrigin']);
+ }finally{context.performance=previous}
+});
 test('Première lecture après hello, rappel avant échéance, limite exacte à 60 s',()=>{
  run(`role="member";known.clear();session=null;model.settings.browse=false;model.settings.prices=false;
  let time=100000, timer, delay, calls=0;
