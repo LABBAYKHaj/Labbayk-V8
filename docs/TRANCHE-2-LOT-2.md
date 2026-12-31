@@ -34,11 +34,11 @@ Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session d
 10. **Contact** : le numéro donné par le pèlerin est visible du vendeur concerné et de lui seul.
 11. **Filtre d'entrée** étendu aux nouvelles écritures ; plafonds par compte pour éviter l'encombrement.
 
-## Règles visibles soumises au propriétaire le 31 décembre 2026
+## Règles visibles décidées par le propriétaire le 31 décembre 2026 à 23 h 07 (« Oui a tout »)
 
 - Prix figé à la réservation : le bon et la vente gardent le prix du moment de la demande, même si l'agence change ensuite son tarif.
 - Pas de modification d'une demande : on annule et on refait.
-- Cinq demandes « Réservé » au plus par personne en même temps.
+- Cinq demandes « Réservé » au plus par personne en même temps ; nombre réglable par le propriétaire.
 
 ## Questions pour ChatGPT
 
