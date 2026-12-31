@@ -114,8 +114,8 @@ persistent actor class Commerce(registry : Principal) {
 
   // ======================= Etat =======================
   type Photo = {mime : Text; data : Blob};
-  type SellerRow = {name : Text; paymentInfo : Text; version : Version; hajjApproved : Bool; hajjVersion : Version; active : Bool};
-  type KeyRow = {digest : Blob; id : Nat};
+  type SellerRow = {paymentInfo : Text; version : Version; hajjApproved : Bool; hajjVersion : Version};
+  type KeyRow = {content : Blob; id : Nat};   // content : le contenu encode en Candid, compare octet pour octet (ce n'est pas une empreinte)
   type Event = {at : Time; who : Principal; what : Text; subject : Nat};
   var nextHotel : Nat = 1; var changeSeq : Nat = 0;
   let hotels = Map.empty<Nat, Hotel>();
@@ -126,7 +126,7 @@ persistent actor class Commerce(registry : Principal) {
   let settingRows = Map.empty<Text, {value : Nat; version : Version}>();
   // Ligne de places par (offre, hotel). cited = faux : l'hotel n'est plus cite par l'offre ; la ligne est gardee pour que sa version ne recule jamais.
   type Line = {hotel : HotelId; places : Nat; version : Version; updatedAt : Time; cited : Bool};
-  type OfferRow = {id : OfferId; seller : Seller; version : Version; status : OfferStatus; before : ?OfferStatus; kind : Kind; rubric : Rubric; tier : ?Tier;
+  type OfferRow = {id : OfferId; seller : Seller; version : Version; status : OfferStatus; kind : Kind; rubric : Rubric; tier : ?Tier;
     title : Text; about : Text; departure : ?Day; return_ : ?Day; depositXaf : ?Nat; options : [Option]; lines : [Line]; nextOption : Nat;
     blockedReason : ?Text; createdAt : Time; updatedAt : Time};
   var nextOffer : Nat = 1;
@@ -151,7 +151,9 @@ persistent actor class Commerce(registry : Principal) {
     ("options.max", 1, 20, 8),                   // options par offre
     ("offers.perSeller", 1, 5_000, 200),
     ("hotels.perSeller", 1, 2_000, 100),
-    ("places.max", 1, 1_000_000, 10_000),        // plus grand nombre de places accepte pour un hotel d'une offre
+    ("places.max", 1, 1_000_000, 10_000),
+    ("photoBytes.perSeller", 1_000_000, 2_000_000_000, 30_000_000),   // poids total des photos d'un vendeur
+    ("photoBytes.total", 1_000_000, 20_000_000_000, 500_000_000),     // poids total des photos du service        // plus grand nombre de places accepte pour un hotel d'une offre
   ];
   func settingDef(k : Text) : ?(Text, Nat, Nat, Nat) { Array.find(SETTINGS, func(s : (Text, Nat, Nat, Nat)) : Bool { s.0 == k }) };
   func setting(k : Text) : Nat { switch (Map.get(settingRows, Text.compare, k)) { case (?r) r.value; case null { switch (settingDef(k)) { case (?d) d.3; case null 0 } } } };
@@ -159,7 +161,7 @@ persistent actor class Commerce(registry : Principal) {
   func anon(p : Principal) : Bool { Principal.isAnonymous(p) };
   func okText(t : Text, max : Nat) : Bool { t.size() > 0 and t.size() <= max };
   func sellerKey(s : Seller) : Text { switch s { case (#agency a) "a" # Nat.toText(a); case (#provider p) "p" # Nat.toText(p) } };
-  func sellerRow(s : Seller) : SellerRow { switch (Map.get(sellers, Text.compare, sellerKey(s))) { case (?r) r; case null ({name = ""; paymentInfo = ""; version = 0; hajjApproved = false; hajjVersion = 0; active = true}) } };
+  func sellerRow(s : Seller) : SellerRow { switch (Map.get(sellers, Text.compare, sellerKey(s))) { case (?r) r; case null ({paymentInfo = ""; version = 0; hajjApproved = false; hajjVersion = 0}) } };
   func page<T>(xs : [T], offset : Nat, limit : Nat) : [T] { let n = xs.size(); if (offset >= n) return []; let l = if (limit == 0 or limit > PAGE_MAX) PAGE_MAX else limit; let end = if (offset + l > n) n else offset + l; Array.tabulate<T>(end - offset, func(i : Nat) : T { xs[offset + i] }) };
 
   // ======================= Controles aupres du registre : jamais d'identite recue en argument =======================
@@ -173,16 +175,16 @@ persistent actor class Commerce(registry : Principal) {
     try {
       switch s {
         case (#agency a) { switch (await reg.decide(a, caller, op)) {
-            case (#ok d) { if (d.allowed and d.validUntil >= Time.now()) null else { switch (d.blockedBy) { case (?e) ?mapErr(e); case null ?#forbidden } } };
+            case (#ok d) { if (d.allowed and d.validUntil > Time.now()) null else { switch (d.blockedBy) { case (?e) ?mapErr(e); case null ?#forbidden } } };
             case (#err e) ?mapErr(e) } };
         case (#provider p) { switch (await reg.accountOf(caller)) {
             case (#ok (?acc)) { if (acc != p) return ?#forbidden; switch (Map.get(providerRows, Nat.compare, p)) { case (?row) { if (row.active or op == #suspendOffer or op == #safetyRead) null else ?#suspended }; case null ?#forbidden } };
             case (#ok null) ?#forbidden; case (#err e) ?mapErr(e) } } }
     } catch (_) { registryFailures += 1; ?#registry } };
   // Rejeu : meme vendeur, meme operation, meme cle, meme contenu -> meme numero ; contenu different -> conflit.
-  func replay(s : Seller, op : Text, key : Text, digest : Blob) : {#fresh; #same : Nat; #conflict} {
-    switch (Map.get(keys, Text.compare, sellerKey(s) # "/" # op # "/" # key)) { case (?k) { if (k.digest == digest) #same(k.id) else #conflict }; case null #fresh } };
-  func remember(s : Seller, op : Text, key : Text, digest : Blob, id : Nat) { Map.add(keys, Text.compare, sellerKey(s) # "/" # op # "/" # key, {digest; id}) };
+  func replay(s : Seller, op : Text, key : Text, content : Blob) : {#fresh; #same : Nat; #conflict} {
+    switch (Map.get(keys, Text.compare, sellerKey(s) # "/" # op # "/" # key)) { case (?k) { if (k.content == content) #same(k.id) else #conflict }; case null #fresh } };
+  func remember(s : Seller, op : Text, key : Text, content : Blob, id : Nat) { Map.add(keys, Text.compare, sellerKey(s) # "/" # op # "/" # key, {content; id}) };
 
   // ======================= Distance jusqu'a la mosquee de la ville =======================
   transient let PI : Float = 3.141592653589793;
@@ -191,7 +193,8 @@ persistent actor class Commerce(registry : Principal) {
     let (lat0, lon0) : (Int, Int) = switch city { case (#makkah) (21_422_487, 39_826_206); case (#madinah) (24_467_200, 39_611_100) };
     let dLat = rad(g.latE6 - lat0); let dLon = rad(g.lonE6 - lon0);
     let a = Float.sin(dLat / 2.0) ** 2.0 + Float.cos(rad(lat0)) * Float.cos(rad(g.latE6)) * Float.sin(dLon / 2.0) ** 2.0;
-    let m = 6_371_000.0 * 2.0 * Float.arctan2(Float.sqrt(a), Float.sqrt(1.0 - a));
+    let c = if (a < 0.0) 0.0 else if (a > 1.0) 1.0 else a;   // l'arrondi ne doit jamais donner une racine negative
+    let m = 6_371_000.0 * 2.0 * Float.arctan2(Float.sqrt(c), Float.sqrt(1.0 - c));   // a vol d'oiseau, pas une distance par la route
     Int.abs(Float.toInt(Float.nearest(m))) };
   func checkHotel(i : HotelInput) : ?Error {
     if (not okText(i.name, 120)) return ?#invalid("name"); if (i.about.size() > 1000) return ?#invalid("about");
@@ -200,6 +203,15 @@ persistent actor class Commerce(registry : Principal) {
   func shape(id : Nat, seller : Seller, version : Version, i : HotelInput, nPhotos : Nat, active : Bool) : Hotel {
     let (distanceM, distanceComputed) : (?Nat, Bool) = switch (i.gps) { case (?g) (?distanceTo(i.city, g), true); case null (i.declaredDistanceM, false) };
     {id; seller; version; name = i.name; city = i.city; gps = i.gps; distanceM; distanceComputed; about = i.about; photos = nPhotos; active; updatedAt = Time.now()} };
+  // Premiers octets du fichier : ils doivent correspondre au type annonce. Ce n'est PAS un decodage de l'image.
+  func looksLike(mime : Text, data : Blob) : Bool {
+    var b : [Nat8] = []; label head for (x in data.vals()) { b := Array.concat(b, [x]); if (b.size() == 12) break head };
+    let at = func(i : Nat, v : Nat8) : Bool { i < b.size() and b[i] == v };
+    if (mime == "image/jpeg") at(0, 0xFF) and at(1, 0xD8) and at(2, 0xFF)
+    else if (mime == "image/png") at(0, 0x89) and at(1, 0x50) and at(2, 0x4E) and at(3, 0x47) and at(4, 0x0D) and at(5, 0x0A) and at(6, 0x1A) and at(7, 0x0A)
+    else if (mime == "image/webp") at(0, 0x52) and at(1, 0x49) and at(2, 0x46) and at(3, 0x46) and at(8, 0x57) and at(9, 0x45) and at(10, 0x42) and at(11, 0x50)
+    else false };
+  func photoBytesOf(s : Seller) : Nat { var n = 0; for (h in hotelsOf(s).vals()) { switch (Map.get(photos, Nat.compare, h.id)) { case (?ps) { for (p in ps.vals()) n += p.data.size() }; case null {} } }; n };
   func hotelsOf(s : Seller) : [Hotel] { Array.filter(Iter.toArray(Map.values(hotels)), func(h : Hotel) : Bool { h.seller == s }) };
 
 
@@ -254,7 +266,7 @@ persistent actor class Commerce(registry : Principal) {
       if (c == l.cited) l else if (c) ({l with places = 0; version = l.version + 1; updatedAt = now; cited = true}) else ({l with cited = false}) });
     let fresh = Array.filterMap<HotelId, Line>(ids, func(h : HotelId) : ?Line { if (Array.any(old, func(l : Line) : Bool { l.hotel == h })) null else ?{hotel = h; places = 0; version = 1; updatedAt = now; cited = true} });
     Array.concat(kept, fresh) };
-  // Regles de publication (principe 7 du contrat). Verifiees a la publication, a la reprise, au deblocage et a toute modification d'une offre publiee.
+  // Regles de publication (principe 7 du contrat). Verifiees a la publication, a la reprise et a toute modification d'une offre publiee.
   func publishable(r : OfferRow) : ?Error {
     switch (r.seller) {
       case (#agency _) { if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return ?#hajjNotApproved };
@@ -265,7 +277,8 @@ persistent actor class Commerce(registry : Principal) {
     if (r.rubric == #package and (r.departure == null or r.return_ == null)) return ?#invalid("dates");
     var low : Nat = AMOUNT_MAX;
     for (o in r.options.vals()) {
-      if (o.prices.size() == 0) return ?#invalid("prices"); for (pr in o.prices.vals()) { if (pr.priceXaf < low) low := pr.priceXaf };
+      if (o.prices.size() == 0) return ?#invalid("prices");
+      for (pr in o.prices.vals()) { if (pr.priceXaf < low) low := pr.priceXaf; if (r.kind == #omra and r.rubric == #package and pr.breakdown.size() == 0) return ?#invalid("breakdown") };   // forfait Omra : le montant de chaque rubrique
       if (r.kind == #hajj and o.hotels.size() != 2) return ?#invalid("hotels");   // une paire La Mecque et Medine par option (deux villes : controle de forme)
       if (r.rubric == #lodging and o.hotels.size() == 0) return ?#invalid("hotels");
       for (h in o.hotels.vals()) { let ?x = Map.get(hotels, Nat.compare, h) else return ?#invalid("hotel"); if (not x.active) return ?#invalid("hotel") } };
@@ -333,7 +346,11 @@ persistent actor class Commerce(registry : Principal) {
   func hotelPublic(hotel : HotelId) : Bool { cites(hotel, func(r : OfferRow) : Bool { visible(r) != null }) };
   // ======================= Plateforme =======================
   public shared ({caller}) func setHajjApproved(agency : AgencyId, expected : Version, approved : Bool) : async Result<Version> {
-    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    if (anon(caller)) return #err(#unauthenticated);
+    let exists : Bool = try { let fa = reg.isAdmin(caller); let fb = reg.agenciesBrief([agency]); let ra = await fa; let rb = await fb;
+      switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden); case (#err e) return #err(mapErr(e)) };
+      switch rb { case (#ok x) x.items.size() == 1; case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) };
+    if (not exists) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
     let s = #agency agency; let r = sellerRow(s); if (r.hajjVersion != expected) return #err(#stale);
     let n = {r with hajjApproved = approved; hajjVersion = r.hajjVersion + 1}; Map.add(sellers, Text.compare, sellerKey(s), n); changeSeq += 1;
     log(caller, if (approved) "hajj.approved" else "hajj.withdrawn", agency); #ok(n.hajjVersion) };
@@ -342,6 +359,7 @@ persistent actor class Commerce(registry : Principal) {
     if (not okText(name, 120)) return #err(#invalid("name")); if (rubrics.size() == 0 or rubrics.size() > 3) return #err(#invalid("rubrics"));
     // Decision du proprietaire : visa, hebergement, billet ; ni forfait ni transport par un prestataire.
     if (Array.any(rubrics, func(r : Rubric) : Bool { r == #transport or r == #package })) return #err(#invalid("rubrics"));
+    var ri = 0; while (ri < rubrics.size()) { var rj = 0; while (rj < ri) { if (rubrics[rj] == rubrics[ri]) return #err(#invalid("rubrics")); rj += 1 }; ri += 1 };
     let cur : Version = switch (Map.get(providerRows, Nat.compare, account)) { case (?p) p.version; case null 0 }; if (cur != expected) return #err(#stale);
     let n : Provider = {account; name; rubrics; active; version = cur + 1}; Map.add(providerRows, Nat.compare, account, n); changeSeq += 1;
     log(caller, "provider.set", account); #ok(n.version) };
@@ -351,14 +369,13 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);
     if (r.status == #blocked) return #err(#invalid("status"));
-    #ok(put({r with status = #blocked; before = ?r.status; blockedReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.blocked")) };
-  // Deblocage : l'offre retrouve son etat d'avant. Si elle etait publiee et ne remplit plus les regles de publication, elle revient « suspendue ».
+    #ok(put({r with status = #blocked; blockedReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.blocked")) };
+  // Deblocage (regle du proprietaire, 31 decembre 2026, 17 h 16) : l'offre repasse en BROUILLON. Le vendeur corrige, puis republie lui-meme.
   public shared ({caller}) func unblockOffer(offer : OfferId, expected : Version) : async Result<Version> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);
     if (r.status != #blocked) return #err(#invalid("status"));
-    let back : OfferStatus = switch (r.before) { case (?#published) { if (publishable(r) == null) #published else #suspended }; case (?s) s; case null #suspended };
-    #ok(put({r with status = back; before = null; blockedReason = null; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.unblocked")) };
+    #ok(put({r with status = #draft; blockedReason = null; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.unblocked")) };
   public shared ({caller}) func setSetting(key : Text, expected : Version, value : Nat) : async Result<Version> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?d = settingDef(key) else return #err(#notFound); if (value < d.1 or value > d.2) return #err(#invalid("value"));
@@ -383,24 +400,26 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asSeller(caller, seller, #manageTeam)) { case (?e) return #err(e); case null {} };
     if (paymentInfo.size() > 500) return #err(#invalid("paymentInfo")); let r = sellerRow(seller); if (r.version != expected) return #err(#stale);
     let n = {r with paymentInfo; version = r.version + 1}; Map.add(sellers, Text.compare, sellerKey(seller), n); changeSeq += 1;
-    log(caller, "seller.paymentInfo", n.version); #ok(n.version) };
+    log(caller, "seller.paymentInfo." # sellerKey(seller), n.version); #ok(n.version) };   // journal : quel vendeur, quelle version, par qui ; jamais le texte
   public shared ({caller}) func createHotel(seller : Seller, key : Text, input : HotelInput) : async Result<HotelId> {
     if (not okText(key, 64)) return #err(#invalid("key")); switch (checkHotel(input)) { case (?e) return #err(e); case null {} };
     switch (await* asSeller(caller, seller, #createDraft)) { case (?e) return #err(e); case null {} };
-    let digest = to_candid (input);
-    switch (replay(seller, "hotel", key, digest)) { case (#same id) return #ok(id); case (#conflict) return #err(#conflict); case (#fresh) {} };
+    // Un prestataire ne prepare des hotels que s'il est agree pour l'hebergement.
+    switch seller { case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#forbidden); if (not Array.any(x.rubrics, func(q : Rubric) : Bool { q == #lodging })) return #err(#forbidden) }; case _ {} };
+    let content = to_candid (input);
+    switch (replay(seller, "hotel", key, content)) { case (#same id) return #ok(id); case (#conflict) return #err(#conflict); case (#fresh) {} };
     if (hotelsOf(seller).size() >= setting("hotels.perSeller")) return #err(#limit);
-    let id = nextHotel; nextHotel += 1; Map.add(hotels, Nat.compare, id, shape(id, seller, 1, input, 0, true)); remember(seller, "hotel", key, digest, id); changeSeq += 1;
+    let id = nextHotel; nextHotel += 1; Map.add(hotels, Nat.compare, id, shape(id, seller, 1, input, 0, true)); remember(seller, "hotel", key, content, id); changeSeq += 1;
     log(caller, "hotel.created", id); #ok(id) };
   public shared ({caller}) func updateHotel(hotel : HotelId, expected : Version, input : HotelInput) : async Result<Version> {
     switch (checkHotel(input)) { case (?e) return #err(e); case null {} };
-    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound);
+    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);   // relu apres l'attente
     if (input.city != h.city and cites(hotel, func(_ : OfferRow) : Bool { true })) return #err(#invalid("city"));   // une paire Hajj ne doit pas se defaire par la fiche de l'hotel
     let n = shape(h.id, h.seller, h.version + 1, input, h.photos, h.active); Map.add(hotels, Nat.compare, hotel, n); changeSeq += 1; log(caller, "hotel.updated", hotel); #ok(n.version) };
   public shared ({caller}) func setHotelActive(hotel : HotelId, expected : Version, active : Bool) : async Result<Version> {
-    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound);
+    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);
     if (not active and cites(hotel, func(r : OfferRow) : Bool { r.status == #published })) return #err(#invalid("inUse"));   // retirer d'abord l'offre publiee qui le cite
@@ -408,14 +427,17 @@ persistent actor class Commerce(registry : Principal) {
   public shared ({caller}) func addHotelPhoto(hotel : HotelId, expected : Version, mime : Text, data : Blob) : async Result<Version> {
     if (mime != "image/jpeg" and mime != "image/png" and mime != "image/webp") return #err(#invalid("mime"));
     if (data.size() == 0 or data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));
-    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound);
+    if (not looksLike(mime, data)) return #err(#invalid("mime"));
+    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);
+    if (data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));   // le reglage a pu changer pendant l'attente
     let cur : [Photo] = switch (Map.get(photos, Nat.compare, hotel)) { case (?p) p; case null [] }; if (cur.size() >= setting("photos.max")) return #err(#limit);
+    if (photoBytesOf(h.seller) + data.size() > setting("photoBytes.perSeller") or photoBytes + data.size() > setting("photoBytes.total")) return #err(#limit);   // un retrait reste toujours possible
     Map.add(photos, Nat.compare, hotel, Array.concat(cur, [{mime; data}])); photoBytes += data.size();
     let n = {h with photos = cur.size() + 1; version = h.version + 1; updatedAt = Time.now()}; Map.add(hotels, Nat.compare, hotel, n); changeSeq += 1; log(caller, "hotel.photoAdded", hotel); #ok(n.version) };
   public shared ({caller}) func removeHotelPhoto(hotel : HotelId, expected : Version, index : Nat) : async Result<Version> {
-    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound);
+    let ?h0 = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound); if (h.version != expected) return #err(#stale);
     let cur : [Photo] = switch (Map.get(photos, Nat.compare, hotel)) { case (?p) p; case null [] }; if (index >= cur.size()) return #err(#notFound);
@@ -425,26 +447,27 @@ persistent actor class Commerce(registry : Principal) {
   public shared ({caller}) func createOffer(seller : Seller, key : Text, input : OfferInput) : async Result<OfferId> {
     if (not okText(key, 64)) return #err(#invalid("key")); switch (checkOffer(seller, input, null)) { case (#err e) return #err(e); case (#ok _) {} };
     switch (await* asSeller(caller, seller, #createDraft)) { case (?e) return #err(e); case null {} };
-    let digest = to_candid (input);
-    switch (replay(seller, "offer", key, digest)) { case (#same id) return #ok(id); case (#conflict) return #err(#conflict); case (#fresh) {} };
+    let content = to_candid (input);
+    switch (replay(seller, "offer", key, content)) { case (#same id) return #ok(id); case (#conflict) return #err(#conflict); case (#fresh) {} };
     let (options, nextOption) = switch (checkOffer(seller, input, null)) { case (#err e) return #err(e); case (#ok v) v };   // refait apres l'attente
     if (offersOf(seller).size() >= setting("offers.perSeller")) return #err(#limit);
     let id = nextOffer; nextOffer += 1; let now = Time.now();
-    ignore put({id; seller; version = 1; status = #draft; before = null; kind = input.kind; rubric = input.rubric; tier = input.tier; title = input.title; about = input.about;
+    ignore put({id; seller; version = 1; status = #draft; kind = input.kind; rubric = input.rubric; tier = input.tier; title = input.title; about = input.about;
       departure = input.departure; return_ = input.return_; depositXaf = input.depositXaf; options; lines = relines([], options); nextOption; blockedReason = null; createdAt = now; updatedAt = now}, caller, "offer.created");
-    remember(seller, "offer", key, digest, id); #ok(id) };
-  // Modifier le descriptif ne touche jamais les places d'un hotel encore cite. Une offre publiee doit rester publiable ; une offre bloquee reste bloquee.
+    remember(seller, "offer", key, content, id); #ok(id) };
+  // Modifier le descriptif ne touche jamais les places d'un hotel encore cite. Une offre publiee doit rester publiable ; une offre bloquee ne se modifie pas.
   public shared ({caller}) func updateOffer(offer : OfferId, expected : Version, input : OfferInput) : async Result<Version> {
-    let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(#notFound);
+    let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);   // relu apres l'attente
+    if (r.status == #blocked) return #err(#invalid("status"));   // bloquee : figee jusqu'au deblocage, qui la rend en brouillon
     let (options, nextOption) = switch (checkOffer(r.seller, input, ?r)) { case (#err e) return #err(e); case (#ok v) v };
     let n : OfferRow = {r with kind = input.kind; rubric = input.rubric; tier = input.tier; title = input.title; about = input.about; departure = input.departure; return_ = input.return_;
       depositXaf = input.depositXaf; options; lines = relines(r.lines, options); nextOption; version = r.version + 1; updatedAt = Time.now()};
     if (n.status == #published) { switch (publishable(n)) { case (?e) return #err(e); case null {} } };
     #ok(put(n, caller, "offer.updated")) };
   func move(caller : Principal, offer : OfferId, expected : Version, op : ROperation, from : OfferStatus, to : OfferStatus, what : Text) : async* Result<Version> {
-    let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(#notFound);
+    let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, r0.seller, op)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);   // relu apres l'attente
     if (r.status != from) return #err(#invalid("status"));
@@ -460,7 +483,7 @@ persistent actor class Commerce(registry : Principal) {
   // Places d'un hotel d'une offre : le vendeur les augmente ou les diminue lui-meme. La version est celle de la ligne, pas celle de l'offre.
   public shared ({caller}) func setPlaces(offer : OfferId, hotel : HotelId, expected : Version, places : Nat) : async Result<Version> {
     if (places > setting("places.max")) return #err(#invalid("places"));
-    let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(#notFound);
+    let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound);
     let ?l = Array.find(r.lines, func(x : Line) : Bool { x.cited and x.hotel == hotel }) else return #err(#notFound); if (l.version != expected) return #err(#stale);
@@ -468,10 +491,15 @@ persistent actor class Commerce(registry : Principal) {
     ignore put({r with lines = Array.map<Line, Line>(r.lines, func(x : Line) : Line { if (x.hotel == hotel) nl else x })}, caller, "offer.places"); #ok(nl.version) };
   // Lectures du vendeur : droit verifie au registre a chaque appel.
   public shared ({caller}) func sellerSheet(seller : Seller) : async Result<SellerSheet> {
-    switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} }; let r = sellerRow(seller);
-    let name : Text = switch seller { case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.name; case null "" } }; case (#agency a) { switch (Map.get(seen, Nat.compare, a)) { case (?x) x.name; case null "" } } };
-    let rubrics : [Rubric] = switch seller { case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.rubrics; case null [] } }; case (#agency _) [#package, #ticket, #lodging, #visa, #transport] };
-    #ok({profile = {seller; name; hajjApproved = r.hajjApproved; rubrics; active = r.active}; paymentInfo = r.paymentInfo; version = r.version; hajjVersion = r.hajjVersion}) };
+    switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };
+    // Nom et etat : ceux du registre pour une agence, lus sur le moment ; ceux de l'agrement pour un prestataire. Jamais une valeur par defaut.
+    let (name, active, rubrics) : (Text, Bool, [Rubric]) = switch seller {
+      case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#forbidden); (x.name, x.active, x.rubrics) };
+      case (#agency a) { try { switch (await reg.agenciesBrief([a])) {
+          case (#ok r) { if (r.items.size() != 1) return #err(#notFound); (r.items[0].name, r.items[0].state == #active, [#package, #ticket, #lodging, #visa, #transport]) };
+          case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) } } };
+    let r = sellerRow(seller);
+    #ok({profile = {seller; name; hajjApproved = r.hajjApproved; rubrics; active}; paymentInfo = r.paymentInfo; version = r.version; hajjVersion = r.hajjVersion}) };
   public shared ({caller}) func sellerOffers(seller : Seller, offset : Nat, limit : Nat) : async Result<Page<Offer>> {
     switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };
     let all = offersOf(seller); #ok({items = Array.map<OfferRow, Offer>(page(all, offset, limit), toOffer); total = all.size(); anchor = changeSeq}) };
@@ -483,7 +511,7 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asSeller(caller, seller, #safetyRead)) { case (?e) return #err(e); case null {} };
     let all = offersOf(seller); #ok({items = Array.map<OfferRow, OfferBrief>(page(all, offset, limit), func(r : OfferRow) : OfferBrief { {id = r.id; title = r.title; status = r.status; version = r.version} }); total = all.size(); anchor = changeSeq}) };
   public shared ({caller}) func sellerHotelPhoto(hotel : HotelId, index : Nat) : async Result<{mime : Text; data : Blob}> {
-    let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(#notFound);
+    let ?h = Map.get(hotels, Nat.compare, hotel) else return #err(if (anon(caller)) #unauthenticated else #forbidden);
     switch (await* asSeller(caller, h.seller, #readOffers)) { case (?e) return #err(e); case null {} };
     let cur : [Photo] = switch (Map.get(photos, Nat.compare, hotel)) { case (?p) p; case null [] }; if (index >= cur.size()) return #err(#notFound); #ok(cur[index]) };
   // Qui suis-je pour Commerce ? Le registre repond pour l'appelant reel ; le resultat vaut 60 secondes et ouvre les lectures publiques quand la visite est fermee.

@@ -41,13 +41,13 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const hB=ok(await C(chiefB.key).createHotel(sB,'hB',hot('Hotel Beta','makkah',21_421_000n,39_826_206n)));
   const hB2=ok(await C(chiefB.key).createHotel(sB,'hB2',hot('Hotel Beta Medine','madinah',24_469_000n,39_611_100n)));
   const hv=async(s,k,id)=>ok(await C(k).sellerHotels(s,0n,50n)).items.find(x=>x.id===id).version;
-  ok(await C(chiefA.key).addHotelPhoto(hM,await hv(sA,chiefA.key,hM),'image/jpeg',new Uint8Array(1500).fill(9)));
+  ok(await C(chiefA.key).addHotelPhoto(hM,await hv(sA,chiefA.key,hM),'image/jpeg',(b=>{b.set([0xFF,0xD8,0xFF]);return b})(new Uint8Array(1500).fill(9))));
   ok(await C(chiefA.key).setPaymentInfo(sA,0n,'PAIEMENT-FICTIF-70000001'));
   const prix=(beds,p,br=[])=>({beds:beds==null?[]:[beds],priceXaf:p,breakdown:br});
-  const detail=[{rubric:{ticket:null},amountXaf:600_000n},{rubric:{lodging:null},amountXaf:500_000n},{rubric:{visa:null},amountXaf:100_000n}];
+  const det=p=>[{rubric:{ticket:null},amountXaf:600_000n},{rubric:{lodging:null},amountXaf:p-700_000n},{rubric:{visa:null},amountXaf:100_000n}];
   const opt=(label,hotels,prices,id)=>({id:id==null?[]:[id],optionLabel:label,hotels,prices,bedsMax:[]});
   const omra={kind:{omra:null},rubric:{package:null},tier:[],title:'Omra Essai Ramadan',about:'offre fictive',departure:[20270301],return:[20270315],depositXaf:[300_000n],
-   options:[opt('La Mecque et Medine',[hM,hD],[prix(2,1_500_000n),prix(4,1_200_000n,detail)]),opt('La Mecque seule',[hM],[prix(null,900_000n)])]};
+   options:[opt('La Mecque et Medine',[hM,hD],[prix(2,1_500_000n,det(1_500_000n)),prix(4,1_200_000n,det(1_200_000n))]),opt('La Mecque seule',[hM],[prix(null,900_000n,det(900_000n))])]};
   const mine=async(k,s,id)=>ok(await C(k).sellerOffers(s,0n,50n)).items.find(x=>x.id===id);
   const places=o=>o.places.map(l=>l.hotel+':'+l.places+':v'+l.version).join(' ');
 
@@ -74,13 +74,16 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   // ----- Publication et catalogue -----
   test('D-12','Avant publication : absente du catalogue',[code(await anonyme.publicOffer(o1)),ok(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n)).total].join(','),'notFound,0');
   test('D-13','Le role Dossiers ne publie pas ; le commercial publie',[code(await C(filesA.key).publishOffer(o1,1n)),J(await C(salesA.key).publishOffer(o1,1n))].join(','),'forbidden,'+J({ok:2n}));
+  const sansDetail=ok(await C(salesA.key).createOffer(sA,'sd',{...omra,title:'Omra sans detail',options:[opt('x',[],[prix(null,900_000n)])]}));
+  test('D-13b','Forfait Omra dont un prix n a pas son detail par rubrique : publication refusee',code(await C(salesA.key).publishOffer(sansDetail,1n)),'invalid');
+  test('D-13c','Un numero d offre inconnu donne la meme reponse que l offre d un autre (aucun indice d existence)',[code(await C(chiefB.key).updateOffer(9999n,1n,omra)),code(await C(chiefB.key).publishOffer(9999n,1n)),code(await C(chiefB.key).setPlaces(9999n,hM,1n,1n)),code(await anonyme.suspendOffer(9999n,1n))].join(','),'forbidden,forbidden,forbidden,unauthenticated');
   await settle();
   let pub=ok(await anonyme.publicOffer(o1));
   test('D-14','Catalogue : nom du vendeur lu au registre, prix visibles, acompte',[pub.sellerName,pub.pricesShown,pub.depositXaf[0],pub.options[0].prices[0].length].join(','),'Agence Alpha,true,300000,2');
   test('D-15','Paire a 10 et 3 : l option offre 3 places ; l option « La Mecque seule » en offre 10',[pub.options[0].available[0],pub.options[0].full,pub.options[1].available[0],pub.full].join(','),'3,false,10,false');
-  test('D-16','Detail par rubrique rattache a UN prix (chambre de 4), egal au prix',pub.options[0].prices[0][1].breakdown.reduce((a,l)=>a+l.amountXaf,0n),1_200_000n);
+  test('D-16','Detail par rubrique rattache a chaque prix (ici la chambre de 4), egal au prix',pub.options[0].prices[0][1].breakdown.reduce((a,l)=>a+l.amountXaf,0n),1_200_000n);
   // Modification du descriptif : les places ne bougent pas, les numeros d'option sont stables
-  const v2={...omra,title:'Omra Essai Ramadan (modifiee)',options:[opt('La Mecque et Medine',[hM,hD],[prix(2,1_550_000n)],1n),opt('Nouvelle option sans hotel',[],[prix(null,700_000n)])]};
+  const v2={...omra,title:'Omra Essai Ramadan (modifiee)',options:[opt('La Mecque et Medine',[hM,hD],[prix(2,1_550_000n,det(1_550_000n))],1n),opt('Nouvelle option sans hotel',[],[prix(null,700_000n,det(700_000n))])]};
   test('D-17','Version depassee refusee ; modification acceptee',[code(await C(salesA.key).updateOffer(o1,1n,v2)),J(await C(salesA.key).updateOffer(o1,2n,v2))].join(','),'stale,'+J({ok:3n}));
   O=await mine(chiefA.key,sA,o1);
   test('D-18','Modifier le descriptif ne touche pas les places ; l option 1 garde son numero, la nouvelle recoit 3 (le 2 ne resservira pas)',[places(O),O.options.map(x=>x.id).join('+')].join(' | '),`${hM}:10:v2 ${hD}:3:v2 | 1+3`);
@@ -109,17 +112,19 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   ok(await C(admin).setHajjApproved(A,1n,false));
   test('D-31','Agrement Hajj retire : l offre Hajj quitte aussitot le catalogue ; l Omra reste',[code(await anonyme.publicOffer(hj)),code(await anonyme.publicOffer(o1))].join(','),'notFound,ok');
   ok(await C(admin).setHajjApproved(A,2n,true));
+  test('D-31b','Agrement rendu : l offre Hajj reparait sans nouvelle publication',code(await anonyme.publicOffer(hj)),'ok');
 
   // ----- Blocage par le proprietaire -----
   test('D-32','Un chef d agence ne bloque pas une offre ; motif obligatoire',[code(await C(chiefA.key).blockOffer(hj,2n,'x')),code(await C(admin).blockOffer(hj,2n,''))].join(','),'forbidden,invalid');
   test('D-33','Le proprietaire bloque l offre',J(await C(admin).blockOffer(hj,2n,'Motif fictif de controle')),J({ok:3n}));
   O=await mine(chiefA.key,sA,hj);
-  test('D-34','Bloquee : hors catalogue ; le vendeur voit l etat et le motif ; il ne peut ni publier, ni reprendre, ni retirer, ni debloquer',[code(await anonyme.publicOffer(hj)),Object.keys(O.status)[0],O.blockedReason[0],code(await C(chiefA.key).publishOffer(hj,3n)),code(await C(chiefA.key).resumeOffer(hj,3n)),code(await C(chiefA.key).suspendOffer(hj,3n)),code(await C(chiefA.key).unblockOffer(hj,3n))].join(','),'notFound,blocked,Motif fictif de controle,invalid,invalid,invalid,forbidden');
-  test('D-35','Le proprietaire retrouve les offres bloquees, par etat et par vendeur ; un chef d agence n y accede pas',[ok(await C(admin).adminOffers({status:[{blocked:null}],seller:[]},0n,10n)).items.map(x=>x.id).join('+'),ok(await C(admin).adminOffers({status:[{blocked:null}],seller:[sB]},0n,10n)).total,ok(await C(admin).adminOffers({status:[],seller:[sA]},0n,50n)).total,code(await C(chiefA.key).adminOffers({status:[],seller:[]},0n,10n))].join(' | '),`${hj} | 0 | 4 | forbidden`);
-  test('D-36','Deblocage : l offre retrouve son etat publie',[J(await C(admin).unblockOffer(hj,3n)),code(await anonyme.publicOffer(hj))].join(','),J({ok:4n})+',ok');
-  ok(await C(admin).blockOffer(hj,4n,'Second motif fictif'));ok(await C(admin).setHajjApproved(A,3n,false));ok(await C(admin).unblockOffer(hj,5n));
-  test('D-37','Deblocage d une offre qui n est plus publiable (agrement retire entre-temps) : elle revient suspendue, pas publiee',Object.keys((await mine(chiefA.key,sA,hj)).status)[0],'suspended');
-  test('D-38','Reprise refusee sans agrement, acceptee apres',[code(await C(salesA.key).resumeOffer(hj,6n)),code(await C(admin).setHajjApproved(A,4n,true)),code(await C(salesA.key).resumeOffer(hj,6n))].join(','),'hajjNotApproved,ok,ok');
+  test('D-34','Bloquee : hors catalogue ; le vendeur voit l etat et le motif ; il ne peut ni modifier, ni publier, ni reprendre, ni retirer, ni debloquer',[code(await anonyme.publicOffer(hj)),Object.keys(O.status)[0],O.blockedReason[0],code(await C(chiefA.key).updateOffer(hj,3n,hajj(hM,hD))),code(await C(chiefA.key).publishOffer(hj,3n)),code(await C(chiefA.key).resumeOffer(hj,3n)),code(await C(chiefA.key).suspendOffer(hj,3n)),code(await C(chiefA.key).unblockOffer(hj,3n))].join(','),'notFound,blocked,Motif fictif de controle,invalid,invalid,invalid,invalid,forbidden');
+  test('D-35','Le proprietaire retrouve les offres bloquees, par etat et par vendeur ; un chef d agence n y accede pas',[ok(await C(admin).adminOffers({status:[{blocked:null}],seller:[]},0n,10n)).items.map(x=>x.id).join('+'),ok(await C(admin).adminOffers({status:[{blocked:null}],seller:[sB]},0n,10n)).total,ok(await C(admin).adminOffers({status:[],seller:[sA]},0n,50n)).total===ok(await C(chiefA.key).sellerOffers(sA,0n,1n)).total,code(await C(chiefA.key).adminOffers({status:[],seller:[]},0n,10n))].join(' | '),`${hj} | 0 | true | forbidden`);
+  const deb=await C(admin).unblockOffer(hj,3n);O=await mine(chiefA.key,sA,hj);
+  test('D-36','Deblocage (regle du proprietaire) : l offre repasse en BROUILLON, sans motif ; elle ne revient pas seule au catalogue',[J(deb),Object.keys(O.status)[0],O.blockedReason.length,code(await anonyme.publicOffer(hj))].join(','),J({ok:4n})+',draft,0,notFound');
+  test('D-37','Le vendeur corrige puis republie lui-meme : l offre revient au catalogue',[J(await C(salesA.key).updateOffer(hj,4n,{...hajj(hM,hD),about:'fictif, corrige'})),J(await C(salesA.key).publishOffer(hj,5n)),code(await anonyme.publicOffer(hj))].join(','),[J({ok:5n}),J({ok:6n}),'ok'].join(','));
+  ok(await C(salesA.key).suspendOffer(hj,6n));ok(await C(admin).setHajjApproved(A,3n,false));
+  test('D-38','Reprise refusee sans agrement, acceptee apres',[code(await C(salesA.key).resumeOffer(hj,7n)),code(await C(admin).setHajjApproved(A,4n,true)),code(await C(salesA.key).resumeOffer(hj,7n))].join(','),'hajjNotApproved,ok,ok');
 
   // ----- Prestataire agree : ses rubriques seulement -----
   ok(await C(admin).setProvider(prov.account,0n,'Prestataire Essai',[{lodging:null}],true));
