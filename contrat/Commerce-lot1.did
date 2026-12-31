@@ -1,0 +1,342 @@
+type Version = nat;
+type Time = int;
+type Tier = 
+ variant {
+   ordinary;
+   vip;
+ };
+type Status = 
+ record {
+   events: nat;
+   eventsMax: nat;
+   hotels: nat;
+   offers: nat;
+   photoBytes: nat;
+   providers: nat;
+   registryFailures: nat;
+   unlogged: nat;
+ };
+type Setting = 
+ record {
+   default: nat;
+   key: text;
+   max: nat;
+   min: nat;
+   value: nat;
+ };
+type SellerProfile = 
+ record {
+   active: bool;
+   hajjApproved: bool;
+   name: text;
+   paymentInfo: text;
+   rubrics: vec Rubric;
+   seller: Seller;
+   version: Version;
+ };
+type Seller = 
+ variant {
+   agency: AgencyId;
+   provider: AccountId;
+ };
+type Rubric = 
+ variant {
+   lodging;
+   package;
+   ticket;
+   transport;
+   visa;
+ };
+type Result_9 = 
+ variant {
+   err: Error;
+   ok: Page_3;
+ };
+type Result_8 = 
+ variant {
+   err: Error;
+   ok: Hotel;
+ };
+type Result_7 = 
+ variant {
+   err: Error;
+   ok: PublicOffer;
+ };
+type Result_6 = 
+ variant {
+   err: Error;
+   ok: Page_2;
+ };
+type Result_5 = 
+ variant {
+   err: Error;
+   ok: Page_1;
+ };
+type Result_4 = 
+ variant {
+   err: Error;
+   ok: Page;
+ };
+type Result_3 = 
+ variant {
+   err: Error;
+   ok: SellerProfile;
+ };
+type Result_2 = 
+ variant {
+   err: Error;
+   ok: nat;
+ };
+type Result_13 = 
+ variant {
+   err: Error;
+   ok: HotelId;
+ };
+type Result_12 = 
+ variant {
+   err: Error;
+   ok: OfferId;
+ };
+type Result_11 = 
+ variant {
+   err: Error;
+   ok: record {
+         account: opt AccountId;
+         browseOpen: bool;
+         validUntil: Time;
+       };
+ };
+type Result_10 = 
+ variant {
+   err: Error;
+   ok: record {
+         data: blob;
+         mime: text;
+       };
+ };
+type Result_1 = 
+ variant {
+   err: Error;
+   ok: Status;
+ };
+type Result = 
+ variant {
+   err: Error;
+   ok: Version;
+ };
+type PublicOffer = 
+ record {
+   about: text;
+   departure: opt Day;
+   depositXaf: opt nat;
+   full: bool;
+   id: OfferId;
+   kind: Kind;
+   options: vec Option;
+   return: opt Day;
+   rubric: Rubric;
+   seller: Seller;
+   sellerName: text;
+   tier: opt Tier;
+   title: text;
+   updatedAt: Time;
+ };
+type Provider = 
+ record {
+   account: AccountId;
+   active: bool;
+   name: text;
+   rubrics: vec Rubric;
+   version: Version;
+ };
+type Page_3 = 
+ record {
+   items: vec Provider;
+   stateSeq: nat;
+   total: nat;
+ };
+type Page_2 = 
+ record {
+   items: vec PublicOffer;
+   stateSeq: nat;
+   total: nat;
+ };
+type Page_1 = 
+ record {
+   items: vec Hotel;
+   stateSeq: nat;
+   total: nat;
+ };
+type Page = 
+ record {
+   items: vec Offer;
+   stateSeq: nat;
+   total: nat;
+ };
+type OptionInput = 
+ record {
+   bedsMax: opt nat8;
+   hotels: vec HotelId;
+   optionLabel: text;
+   places: opt nat;
+   priceXaf: nat;
+   roomTypes: vec nat8;
+ };
+type OptionId = nat;
+type Option = 
+ record {
+   bedsMax: opt nat8;
+   hotels: vec HotelId;
+   id: OptionId;
+   optionLabel: text;
+   places: opt nat;
+   priceXaf: nat;
+   roomTypes: vec nat8;
+ };
+type OfferStatus = 
+ variant {
+   blocked;
+   draft;
+   published;
+   suspended;
+ };
+type OfferInput = 
+ record {
+   about: text;
+   departure: opt Day;
+   depositXaf: opt nat;
+   kind: Kind;
+   options: vec OptionInput;
+   return: opt Day;
+   rubric: Rubric;
+   tier: opt Tier;
+   title: text;
+ };
+type OfferId = nat;
+type OfferFilter = 
+ record {
+   city: opt City;
+   kind: opt Kind;
+   rubric: opt Rubric;
+   seller: opt Seller;
+ };
+type Offer = 
+ record {
+   about: text;
+   blockedReason: opt text;
+   createdAt: Time;
+   departure: opt Day;
+   depositXaf: opt nat;
+   id: OfferId;
+   kind: Kind;
+   options: vec Option;
+   return: opt Day;
+   rubric: Rubric;
+   seller: Seller;
+   status: OfferStatus;
+   tier: opt Tier;
+   title: text;
+   updatedAt: Time;
+   version: Version;
+ };
+type Kind = 
+ variant {
+   hajj;
+   omra;
+ };
+type HotelInput = 
+ record {
+   about: text;
+   city: City;
+   declaredDistanceM: opt nat;
+   gps: opt Gps;
+   name: text;
+ };
+type HotelId = nat;
+type Hotel = 
+ record {
+   about: text;
+   active: bool;
+   city: City;
+   distanceComputed: bool;
+   distanceM: opt nat;
+   gps: opt Gps;
+   id: HotelId;
+   name: text;
+   photos: nat;
+   seller: Seller;
+   updatedAt: Time;
+   version: Version;
+ };
+type Gps = 
+ record {
+   latE6: int;
+   lonE6: int;
+ };
+type Error = 
+ variant {
+   browseClosed;
+   conflict;
+   forbidden;
+   hajjNotApproved;
+   invalid: text;
+   limit;
+   notFound;
+   notOperational;
+   registry;
+   stale;
+   suspended;
+   unauthenticated;
+   unavailable;
+ };
+type Day = nat32;
+type Commerce = 
+ service {
+   addHotelPhoto: (hotel: HotelId, expected: Version, mime: text, data:
+    blob) -> (Result);
+   blockOffer: (offer: OfferId, expected: Version, reason: text) -> (Result);
+   createHotel: (seller: Seller, key: text, input: HotelInput) -> (Result_13);
+   createOffer: (seller: Seller, key: text, input: OfferInput) -> (Result_12);
+   hello: () -> (Result_11);
+   hotelPhoto: (hotel: HotelId, index: nat) -> (Result_10) query;
+   providers: (offset: nat, limit: nat) -> (Result_9) query;
+   publicHotel: (hotel: HotelId) -> (Result_8) query;
+   publicOffer: (offer: OfferId) -> (Result_7) query;
+   publicOffers: (filter: OfferFilter, offset: nat, limit: nat) ->
+    (Result_6) query;
+   publishOffer: (offer: OfferId, expected: Version) -> (Result);
+   removeHotelPhoto: (hotel: HotelId, expected: Version, index: nat) ->
+    (Result);
+   resumeOffer: (offer: OfferId, expected: Version) -> (Result);
+   sellerHotels: (seller: Seller, offset: nat, limit: nat) ->
+    (Result_5) query;
+   sellerOffers: (seller: Seller, offset: nat, limit: nat) ->
+    (Result_4) query;
+   sellerProfile: (seller: Seller) -> (Result_3) query;
+   setHajjApproved: (agency: AgencyId, approved: bool) -> (Result);
+   setHotelActive: (hotel: HotelId, expected: Version, active: bool) ->
+    (Result);
+   setPaymentInfo: (seller: Seller, expected: Version, paymentInfo: text) ->
+    (Result);
+   setPlaces: (offer: OfferId, option: OptionId, expected: Version, places:
+    opt nat) -> (Result);
+   setProvider: (account: AccountId, name: text, rubrics: vec Rubric, active:
+    bool) -> (Result);
+   setSetting: (key: text, value: nat) -> (Result_2);
+   settings: () -> (vec Setting) query;
+   status: () -> (Result_1) query;
+   suspendOffer: (offer: OfferId, expected: Version) -> (Result);
+   unblockOffer: (offer: OfferId, expected: Version) -> (Result);
+   updateHotel: (hotel: HotelId, expected: Version, input: HotelInput) ->
+    (Result);
+   updateOffer: (offer: OfferId, expected: Version, input: OfferInput) ->
+    (Result);
+ };
+type City = 
+ variant {
+   madinah;
+   makkah;
+ };
+type AgencyId = nat;
+type AccountId = nat;
+service : (registry: principal, installer: principal) -> Commerce
