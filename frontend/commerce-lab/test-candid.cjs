@@ -27,7 +27,7 @@ assert.equal(methods.size,32);
 const values=new Map();
 const document={getElementById(id){if(!values.has(id))values.set(id,{innerHTML:'',textContent:'',showModal(){},close(){}});return values.get(id)},addEventListener(){}};
 const html=fs.readFileSync(__dirname+'/index.html','utf8'), script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const ctx=vm.createContext({document,console});vm.runInContext(script,ctx);
+const ctx=vm.createContext({document,console,performance});vm.runInContext(script,ctx);
 const run=s=>vm.runInContext(s,ctx);
 const resultType=name=>{
  const returns=methods.get(name).args.filter(x=>typeof x!=='string'&&x.name!=='Named');

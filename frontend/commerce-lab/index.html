@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4grLxYkvvrp+DX/MQFxa2cGmens7LR7bpSSd315Q68w='; script-src 'sha256-BcuL6nD7P3wrv3VMeY6Wpt3xZ6fq4WxPvuv11WP7q24='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-4grLxYkvvrp+DX/MQFxa2cGmens7LR7bpSSd315Q68w='; script-src 'sha256-cZ9qG7bGARPnfDGMKJgxcKbAAXDkMMFTF/Di7BEZQdQ='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -84,7 +84,9 @@ const sellerRef=id=>({agency:nat(id)});
 const day=d=>{if(!d)return [];const [y,m,j]=d.split("-").map(Number);return [y*10000+m*100+j]};
 // Le rôle sélectionné n'accorde pas directement les lectures d'un inscrit.
 // L'horloge du service et la réponse à hello() sont simulées. validUntil est en ns.
-const nowNs=()=>BigInt(Date.now())*1000000n;
+// Dans le LAB, le service fictif et la page ont la même origine fixe.
+// Un réglage de l'heure du téléphone ne doit ni prolonger ni écourter le délai.
+const nowNs=()=>BigInt(Math.floor(performance.timeOrigin+performance.now()))*1000000n;
 const known=new Map();
 let session=null, wakeup=null;
 function helloReply(){
@@ -101,10 +103,11 @@ function stopRefresh(){
  if(wakeup!==null){clearTimeout(wakeup);wakeup=null}
 }
 function refreshSession(){
+ const limit=nowNs()+60000000000n;
  const r=helloReply();
  session=null;
  if(!r.ok||(!r.ok.account.length&&!r.ok.admin)||r.ok.validUntil<=nowNs())return false;
- session={actor:role,until:r.ok.validUntil};
+ session={actor:role,until:r.ok.validUntil<limit?r.ok.validUntil:limit};
  return true;
 }
 function scheduleRefresh(){

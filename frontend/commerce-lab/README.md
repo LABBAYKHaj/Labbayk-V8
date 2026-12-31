@@ -22,7 +22,10 @@ Pour un inscrit, l’écran vérifie la réponse de `hello()` avant la première
 
 ## Contrôles
 
-- `node test-model.cjs` : 23 contrôles de modèle et génération de rendu exécutés, tous réussis (Node 24). Ce n'est pas un test de sécurité ni de backend.
+La simulation utilise l’horloge monotone de la page pour le service fictif et le client. La durée est plafonnée à 60 secondes à partir du début de l’appel, sans dépasser l’échéance simulée. Cette origine commune ne démontre pas la synchronisation avec un serveur distant. Au raccordement, garder la borne précédente si l’échéance est inchangée et respecter tout refus du service.
+
+- `node test-model.cjs` : 26 contrôles de modèle et génération de rendu exécutés, tous réussis (Node 24). Ce n'est pas un test de sécurité ni de backend.
+- Les trois nouveaux cas couvrent l’avance et le recul de deux minutes de l’heure civile, puis le retour au premier plan après expiration avec et sans disponibilité du registre fictif. Le scénario navigateur inclut aussi les deux décalages. Les résultats Candid et Chromium ci-dessous concernent `d676a6d` et restent à revérifier après la correction d’horloge.
 - `node test-candid.cjs` (après `npm ci` à la racine) : 13 contrôles, dont encodage/décodage des réponses `publicOffers` et `publicHotel` avec les types extraits du Candid gelé, prix masqués, A13, erreurs, empreinte CSP.
 - `CHROMIUM=/chemin/chromium python -u test.py` : 45 contrôles réussis sur Chromium 158.0.8127.0, 320, 360, 390, 768, 1280 px. Ancienne révision b7aa8e7 : échec du démarrage, fonction globale `top`; renommage et CSP recalculée. Vérification hors réseau. Horloge simulée à 55 et 60 secondes, panne pendant une recherche et blocage pendant la saisie des places compris. Aucun test sur téléphone physique.
 - Le choix du profil ne confère aucun droit réel. En production, le backend doit faire respecter tous les droits. La durée de 60 s et la perte de reconnaissance sont contrôlées avec une horloge fictive. Les vraies identités, la persistance des versions et les clés d’idempotence restent hors de cette simulation. Le service fait autorité.

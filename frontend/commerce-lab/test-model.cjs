@@ -7,9 +7,9 @@ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const dom=new Map();
 const doc={
  getElementById(id){if(!dom.has(id))dom.set(id,{innerHTML:'',textContent:'',showModal(){},close(){}});return dom.get(id)},
- addEventListener(){}
+ addEventListener(type,fn){if(type==="visibilitychange")this.onVisibility=fn}
 };
-const context=vm.createContext({document:doc,console});
+const context=vm.createContext({document:doc,console,performance:{timeOrigin:0,now:()=>0}});
 vm.runInContext(script,context);
 const run=expression=>vm.runInContext(expression,context);
 let count=0;
@@ -57,6 +57,7 @@ test('Offre bloquée figée et retrait minimal sur une agence suspendue',()=>{
 test('Première lecture après hello, rappel avant échéance, limite exacte à 60 s',()=>{
  run(`role="member";known.clear();session=null;model.settings.browse=false;model.settings.prices=false;
  let time=100000, timer, delay, calls=0;
+ globalThis.performance.now=()=>time;
  Date.now=()=>time;
  const initialHello=helloReply;
  helloReply=()=>{calls++;return initialHello()};
@@ -69,6 +70,31 @@ test('Première lecture après hello, rappel avant échéance, limite exacte à 
  assert.equal(run('session.until'),160000000000n);
  run('time+=delay');assert.equal(run('"browseClosed" in publicOffersReply().err'),true);
  run('timer()');assert.equal(run('calls'),3);assert.equal(run('session.until'),220000000000n);assert.match(run('$("view").innerHTML'),/FCFA/);
+});
+test('Avance de deux minutes du téléphone, pas de nouvel appel prématuré',()=>{
+ run('Date.now=()=>time+120000;calls=0;time+=1000');
+ assert.match(run('catalog()'),/FCFA/);
+ assert.equal(run('calls'),0);
+ assert.equal(run('delay'),54000);
+});
+test('Recul de deux minutes, la même réponse ne prolonge pas la reconnaissance',()=>{
+ run('Date.now=()=>time-120000;time+=54000;timer()');
+ assert.equal(run('delay'),5000);
+ run('time+=5000');
+ assert.ok(run('"browseClosed" in publicOffersReply().err'));
+ run('timer()');
+ assert.equal(run('session.until'),280000000000n);
+});
+test('Retour visible après expiration, nouvelle lecture ou indisponibilité',()=>{
+ run('document.hidden=true;document.onVisibility();time+=65000;calls=0');
+ assert.equal(run('timer'),null);
+ run('document.hidden=false;document.onVisibility()');
+ assert.equal(run('calls'),1);
+ assert.match(run('$("view").innerHTML'),/FCFA/);
+ run('document.hidden=true;document.onVisibility();time+=65000;model.settings.registryFresh=false;document.hidden=false;document.onVisibility()');
+ assert.doesNotMatch(run('$("view").innerHTML'),/FCFA|<article|Inscrivez-vous/);
+ assert.equal(run('timer'),null);
+ run('Date.now=()=>time;model.settings.registryFresh=true;document.onVisibility()');
 });
 test('Perte de reconnaissance avec visite fermée ou prix masqués, rappel unique',()=>{
  run('known.clear();calls=0');assert.match(run('catalog()'),/FCFA/);assert.equal(run('calls'),1);
