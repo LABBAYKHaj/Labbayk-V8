@@ -63,7 +63,6 @@ body[aria-busy=true] .dhead .icon{opacity:.55;cursor:progress}
   :root:is([data-text-size=large],[data-text-size=xl]) .launch .btn{max-width:none;width:100%}
   :root:is([data-text-size=large],[data-text-size=xl]) .shortcuts{display:grid;grid-template-columns:1fr}
   :root:is([data-text-size=large],[data-text-size=xl]) .shortcuts .row{flex-direction:row;text-align:left;justify-content:flex-start}
-  :root:is([data-text-size=large],[data-text-size=xl]) main.wrap{padding-bottom:calc(125px + env(safe-area-inset-bottom))}
 }
 @media(max-width:680px){.aa-sample{font-size:calc(14px * var(--text-scale))}}
 

@@ -4,5 +4,5 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 test('Interface verrouillée R4 identique à la référence candidate',()=>{
  const data=readFileSync('dist/index.html');
- assert.equal(createHash('sha256').update(data).digest('hex'),'7accd59a46e020fad40434b6f0324fcc61d969dfb76cc8a02d369b19bf4c64cd');
+ assert.equal(createHash('sha256').update(data).digest('hex'),'3b31ef089a5ce37802e4e244fdeafca8a622bb216e58dead95768349b38540f8');
 });

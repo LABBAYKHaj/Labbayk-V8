@@ -29,7 +29,7 @@ const dict=(o,s)=>Object.entries(o).map(([k,v])=>`<option value="${esc(k)}" ${k=
 const brand=()=>btn('home',seal+'<b>Labbayk</b><span lang="ar" dir="rtl">لبّيك</span>','brand','','Accueil Labbayk');
 function say(t){clearTimeout(noticeTimer);toast.hidden=false;toast.textContent=t;noticeTimer=setTimeout(()=>toast.hidden=true,4500)}
 function dialog(t,body,id='',button='Continuer',back=''){
-
+ delete modal.dataset.agency;
  modal.innerHTML=`<div class="dhead">${back?icon(back,'back','Retour'):''}<h2 id="panelTitle">${esc(t)}</h2>${icon('close','close','Fermer')}</div>
  <form class="flow" id="${esc(id||'simple')}" autocomplete="off">${body}<div id="error" class="error" role="alert" hidden></div>${id?'<button type="submit" class="btn full" id="submit">'+esc(button)+I('arrow',19)+'</button>':''}</form>`;
  if(!modal.open)modal.showModal();
@@ -54,7 +54,7 @@ async function setPerson(snapshot,t){
   paintDisplay(document.documentElement,readDisplay(key));
 }
 let person=null,view='home',prefs=null,ready=false,epoch=0,noticeTimer,delay,deadline=0,idleDeadline=0,busy=false;
-let plan=null,search='',offset=0n,feed=null,conversation=[],openedAt=0;
+let plan=null,search='',offset=0n,feed=null,conversation=[],openedAt=0,refreshWhenClosed=false;
 const assistanceLabel='Assistance IA';
 const signupOpen=()=>!!(prefs?.['signup.phone']&&prefs?.['signup.free']);
 const helpOpen=()=>!enabled||!!person?.account||!!person?.admin||!!prefs?.['assistant.visitor'];
@@ -65,12 +65,13 @@ const browseClosed=()=>catalogueClosed(prefs,person);
 const closedMessage='Votre compte est verrouillé. Reconnectez-vous pour continuer.';
 const offline=()=>enabled?'Connexion indisponible. Actualisez l’accès au registre.':waiting;
 function close(){
+  refreshWhenClosed=false;delete modal.dataset.agency;
   codes.end();
   plan=null;admin.clear();rights.clear();
   if(modal.open)modal.close();
   modal.replaceChildren();
 }
-modal.addEventListener('cancel',event=>{event.preventDefault();if(!busy)close()});
+modal.addEventListener('cancel',event=>{event.preventDefault();if(!busy)run(()=>action('close',''))});
 function finish(reason=''){
   ++epoch;clearTimeout(delay);deadline=idleDeadline=0;openedAt=0;
   const wasOpen=!!person;
@@ -95,14 +96,20 @@ function touch(){
 for(const key of ['keydown','pointerdown','input','wheel'])addEventListener(key,e=>{if(e.isTrusted)touch()},{capture:true,passive:true});
 addEventListener('pagehide',()=>finish());
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(person||vault.status().provisional)close();return}
+  if(document.hidden){if(person||vault.status().provisional||modal.dataset.agency)close();return}
   if(person?.ii)touch();
-  if(enabled&&ready&&!busy)run(refresh);
+  if(enabled&&ready&&!busy){
+    // Un formulaire en cours ne doit pas disparaître lors du contrôle de version.
+    // Les fiches d'agence, elles, ne sont pas des formulaires de saisie.
+    if(modal.open&&!modal.dataset.agency){refreshWhenClosed=true;return}
+    run(refresh);
+  }
 });
 function navItems(){
   return [['home','home','Découvrir'],['agencies','agency','Agences'],...(helpOpen()?[['assistant','stars',assistanceLabel]]:[]),['account','user',person?'Mon espace':'Connexion']];
 }
 function show(page,content){
+  const previousScroll=page==='assistant'&&view==='assistant'?$('.page-scroll')?.scrollTop||0:0;
   view=page;
   document.documentElement.classList.toggle('accueil',page==='home');
   const items=navItems();
@@ -111,11 +118,12 @@ function show(page,content){
   const reload=link('reload','Recharger l’application');
   const banner=version?'<div id="version-alert" class="version-alert" hidden><span role="status">Une mise à jour est disponible.</span>'+reload+'</div>':'';
   const info=version?'<div class="version-info"><span id="version-status" role="status"></span><span id="version-reload">'+reload+'</span></div>':'';
-  app.innerHTML=`<header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
+  app.innerHTML=`<div class="page-scroll"><header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
    <div class="tools">${btn('account',I('user',17)+'<span>'+label+'</span>','btn access','',label)}${person?icon('lock','lock','Verrouiller'):''}</div></div></header>
-   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main>
+   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main></div>
    <nav class="bottom" aria-label="Navigation mobile">${items.map(([a,i,t])=>btn(a,I(i,19)+'<span>'+t+'</span>',current(a))).join('')}</nav>`;
   version?.paint();
+  $('.page-scroll').scrollTop=previousScroll;
   if(page!=='assistant')window.scrollTo(0,0);
 }
 function connectionNote(){
@@ -171,6 +179,7 @@ async function details(id){
   dialog(a.name,tag('Fiche publique')+'<h3>'+esc(a.city)+' · '+esc(a.country)+'</h3><p>'+esc(a.about)+'</p>'+
     (a.reference?'<small>Référence · '+esc(a.reference)+'</small>':'')+
     (prefs['public.agencyContact']&&a.contact[0]?'<p><b>Contact de l’agence</b><br>'+esc(a.contact[0])+'</p>':'')+mainBtn('close','Fermer'));
+  modal.dataset.agency='1';
 }
 function countries(){
   dialog('Guide par pays','<p>Préparez vos questions pour l’agence. Vérifiez les formalités auprès des autorités compétentes.</p>'+
@@ -388,7 +397,7 @@ async function ask(q){
   show('assistant',help());$('.bubbles').scrollTop=$('.bubbles').scrollHeight;
 }
 async function action(k,v){
-  if(k==='close')return close();
+  if(k==='close'){const pending=refreshWhenClosed;close();if(pending&&enabled&&ready)return refresh();return}
   if(k==='lock')return finish('Espace fermé.');
   if(k==='reload'&&version&&!modal.open){
     if(vault.status().pending)return say('Terminez la vérification en attente avant de recharger.');
