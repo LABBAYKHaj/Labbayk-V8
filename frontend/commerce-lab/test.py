@@ -1,5 +1,6 @@
 """Smoke tests for the isolated Commerce screens; no network."""
 from pathlib import Path
+from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright
 import os
 
@@ -117,6 +118,37 @@ with sync_playwright() as p:
         page.set_viewport_size({'width':width,'height':844})
         role('member')
         check(f'absence débordement {width}px',page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    # Une horloge séparée vérifie le renouvellement au cours d'une saisie.
+    q=c.new_page()
+    q.on('pageerror',lambda e: errors.append(str(e)))
+    q.clock.install(time=datetime(2026,12,31,12,0,tzinfo=timezone.utc))
+    q.clock.pause_at(datetime(2026,12,31,12,1,tzinfo=timezone.utc))
+    q.goto(url)
+    q.evaluate("""model.settings.prices=false;model.settings.browse=false;
+        window.calls=0;const originalHello=helloReply;
+        helloReply=()=>{calls++;return originalHello()};render()""")
+    q.locator('#role').select_option('member')
+    q.locator('#search').fill('Saisie de recherche')
+    q.evaluate("document.querySelector('details').open=true")
+    initial=q.evaluate('String(session.until)')
+    q.clock.fast_forward(55000)
+    check('55 s, rappel sans prolongation',q.evaluate('calls')==2 and q.evaluate('String(session.until)')==initial)
+    q.clock.fast_forward(5000)
+    check('60 s, nouvelle échéance sans perte de saisie',q.evaluate('calls')==3 and q.evaluate('String(session.until)')!=initial and q.locator('details[open]').count()==1 and q.locator('#search').input_value()=='Saisie de recherche')
+    q.evaluate('model.settings.registryFresh=false')
+    q.clock.fast_forward(55000)
+    check('panne, un seul appel même si le champ actif disparaît',q.evaluate('calls')==4 and q.locator('article').count()==0 and 'Inscrivez-vous' not in q.locator('#view').inner_text())
+    q.clock.fast_forward(120000)
+    check('panne, aucun rappel en boucle',q.evaluate('calls')==4)
+    q.evaluate('model.settings.registryFresh=true')
+    q.locator('#role').select_option('agency')
+    q.get_by_role('button',name='Mes offres').click()
+    q.get_by_role('button',name='Gérer les places').click()
+    q.locator('input[name=h1]').fill('12')
+    q.evaluate('offer(1).status="blocked"')
+    q.get_by_role('button',name='Enregistrer les places').click()
+    check('blocage pendant la saisie, places intactes et vendeur averti',q.evaluate('offer(1).places[1]')==10 and 'inchangées' in q.locator('#flash').inner_text())
+    q.close()
     check('aucune erreur JavaScript',not errors)
     check('aucune requête externe',not network)
     page.screenshot(path=str(Path(__file__).with_name('capture.png')),full_page=True)
