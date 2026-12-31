@@ -7,7 +7,7 @@ Ouvrir `index.html` localement. Le menu de profils est **une simulation** : visi
 
 ## Réservation du lot 2 en simulation
 
-Le parcours suit A11 et A12, les décisions de 23 h 07 et 23 h 57 du 31 décembre et le projet V2 nº 33 à `540a5b7`. Le contrat du lot 2 reste en discussion. La référence Candid du lot 1 reste intacte. La simulation utilise une seule identité pèlerin et deux agences fictives. Aucun raccordement, aucune identité réelle, aucun transfert d’argent.
+Le parcours suit A11 et A12, les décisions de 23 h 07 et 23 h 57 du 31 décembre et les décisions du 1er janvier à 00 h 26 sur le contrat V3 nº 33 à `964cc9c`. La référence Candid du lot 1 reste intacte. La simulation utilise une seule identité pèlerin et deux agences fictives. Aucun raccordement, aucune identité réelle, aucun transfert d’argent.
 
 1. Sélectionner **Réserver** depuis le catalogue. Un visiteur poursuit avec le profil pèlerin fictif. Choisir le tarif, indiquer les voyageurs et un contact fictif. La demande fige le prix, les hôtels et les modalités de l’agence. Une offre modifiée avant validation doit être relue. Aucune place n’est retirée à cette étape. Le propriétaire peut régler les deux plafonds dans **Réglages** (cinq demandes ouvertes par compte et dix voyageurs par défaut).
 2. Dans **Mes réservations**, ouvrir le dossier et télécharger le bon. La déclaration **J’ai payé** est facultative, avec ou sans référence et avec ou sans photo. Utiliser uniquement une image fictive JPEG, PNG ou WebP. Le navigateur la redimensionne et la réencode en JPEG de 300 000 octets au plus. La déclaration ne modifie pas les places.
@@ -21,11 +21,11 @@ Le parcours suit A11 et A12, les décisions de 23 h 07 et 23 h 57 du 31 décembr
 
 L’acompte est par personne. Le montant reçu doit être saisi explicitement et peut aller de zéro au prix total. Le suivi du solde après vente et le dépôt durable des PDF restent au lot 3. Une clé est conservée sur le formulaire pour le rejeu. La référence vide est absente. La déclaration et la photo suivent deux versions successives. La simulation n’applique pas les droits d’une véritable équipe de vente.
 
-Hypothèses en attendant les arbitrages du propriétaire et le gel de la V2.
+Décisions appliquées dans la simulation du lot 2, sans raccordement au service.
 
-- Le premier voyageur représente le groupe. Le texte de la réclamation est visible du pèlerin et du propriétaire saisi. Le profil agence ne l’affiche pas. Cette restriction doit être appliquée par le service avant tout raccordement. Le prototype trace également la consultation de la liste des réclamations, conformément à la note de la nº 33.
-- L’annulation reste possible si une ligne d’hôtel manque. Seules les lignes débitées encore présentes sont créditées, sans transfert au remplaçant. Le retrait puis le retour du même hôtel avant annulation reste à arbitrer. Le LAB ne distingue pas encore deux périodes d’exploitation du même identifiant.
-- Le comportement provisoire de la vérification publique en visite fermée reste inchangé. Le contrôle côté service est indispensable.
+- Le premier voyageur représente le groupe. La carte et le dossier de l’agence indiquent la date de réclamation. Seuls le pèlerin et le propriétaire saisi voient le texte. Les profils partagent une mémoire fictive locale. Le service doit donc filtrer ses propres réponses et tracer l’accès du propriétaire à la liste, au dossier et à la preuve.
+- Une ligne d’hôtel retirée puis remise commence une nouvelle période. Dans le modèle, le retrait d’un hôtel de toutes les options doit s’accompagner de la suppression de sa clé dans `places` (édition simulée dans les essais). Un réglage de quantité conserve la période. À l’annulation, seules les lignes débitées encore présentes dans la même période sont recréditées. Sinon, l’agence voit « Places à vérifier » avec la date. Aucun transfert au remplaçant.
+- Visite libre fermée ou inconnue, la vérification ne livre que l’état et l’effectif à une personne sans reconnaissance en cours de validité. Les noms de l’agence et de l’offre sont absents dès la réponse simulée.
 
 Le changement de profil montre le cloisonnement visuel seulement. Les données en mémoire sont fictives et techniquement accessibles dans le navigateur. Le service reste responsable des droits, versions, relectures après attente, clés de rejeu, numéros uniques, plafonds, journaux, dépôt durable des documents et alertes privées. Les tests d’interface simulent des changements entre l’ouverture d’un formulaire et la confirmation. Ils ne démontrent aucune propriété de concurrence entre canisters.
 
@@ -50,7 +50,7 @@ Pour un inscrit, l’écran vérifie la réponse de `hello()` avant la première
 
 La simulation utilise l’horloge monotone de la page pour le service fictif et le client. La durée est plafonnée à 60 secondes à partir du début de l’appel, sans dépasser l’échéance simulée. Cette origine commune ne démontre pas la synchronisation avec un serveur distant. Au raccordement, garder la borne précédente si l’échéance est inchangée et respecter tout refus du service.
 
-- `node test-model.cjs` : 27 contrôles de modèle et génération de rendu exécutés, tous réussis (Node 24). Ce n'est pas un test de sécurité ni de backend.
+- `node test-model.cjs` : 33 contrôles de modèle et de rendu, dont 6 sur les décisions du 1er janvier (Node 24). Ce n'est pas un test de sécurité ni de backend.
 - Les tests couvrent l’avance et le recul de deux minutes de l’heure civile, puis le retour au premier plan après expiration avec et sans disponibilité du registre fictif. Le scénario navigateur inclut aussi les deux décalages. Sous Playwright, l’origine de l’horloge simulée pouvait valoir −1 avant le premier appel à `performance.now()`. Sur `d39c70c`, ce cas provoquait un second `hello()` dès le premier affichage. Un test Node reproduit cette initialisation différée et vérifie l’ordre des lectures ainsi que l’horodatage obtenu. Après correction, le navigateur ne sollicite la reconnaissance qu’une fois avant le rappel prévu à 55 secondes.
 - `node test-candid.cjs` (avec les dépendances de la racine disponibles) a réussi 13 contrôles, dont encodage/décodage des réponses `publicOffers` et `publicHotel` avec les types extraits du Candid gelé, prix masqués, A13, erreurs, empreinte CSP.
 - `CHROMIUM=/chemin/chromium python -u test.py` : 46 contrôles réussis sur Chromium 158.0.8127.0, 320, 360, 390, 768, 1280 px. Ancienne révision b7aa8e7 : échec du démarrage, fonction globale `top`; renommage et CSP recalculée. Vérification hors réseau. Horloge simulée à 55 et 60 secondes, panne pendant une recherche et blocage pendant la saisie des places compris. Aucun test sur téléphone physique.

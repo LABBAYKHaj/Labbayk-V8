@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-M9oLaZKTDh+UfGQg+M84AS5Kh5o2Z+02iJytJ2vnN94='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-zQu2YnHmk1t0GLydjKDXYsKqYPLD3ZjymZF16NNkG6E='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -357,13 +357,33 @@ function createBooking(f){
  const contact=d.get("contact").trim();
  if(!contact||travelers.some(t=>!t.name||!["Homme","Femme"].includes(t.gender)))return {error:"Complétez le contact et chaque voyageur."};
  const b={code:referenceCode(),version:1,status:"reserved",account,seller:o.seller,offer:o.id,option:v.id,
-  createdAt:bookingTime(),soldAt:null,cancelledAt:null,paidXaf:null,declaredPaidAt:null,proof:null,placeAlertAt:null,claim:null,debits:[],
+  createdAt:bookingTime(),soldAt:null,cancelledAt:null,paidXaf:null,declaredPaidAt:null,proof:null,placeAlertAt:null,placesCheckAt:null,claim:null,debits:[],
   contact,couples,travelers,note:d.get("note").trim(),beds:rate.beds,
   sellerName:agency(o.seller).name,offerTitle:o.title,optionLabel:v.optionLabel||"",
   hotels:[...v.hotels],hotelNames:v.hotels.map(id=>hotel(id).name),departure:o.departure,returnDate:o.returnDate,
   unitPriceXaf:total(rate),totalXaf:n*total(rate),depositXaf:o.depositXaf??null,depositTotalXaf:o.depositXaf==null?null:n*o.depositXaf,paymentInfo:bookingLab.payment[o.seller]||"Consultez l’agence pour les modalités de paiement."};
  bookingLab.rows.unshift(b);bookingLab.keys.set(key,{input,b});
  return {booking:b};
+}
+// Dans le LAB, retirer une ligne supprime sa clé de stock. Un simple
+// réglage du nombre ne clôt pas la période. Chaque offre a son propre stock.
+const stockPeriods=new WeakMap();
+function linePeriod(o,id){
+ let periods=stockPeriods.get(o.places);
+ if(!periods){
+  periods=new Map();
+  o.places=new Proxy(o.places,{
+   deleteProperty(stock,key){
+    if(!Reflect.deleteProperty(stock,key))return false;
+    periods.delete(key);
+    return true;
+   }
+  });
+  stockPeriods.set(o.places,periods);
+ }
+ const key=String(id);
+ if(!periods.has(key))periods.set(key,Symbol());
+ return periods.get(key);
 }
 // Une seule transition synchrone après relecture des droits, de la version et des places.
 // Cette simulation ne reproduit pas les attentes entre canisters.
@@ -375,10 +395,9 @@ function changeBooking(b,expected,action,data={}){
   if(!reason)return "Écrivez le motif de l’annulation.";
   if(b.status==="sold"){
    // Une ligne absente ne bloque pas l’annulation et ne se transfère pas à une autre.
-   b.missingReturns=[];
-   for(const id of b.debits){
-    if(o?.options.some(v=>v.hotels.includes(id))&&Number.isSafeInteger(o.places[id]))o.places[id]+=n;
-    else b.missingReturns.push(id);
+   for(const {id,period} of b.debits){
+    if(o?.options.some(v=>v.hotels.includes(id))&&Number.isSafeInteger(o.places[id])&&linePeriod(o,id)===period)o.places[id]+=n;
+    else b.placesCheckAt??=bookingTime();
    }
    b.debits=[];
   }
@@ -392,8 +411,8 @@ function changeBooking(b,expected,action,data={}){
    b.placeAlertAt??=bookingTime();
    return shortageText;
   }
-  b.debits=[...b.hotels];
-  for(const id of b.debits)o.places[id]-=n;
+  b.debits=b.hotels.map(id=>({id,period:linePeriod(o,id)}));
+  for(const {id} of b.debits)o.places[id]-=n;
   Object.assign(b,{status:"sold",soldAt:bookingTime(),paidXaf:data.paid});
  }else if(action==="declare"&&role==="member"&&b.status==="reserved"){
   Object.assign(b,{declaredPaidAt:bookingTime(),paymentRef:data.ref.trim()||null});
@@ -415,7 +434,9 @@ function verifyCode(input){
  const code=input.trim().toUpperCase();
  const b=bookingLab.rows.find(r=>r.code===code);
  if(!b)return null;
- return {status:b.status,sellerName:b.sellerName,offerTitle:b.offerTitle,travelers:b.travelers.length};
+ const brief={status:b.status,travelers:b.travelers.length};
+ const full=recognized()||(model.settings.registryFresh&&model.settings.browse);
+ return full?{...brief,sellerName:b.sellerName,offerTitle:b.offerTitle}:brief;
 }
 
 
@@ -557,11 +578,18 @@ function refreshQuote(){
  $("quoteDeposit").textContent=unitDeposit?depositText({depositXaf:unitDeposit,depositTotalXaf:n*unitDeposit,travelers:{length:n}}):"";
  $("quote").innerHTML=`<span>${n} × ${fmt(unit)}</span><strong>${fmt(n*unit)}</strong>`;
 }
+function sellerNotices(b){
+ if(sellerId()!==b.seller||!mayRead(b))return "";
+ const claim=b.claim?`<p class="note">Réclamation ouverte le ${bookingDate(b.claim.at)}</p>`:"";
+ const check=b.placesCheckAt?`<p class="note">Places à vérifier · ${bookingDate(b.placesCheckAt)}. Les places des hôtels retirés ou remis à neuf n’ont pas été recréditées.</p>`:"";
+ return claim+check;
+}
 function ticketCard(b){
  return `<article class="card ticket"><div class="row">${statusBadge(b)}<small>${bookingDate(b.createdAt)}</small></div>
   <strong class="code">${b.code}</strong><h3>${esc(b.offerTitle)}</h3>
   <p>${esc(role==="member"?b.sellerName:b.travelers[0].name)} · ${countLabel(b.travelers.length)}</p>
   ${b.declaredPaidAt?tag("Paiement déclaré"):""}${b.placeAlertAt&&b.status==="reserved"?`<p class="note">Manque de places signalé le ${bookingDate(b.placeAlertAt)}</p>`:""}
+  ${sellerNotices(b)}
   <div class="tear row"><strong>${fmt(b.totalXaf)}</strong>${actionButton("detail","Ouvrir",b,"primary")}</div></article>`;
 }
 function bookingInbox(){
@@ -582,9 +610,8 @@ function verifyPage(){
 }
 function showVerified(code){
  const out=$("checkResult"),v=verifyCode(code);
- if(!model.settings.registryFresh){out.textContent="Vérification indisponible.";return}
  if(!v){out.textContent="Numéro introuvable. Vérifiez les caractères saisis.";return}
- const hidden=role==="visitor"&&!model.settings.browse;
+ const hidden=v.sellerName==null||v.offerTitle==null;
  out.innerHTML=`<div class="rate">${statusBadge(v)}${hidden?"":`<h3>${esc(v.offerTitle)}</h3><p>${esc(v.sellerName)}</p>`}<p>${countLabel(v.travelers)}</p></div>`;
 }
 
@@ -608,7 +635,7 @@ function showDetails(b,info=""){
   <h3>${esc(b.offerTitle)}</h3><span>${esc([b.optionLabel,...b.hotelNames].filter(Boolean).join(" · "))}</span>
   ${dates?`<span>${dates}</span>`:""}</div>${state}${pdf}
   ${member&&b.claim?`<div class="rate">${tag("Réclamation ouverte","warn")}<p>${esc(b.claim.text)}</p></div>`:""}
-  ${!member&&b.missingReturns?.length?'<p class="note">Vérifiez les places des hôtels retirés. Aucune place n’a été transférée à un autre hôtel.</p>':""}
+  ${sellerNotices(b)}
   <div class="tear"><h3>${countLabel(b.travelers.length)}</h3><ol>${travelers}</ol>
   <p>${b.beds?`Chambre souhaitée de ${b.beds} lits · `:""}Couples · ${b.couples}</p>
   ${member?"":`<p>Contact · ${esc(b.contact)}</p>`}${b.note?`<p>${esc(b.note)}</p>`:""}</div>
@@ -628,7 +655,7 @@ function editBooking(b,action){
  const titles={cancel:"Annuler la réservation",sell:"Confirmer la vente",declare:"J’ai payé",remove:"Retirer la photo"};
  const submits={cancel:"Confirmer l’annulation",sell:"Confirmer « Vendu »",declare:"Enregistrer la déclaration",remove:"Confirmer le retrait"};
  let html="";
- if(action==="cancel")html=`<p>${b.status==="sold"&&b.hotels.length?"Les places seront rendues aux hôtels débités encore présents. ":""}Aucun remboursement automatique. Pour changer la demande, faites une nouvelle réservation.</p>
+ if(action==="cancel")html=`<p>${b.status==="sold"&&b.hotels.length?"Les places seront rendues aux hôtels débités restés dans l’offre sans interruption. ":""}Aucun remboursement automatique. Pour changer la demande, faites une nouvelle réservation.</p>
   <label class="field">Motif de l’annulation<textarea name="reason" required maxlength="300"></textarea></label>`;
  if(action==="sell")html=`<p>Vérifiez le montant réellement reçu. La déclaration du pèlerin reste facultative.</p>
   <div class="summary"><span>${countLabel(b.travelers.length)}</span><strong>${fmt(b.totalXaf)}</strong></div>

@@ -121,4 +121,64 @@ test('Refus persistant sans inscription proposée, aucun ancien tarif, aucun rap
  assert.doesNotMatch(run('catalog()'),/Inscrivez-vous|FCFA|<article/);
  run('role="visitor";calls=0');assert.match(run('catalog()'),/Inscrivez-vous/);assert.equal(run('calls'),0);
 });
+
+// Données fictives du lot 2. Simuler les éditions de l’offre sans réseau.
+run(`helloReply=initialHello;known.clear();session=null;role="visitor";
+ model.settings.browse=false;model.settings.registryFresh=true;
+ const sample={code:"LBK-TEST",status:"reserved",seller:1,offer:1,option:1,account:1n,
+  sellerName:"Agence fictive",offerTitle:"Offre fictive",createdAt:"2027-01-01",version:1,
+  travelers:[{name:"Fictif",gender:"Homme"}],hotels:[1,2],hotelNames:["A","B"],
+  paymentInfo:"Test",totalXaf:100,unitPriceXaf:100,placesCheckAt:null,
+  claim:{at:"2027-01-02",text:"Message confidentiel"}};
+ bookingLab.rows.push(sample);`);
+test('Visite fermée, seuls état et effectif sortent du modèle',()=>{
+ assert.deepEqual(JSON.parse(run('JSON.stringify(verifyCode(sample.code))')),{status:"reserved",travelers:1});
+ const h=run('showVerified(sample.code);$("checkResult").innerHTML');
+ assert.match(h,/Réservé.*1 voyageur/);assert.doesNotMatch(h,/fictive|undefined|null/);
+});
+test('Visite ouverte puis inconnue, retrait des deux noms dès la seconde réponse',()=>{
+ run('model.settings.browse=true;showVerified(sample.code)');
+ assert.match(run('$("checkResult").innerHTML'),/Offre fictive.*Agence fictive/);
+ run('model.settings.registryFresh=false;showVerified(sample.code)');
+ assert.match(run('$("checkResult").innerHTML'),/Réservé.*1 voyageur/);
+ assert.doesNotMatch(run('$("checkResult").innerHTML'),/fictive/);
+});
+run('model.settings.registryFresh=true;model.settings.browse=false');
+test('Visite fermée, compte sans reconnaissance puis reconnu et expiré',()=>{
+ run('role="member";known.clear()');
+ assert.equal(run('verifyCode(sample.code).offerTitle'),undefined);
+ assert.equal(run('helloReply();verifyCode(sample.code).offerTitle'),'Offre fictive');
+ assert.equal(run('time+=60000;verifyCode(sample.code).sellerName'),undefined);
+});
+test('Réclamation datée pour le vendeur, texte réservé au titulaire et au propriétaire',()=>{
+ run('role="agency"');
+ for(const h of [run('ticketCard(sample)'),run('showDetails(sample);$("dialogBody").innerHTML')]){
+  assert.match(h,/Réclamation ouverte[^]*02\/01\/2027/);
+  assert.doesNotMatch(h,/Message confidentiel/);
+ }
+ assert.match(run('role="member";showDetails(sample);$("dialogBody").innerHTML'),/Message confidentiel/);
+});
+test('Hôtel retiré puis remis à 9, seul le second est recrédité, signal daté pour l’agence',()=>{
+ run('role="agency";const stockOffer=offer(1);stockOffer.places[1]=10;stockOffer.places[2]=3');
+ assert.equal(run('changeBooking(sample,1,"sell",{paid:0})'),"");
+ run(`stockOffer.options[0].hotels=[2];delete stockOffer.places[1];
+  stockOffer.options[0].hotels=[1,2];stockOffer.places[1]=9;`);
+ assert.equal(run('changeBooking(sample,2,"cancel",{reason:"Essai"})'),"");
+ assert.equal(run('stockOffer.places[1]'),9);assert.equal(run('stockOffer.places[2]'),3);
+ assert.ok(run('sample.placesCheckAt'));
+ assert.match(run('ticketCard(sample)'),/Places à vérifier/);
+ assert.match(run('showDetails(sample);$("dialogBody").innerHTML'),/Places à vérifier/);
+ assert.doesNotMatch(run('role="member";ticketCard(sample)'),/Places à vérifier/);
+ assert.ok(run('changeBooking(sample,2,"cancel",{reason:"Rejeu"})'));
+ assert.equal(run('stockOffer.places[2]'),3);
+});
+test('Nouveau débit après retour, simple réglage du stock et restitution normale sans signal',()=>{
+ run('role="agency";stockOffer.places[1]=9;stockOffer.places[2]=3;const nextSale={...sample,status:"reserved",soldAt:null,cancelledAt:null,version:1,placesCheckAt:null}');
+ assert.equal(run('changeBooking(nextSale,1,"sell",{paid:0})'),"");
+ run('stockOffer.places[1]=6');
+ assert.equal(run('changeBooking(nextSale,2,"cancel",{reason:"Essai"})'),"");
+ assert.equal(run('stockOffer.places[1]'),7);assert.equal(run('stockOffer.places[2]'),3);
+ assert.equal(run('nextSale.placesCheckAt'),null);
+ assert.doesNotMatch(run('ticketCard(nextSale)'),/Places à vérifier/);
+});
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');
