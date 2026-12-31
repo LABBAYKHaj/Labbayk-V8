@@ -74,7 +74,7 @@ Dans **Mon espace → Aa**, changer la taille ou la police désactive « Utilise
 
 ## Vérification croisée sans déploiement
 
-Dans une copie propre contenant le registre R4 (contre-relecture backend `c81d2ec`), exécuter `npm ci`, `npm run build` et `npm run empreintes` à la racine. Dans `frontend`, après `npm ci`, lancer avec Python, Playwright et Chromium installés la commande suivante, en adaptant les chemins.
+Dans une copie propre contenant le registre R4 (registre avec contrôle d’existence des comptes, `5492eed`), exécuter `npm ci`, `npm run build` et `npm run empreintes` à la racine. Dans `frontend`, après `npm ci`, lancer avec Python, Playwright et Chromium installés la commande suivante, en adaptant les chemins.
 
     CHROMIUM=/chemin/chromium python tests/relecture.py /chemin/racine-backend
 
@@ -82,7 +82,7 @@ Quand les deux dossiers sont réunis, le dernier argument devient facultatif. Le
 
 ### Contrat R4 et interface 45B
 
-Le client conserve ses 12 lectures et 15 écritures. Le contrat complet de référence R4 comprend 88 méthodes ; `accountOf`, `isAdmin`, `agenciesBrief` et `journalStatus` restent hors du client. Le registre R4 renvoie 13 réglages ; l’interface utilise 12 réglages. La référence R3 reste compatible : si `public.browse` est absent, aucun réglage de visite libre n’est proposé, ni écrit. Toute valeur de ce réglage présente mais invalide bloque le parcours. Le test de la variante d’essai vérifie séparément le plafond initial de 500 inscriptions libres par jour et la fermeture de la confirmation par agence.
+Le client conserve ses 12 lectures et 15 écritures. Le contrat complet de référence R4 comprend 89 méthodes. Les lectures `accountOf`, `accountsExist`, `isAdmin`, `agenciesBrief` et `journalStatus` restent hors du client. Le contrôle de l’existence des comptes relève du service Commerce. Le test `tests/wasm-check.cjs` vérifie que le navigateur ne peut pas appeler `accountsExist` via le client, même avec une session propriétaire. Le registre R4 renvoie 13 réglages ; l’interface utilise 12 réglages. La référence R3 reste compatible : si `public.browse` est absent, aucun réglage de visite libre n’est proposé, ni écrit. Toute valeur de ce réglage présente mais invalide bloque le parcours. Le test de la variante d’essai vérifie séparément le plafond initial de 500 inscriptions libres par jour et la fermeture de la confirmation par agence.
 
 Lorsque `public.browse=0`, un visiteur ou une identité connectée sans compte voit une invitation à s’inscrire ou à se connecter (si l’inscription est fermée, uniquement la connexion et les codes existants). La recherche et la fiche sont indisponibles ; les comptes et le propriétaire restent autorisés. Le registre garde la décision effective. L’écran relit le réglage en naviguant, au retour sur l’onglet et avant d’ouvrir une fiche ; une vue déjà ouverte ne constitue pas un contrôle de droits.
 

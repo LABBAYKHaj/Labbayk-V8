@@ -14,8 +14,8 @@ function checked(file, hash) {
   return name;
 }
 const {PocketIc: Local} = require(checked('wasm-local.cjs','5743ce61bf1ae41a56138b03a90f1eac422f9e5e1b50a9d98251e58c1cc99135'));
-const {idlFactory} = require(checked('../reference/Entreprise.idl.cjs','b2a2731183f36c70e68a9365d2a15e508a5cbaf4fd0d07b0804eca38f5341a51'));
-const wasm = fs.readFileSync(checked('Entreprise-45B.wasm','a314a2bb8b937b40ef554f67a04df113d6d226eaa9eb8f686d8bcc27d80ede59'));
+const {idlFactory} = require(checked('../reference/Entreprise.idl.cjs','543b06beac22e05a39e0e9fca8ee2886f4d8d50215c68f8fa50f6393db8899fb'));
+const wasm = fs.readFileSync(checked('Entreprise-45B.wasm','0f924a146cd24167e4e08fb7162df06ac04a49d6645d52988aa8232027773ee3'));
 const p = n => Principal.selfAuthenticating(new Uint8Array(32).fill(n));
 const ok = x => {assert.ok(Object.hasOwn(x,'ok'), 'Succès attendu, réponse '+Object.keys(x.err ?? {}).join(',')); return x.ok};
 const refused = (x,error) => assert.deepEqual(x,{err:{[error]:null}});

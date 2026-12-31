@@ -50,6 +50,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('R4-10','Nom et etat de plusieurs agences ; une agence inconnue est omise',r.ok?r.ok.items.map(x=>x.name+':'+Object.keys(x.state)[0]).join(','):code(r),'Agence Alpha:active,Agence Beta:suspended');
   test('R4-11','Plus de 200 numeros : refuse',code(await attempt(()=>s.agenciesBrief(Array.from({length:201},(_,i)=>BigInt(i))))),'limit');
   test('R4-12','Un chef ne peut pas lire l etat d une autre agence par cette voie',code(await attempt(()=>chief.a.agenciesBrief([Bg]))),'forbidden');
+  r=await attempt(()=>s.accountsExist([chief.account,9999n,plain.account,0n]));
+  test('R4-18','Existence de plusieurs comptes, une reponse par numero et dans l ordre ; un numero futur n existe pas',r.ok?r.ok.join(','):code(r),'true,false,true,false');
+  test('R4-19','Plus de 200 numeros : refuse ; un compte ordinaire et un anonyme ne peuvent pas interroger',[code(await attempt(()=>s.accountsExist(Array.from({length:201},(_,i)=>BigInt(i))))),code(await attempt(()=>chief.a.accountsExist([1n]))),code(await attempt(()=>anon.accountsExist([1n])))].join(','),'limit,forbidden,unauthenticated');
   ok(await e.setService(svc,false));
   test('R4-13','Un service retire perd aussitot ces lectures',code(await attempt(()=>s.accountOf(chief.key))),'forbidden');ok(await e.setService(svc,true));
   // ----- Cles et administrateur remplaces -----

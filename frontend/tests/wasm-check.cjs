@@ -22,10 +22,10 @@ const checked = (name,hash)=>{
   return file;
 };
 const {PocketIc: Local} = require(checked('inscription/wasm-local.cjs','5743ce61bf1ae41a56138b03a90f1eac422f9e5e1b50a9d98251e58c1cc99135'));
-const enterprise = checked('reference/Entreprise.idl.cjs','b2a2731183f36c70e68a9365d2a15e508a5cbaf4fd0d07b0804eca38f5341a51');
-checked('reference/Entreprise.did','16d56458a58d7f32b3a9e31da9bc98b3ac831043a59a7144b23f40677aa2c3da');
+const enterprise = checked('reference/Entreprise.idl.cjs','543b06beac22e05a39e0e9fca8ee2886f4d8d50215c68f8fa50f6393db8899fb');
+checked('reference/Entreprise.did','c8918cb9b5e03a21101d98eab799c3f6f786a6bbb9283ef686cf1d2672cd15fe');
 const {idlFactory: original} = require(enterprise);
-const wasm = fs.readFileSync(checked('inscription/Entreprise-45B.wasm','a314a2bb8b937b40ef554f67a04df113d6d226eaa9eb8f686d8bcc27d80ede59'));
+const wasm = fs.readFileSync(checked('inscription/Entreprise-45B.wasm','0f924a146cd24167e4e08fb7162df06ac04a49d6645d52988aa8232027773ee3'));
 const {idlFactory: witnessIDL} = require(checked('reference/Temoin.idl.cjs','ddbffa66bcd6569b7866790acb4deb3343a775da7bc267d7814e9d12ec443a60'));
 const witnessWasm = fs.readFileSync(checked('reference/Temoin-43.wasm','c0090dab610e07c67607343b75b7536cbfdb87237793f43ac40da3bd4f81a1d3'));
 const P = n => Principal.selfAuthenticating(new Uint8Array(32).fill(n));
@@ -51,6 +51,11 @@ async function main() {
   const methods = new Map(filtered({IDL})._fields);
   assert.equal(methods.size,27);
   assert.equal(reads.length,12);
+  assert.deepEqual(originalFields.get('accountsExist')?.annotations,['query']);
+  assert.equal(methods.has('accountsExist'),false);
+  for (const writing of [false,true]) {
+    assert.throws(()=>checkRequest('accountsExist',[[1n]],writing,P(2).toText(),true),{code:'forbidden'});
+  }
   assert.ok(originalFields.has('journalStatus') && !methods.has('journalStatus'));
   assert.ok(!methods.has('proposeAdmin')&&!methods.has('setService'));
   for(const method of ['revokeMember','restrictMember','restoreMember','acceptAdmin']){
@@ -146,6 +151,17 @@ async function main() {
     let h;
     try {await toggle(true); h=await chief.write('register');} finally {await toggle(false)}
     assert.equal(unpack(await setup.exportAccounts(0n,1n)).total,1n);
+    // La lecture de service reste absente du client, même dans une session propriétaire.
+    assert.deepEqual(unpack(await setup.accountsExist([h,9999n,h,0n])),[true,false,true,false]);
+    const service = lab.createActor({canisterId:id,idlFactory:original});
+    service.setPrincipal(witnessId);
+    assert.deepEqual(unpack(await service.accountsExist(Array(200).fill(h))),Array(200).fill(true));
+    assert.deepEqual(await service.accountsExist(Array(201).fill(h)),{err:{limit:null}});
+    service.setPrincipal(P(3));
+    assert.deepEqual(await service.accountsExist([h]),{err:{forbidden:null}});
+    service.setPrincipal(Principal.anonymous());
+    assert.deepEqual(await service.accountsExist([h]),{err:{unauthenticated:null}});
+    console.log('R4 • accountsExist réservé aux services et à la plateforme, absent du client. Ordre, doublons et seuil de 200 vérifiés.');
     console.log('Réglages de l’interface • ouverture et fermeture confirmées et relues. Seul le chef a créé son compte.');
     const a = unpack(await setup.registerAgency({
       name:'Agence fictive',city:'Ville essai',country:'CF',reference:'R41',
