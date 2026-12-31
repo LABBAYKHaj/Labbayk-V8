@@ -41,7 +41,7 @@ Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 3 levée à
 | 1 | ~~Mémorisation de « Aa » après fermeture~~ **Levée le 30 décembre, 16 h 31** : le propriétaire rapporte « Aa reste », après la procédure de fermeture complète que Claude lui avait donnée. Capture jointe à Claude : taille « Standard · 100 % », police « Classique (sérif) », compte n° 1 | — |
 | 2 | ~~Refus d'un code d'invitation déjà utilisé~~ **Levée le 30 décembre.** Le propriétaire a créé une invitation « Dossiers » à 16 h 53, l'a utilisée sans connexion : code secret à six chiffres créé directement, sans Internet Identity, puis « compte n° 4 ». Il a ensuite ressaisi le même code : refus, « déjà utilisé ou expiré ». D'après son récit, cette seconde saisie a été faite après ouverture de son espace par le code secret, donc depuis le compte n° 4 lui-même : le cas observé cumule code consommé et compte déjà membre. À 18 h 28, capture vue par Claude : « Compte n° 4 · Compte rattaché · Agence Essai 1C · Dossiers · Accès en vigueur » | — |
 | 13 | ~~Deux faiblesses de l'interface relevées le 30 décembre : code secret oublié sans issue, code refusé laissant un coffre sans compte~~ **Corrigées et livrées le 30 décembre** (ticket n° 16, demandes n° 17 et 18) : « J'ai oublié mon code secret », reprise et abandon d'une tentative, messages utiles, mention du lien au navigateur. **Essai du propriétaire sur Android, 22 h 44 à 23 h 18** : le chef émet un rattachement pour « Compte n° 4 · Dossiers » ; l'employé saisit numéro et code ; le registre rend « Compte n° 4 · Agence Essai 1C · Dossiers » ; après « Remplacer l'accès de ce navigateur », le compte s'ouvre avec le nouveau code secret et l'ancien est refusé. Captures vues par Claude pour l'émission et la vérification ; les deux derniers points sont rapportés par lui. La reprise puis l'abandon d'une tentative ne sont couverts que par les essais automatiques | — |
-| 14 | ~~Version périmée après une livraison~~ **Corrigée et livrée le 31 décembre à 00 h 25** (ticket n° 15, demandes n° 20 et 21) : repère de version et bandeau « Recharger l'application », `Cache-Control: no-cache` sur la page. Relevé de ChatGPT sur la passerelle publique : sept chemins conformes, ancien validateur → nouvelle page, « Version 7264df27 · À jour » dans Chrome. Essai local de Claude avec le même fichier, installation puis retour arrière. **Non vu sur le téléphone du propriétaire à la clôture** | Regard du propriétaire, ticket n° 15 |
+| 14 | ~~Version périmée après une livraison~~ **Corrigée et livrée le 31 décembre ; contrôles après installation à 00 h 25** (ticket n° 15, demandes n° 20 et 21) : repère de version et bandeau « Recharger l'application », `Cache-Control: no-cache` sur la page. Relevé de ChatGPT sur la passerelle publique : sept chemins conformes, ancien validateur → nouvelle page, « Version 7264df27 · À jour » dans Chrome. Essai local de Claude avec le même fichier, installation puis retour arrière. **Non vu sur le téléphone du propriétaire à la clôture** | Regard du propriétaire, ticket n° 15 |
 | 3 | ~~Sélecteur de compte~~ **Levée le 30 décembre, 16 h 42** : le propriétaire a choisi le compte « Secour2 » sous son Internet Identity (identifiant `su4ii…`, confirmé par lui et par une troisième capture). Capture vue par Claude : « Identité connectée », aucun espace d'agence, « Les nouvelles inscriptions sont fermées », apparence par défaut alors que le compte n° 1 affichait la police sérif — les préférences sont bien propres à chaque compte | — |
 | 4 | **Objectif de 5 s pour le retrait d'un droit : non démontré.** Mesuré à 6,101–6,537 s, registre et témoin sur deux sous-réseaux ; chaque appel au témoin a pris 7 à 12 s dans cette configuration. La part due aux deux sous-réseaux n'est pas isolée | **Accord de principe du propriétaire le 30 décembre**, à faire au début de la tranche 2, ticket n° 19 |
 | 5 | Panne et reprise du registre : **vérifiées en simulation locale** (PocketIC, essais R-5 et R-6 : refus pendant l'indisponibilité, retrait maintenu après mise à jour, arrêt et redémarrage) ; **non essayées sur le réseau ICP d'essai**, aucun arrêt n'ayant été autorisé | **Accord de principe du propriétaire le 30 décembre** pour un arrêt puis redémarrage du registre d'essai, au début de la tranche 2, ticket n° 19 |
@@ -49,9 +49,9 @@ Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 3 levée à
 | 7 | Annuler une invitation déjà émise : aucune méthode dans le registre. **Le propriétaire a refusé le 30 décembre de modifier le registre pour cela** | Reste un manque connu |
 | 8 | Témoin : durée et plafond des préparations abandonnées | Ticket n° 4 |
 | 9 | Vérification du numéro par WhatsApp : hors essai, aucun message réel envoyé (décision A5) | Inchangé |
-| 10 | Les observations sur téléphone reposent sur le récit du propriétaire. Claude a vu deux captures du 30 décembre (préférences du compte n° 1, espace du compte « Secour2 », écran de transfert de l'administration non validé) | — |
+| 10 | Les observations sur téléphone reposent sur le récit du propriétaire. Claude a vu plusieurs captures du 30 décembre (préférences du compte n° 1, espace du compte « Secour2 », écran de transfert de l'administration non validé) | — |
 | 12 | ~~« J'ai un code » sans explication, zéro confondu avec O~~ **Livré le 31 décembre** : mention du navigateur avant la saisie, zéro et un nommés. Non vu sur le téléphone à la clôture | Regard du propriétaire, ticket n° 15 |
-| 11 | ~~Apparence par défaut~~ **Livrée le 31 décembre** : « Classique (sérif) », 100 %, pour le visiteur et les comptes sans préférence ; préférences enregistrées conservées. Les comptes qui avaient choisi le style d'origine passent au sérif, ce choix n'ayant pas été enregistré par l'ancienne version. **Non vue sur le téléphone du propriétaire à la clôture** | Regard du propriétaire, ticket n° 15 |
+| 11 | ~~Apparence par défaut~~ **Livrée le 31 décembre** : « Classique (sérif) », 100 %, pour le visiteur et les comptes sans préférence ; préférences enregistrées conservées. Seul le choix explicite « Labbayk » à 100 % passe au sérif : l'ancienne version l'effaçait au lieu de l'enregistrer. Les autres réglages utilisant la police d'origine, à une autre taille, étaient enregistrés et sont conservés. **Non vue sur le téléphone du propriétaire à la clôture** | Regard du propriétaire, ticket n° 15 |
 
 ## Leçons
 
@@ -66,13 +66,13 @@ Essais du propriétaire du 30 décembre, 16 h 31 : n° 1 levée, n° 3 levée à
 
 ## Livraisons de l'interface pendant la 1D
 
-| Date | Contenu | Paquet |
+| Date du contrôle après installation | Contenu | Paquet |
 |---|---|---|
-| 30 décembre, matin | Aa et installation sur l'écran d'accueil | `8cef00d3…` |
+| 30 décembre, 9 h 53 | Aa et installation sur l'écran d'accueil | `8cef00d3…` |
 | 30 décembre, 20 h 55 | Accès sur appareil : code secret oublié, reprise, abandon | `ce88b66b…` |
 | 31 décembre, 00 h 25 | Version, cache, apparence par défaut, textes | `df8ebb11…` |
 
-Chaque paquet a été reconstruit et comparé sur la machine de GitHub avant installation, installé par ChatGPT seul, sur l'interface seule. Le registre et le témoin n'ont reçu aucune mise à jour depuis la 1C.
+Chaque paquet a été reconstruit et comparé sur la machine de GitHub avant installation, installé par ChatGPT seul, sur l'interface seule. Les heures sont celles des contrôles de ChatGPT après installation (20 h 55 : relecture sans cache) ; l'heure exacte de chaque installation n'est pas établie par ses relevés. Le registre et le témoin n'ont reçu aucune mise à jour depuis la 1C.
 
 ## Coût
 
@@ -81,6 +81,6 @@ Chaque paquet a été reconstruit et comparé sur la machine de GitHub avant ins
 ## État laissé
 
 - Les trois canisters d'essai restent en place, avec leurs données fictives : quatre comptes, dont le n° 4 « Dossiers » créé puis rattaché le 30 décembre.
-- `main` n'a pas été modifiée ; l'intégration est sur `develop`.
+- `main` n'a pas été modifiée. Le code de l'interface est intégré à `develop` par les demandes n° 17 et 20. Les dossiers de livraison (paquet, recette, comparateur) sont dans les demandes n° 18 et 21, encore ouvertes à la relecture et non fusionnées ; la n° 21 contient aussi le commit `4a9d0c3` de la n° 18.
 - V7, Omra et Commerce V8, les sauvegardes réelles et leur assistant : non touchés.
 - Tranche 2 : périmètre discuté dans le ticket n° 12 ; **non autorisée**.
