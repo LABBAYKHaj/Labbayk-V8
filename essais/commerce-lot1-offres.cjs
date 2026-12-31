@@ -93,6 +93,12 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   ok(await C(salesA.key).setPlaces(o1,hD,3n,3n));
   test('D-21','Un numero d option inconnu ou repete est refuse',[code(await C(salesA.key).updateOffer(o1,3n,{...v2,options:[opt('x',[],[prix(null,5n)],2n)]})),code(await C(salesA.key).updateOffer(o1,3n,{...v2,options:[opt('x',[],[prix(null,5n)],1n),opt('y',[],[prix(null,5n)],1n)]}))].join(','),'invalid,invalid');
   test('D-22','Une offre publiee doit rester publiable : forfait sans date de retour refuse, rien n est ecrit',[code(await C(salesA.key).updateOffer(o1,3n,{...v2,return:[]})),(await mine(chiefA.key,sA,o1)).version].join(','),'invalid,3');
+  {const cur=await mine(chiefA.key,sA,o1);const mod={kind:cur.kind,rubric:cur.rubric,tier:cur.tier,title:cur.title,about:cur.about,departure:cur.departure,return:cur.return,depositXaf:cur.depositXaf,options:cur.options.map(o=>({id:[o.id],optionLabel:o.optionLabel,hotels:o.hotels,prices:o.prices,bedsMax:o.bedsMax}))};
+   const avec=[...mod.options[0].prices,{beds:[5],priceXaf:1_000_000n,breakdown:[]}];   // un SEUL prix sans detail, ajoute aux prix existants
+   const r=await C(salesA.key).updateOffer(o1,cur.version,{...mod,options:[{...mod.options[0],prices:avec},...mod.options.slice(1)]});const apres=await mine(chiefA.key,sA,o1);
+   test('D-22b','Forfait Omra publie : un seul prix sans detail parmi plusieurs est refuse a la modification ; l offre publiee reste intacte et au catalogue',[code(r),apres.version===cur.version,J(apres.options)===J(cur.options),code(await anonyme.publicOffer(o1))].join(','),'invalid,true,true,ok');
+   const tous=ok(await anonyme.publicOffer(o1)).options.flatMap(o=>o.prices[0]);
+   test('D-22c','Chaque prix publie du forfait Omra porte un detail dont la somme egale le prix',tous.length>0&&tous.every(pr=>pr.breakdown.length>0&&pr.breakdown.reduce((x,l)=>x+l.amountXaf,0n)===pr.priceXaf),true)}
   test('D-23','Acompte superieur au plus petit prix : refuse sur une offre publiee',code(await C(salesA.key).updateOffer(o1,3n,{...v2,depositXaf:[700_001n]})),'invalid');
   // Hotels cites : garde-fous
   test('D-24','Hotel cite par une offre publiee : ne peut pas etre desactive ; cite par une offre : ne change pas de ville',[code(await C(salesA.key).setHotelActive(hM,await hv(sA,chiefA.key,hM),false)),code(await C(salesA.key).updateHotel(hM,await hv(sA,chiefA.key,hM),hot('Hotel Essai La Mecque','madinah',24_470_000n,39_611_100n)))].join(','),'invalid,invalid');
@@ -125,6 +131,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('D-37','Le vendeur corrige puis republie lui-meme : l offre revient au catalogue',[J(await C(salesA.key).updateOffer(hj,4n,{...hajj(hM,hD),about:'fictif, corrige'})),J(await C(salesA.key).publishOffer(hj,5n)),code(await anonyme.publicOffer(hj))].join(','),[J({ok:5n}),J({ok:6n}),'ok'].join(','));
   ok(await C(salesA.key).suspendOffer(hj,6n));ok(await C(admin).setHajjApproved(A,3n,false));
   test('D-38','Reprise refusee sans agrement, acceptee apres',[code(await C(salesA.key).resumeOffer(hj,7n)),code(await C(admin).setHajjApproved(A,4n,true)),code(await C(salesA.key).resumeOffer(hj,7n))].join(','),'hajjNotApproved,ok,ok');
+  {ok(await C(admin).blockOffer(hj,8n,'Troisieme motif fictif'));ok(await C(admin).setHajjApproved(A,5n,false));ok(await C(admin).unblockOffer(hj,9n));ok(await C(admin).setHajjApproved(A,6n,true));
+   test('D-38b','Agrement rendu alors que l offre debloquee est en brouillon : elle ne se republie PAS seule',[Object.keys((await mine(chiefA.key,sA,hj)).status)[0],code(await anonyme.publicOffer(hj))].join(','),'draft,notFound');
+   test('D-38c','L agence la republie elle-meme',[code(await C(salesA.key).publishOffer(hj,10n)),code(await anonyme.publicOffer(hj))].join(','),'ok,ok')}
 
   // ----- Prestataire agree : ses rubriques seulement -----
   ok(await C(admin).setProvider(prov.account,0n,'Prestataire Essai',[{lodging:null}],true));
