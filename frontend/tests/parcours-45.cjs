@@ -39,7 +39,7 @@ if(process.argv.includes('--html')){
   process.stdout.write(main.split('<script>')[0].replace(/script-src [^;]+;/,"script-src 'sha256-"+hash(bundle,'base64')+"';")+'<script>'+bundle+'</script></body></html>');
 }else{
   const wasm=read('inscription/Entreprise-45B.wasm');
-  assert.equal(hash(wasm),'c6eb6e4acf4abb5fe83086b90cf2b078d9663873138aa4f58f9f5470886f92f9');
+  assert.equal(hash(wasm),'0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36');
   const sim=require('../inscription/wasm-local.cjs').PocketIc.create();
   const P=n=>n?Principal.selfAuthenticating(new Uint8Array(32).fill(n)):Principal.anonymous();
   const sender=P(1),id=sim.createCanister({sender});

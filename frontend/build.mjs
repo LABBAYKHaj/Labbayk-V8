@@ -14,7 +14,7 @@ if(locked.autorisation1C!==false || Object.entries(locked).some(([k,v])=>k!=='au
 const dest=checkConfig(locked);
 if(dest!==null)throw Error('Verrou requis.');
 const src=read('reference/Entreprise.idl.cjs');
-if(sha(src)!=='5dfa70e198e5dde9bbc66bfccdb0353fd030365ef52bfcb77cd4fa9725e4a2ac')throw Error('Signature Candid différente de T1-R2.');
+if(sha(src)!=='63b4838500505b5d4cb074b8fd3458b2c72eb425d87674bebd9145daa53c0399')throw Error('Signature Candid différente de R3.');
 // Ne conserver que les méthodes autorisées parmi celles de l’interface de référence.
 const all=src.slice(src.indexOf('IDL.Service({')+13,src.lastIndexOf('})')).split(/,(?="[^"]+":IDL\.Func\()/);
 const fragments=new Map(all.map(x=>[x.split('"')[1],x]));
