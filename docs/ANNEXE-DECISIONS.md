@@ -256,7 +256,7 @@ Mots du propriétaire : « Assistant ia pour tout le monde ». Cette décision r
 - Le visiteur sans compte peut utiliser l'assistant, comme le prévoyait A6. Le réglage `assistant.visitor` reste à 1 ; rien à changer sur le réseau d'essai.
 - Le reste d'A8 ne change pas : il faut être inscrit pour réserver, écrire et noter.
 - Garde-fous conservés : l'assistant du visiteur ne lit que des informations publiques ; son usage reste plafonné par le réglage `assistant.visitorDaily` (20 par jour au départ) ; le propriétaire peut le refermer par le réglage.
-- À préciser avec le propriétaire : ce que voit l'assistant d'un visiteur quand la visite libre est fermée (A10). Proposition de Claude : il explique la plateforme et guide vers l'inscription, sans montrer d'agence ni d'offre.
+- **Décidé à 17 h 50** : quand la visite libre est fermée (A10), l'assistant d'un visiteur sans compte explique la plateforme et guide vers l'inscription, sans montrer d'agence ni d'offre.
 
 ## Points encore ouverts, mineurs
 
