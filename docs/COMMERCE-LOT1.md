@@ -33,20 +33,26 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 
 ## Preuves, en local
 
-- `node essais/commerce-lot1.cjs` : 68 contrôles (étape 1 et réserves des contre-relectures).
+- `node essais/commerce-lot1.cjs` : 71 contrôles (étape 1 et réserves des contre-relectures).
 - `node essais/commerce-lot1-offres.cjs` : 77 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
-- `node essais/commerce-lot1-attente.cjs` : 10 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses.
-- `node essais/commerce-lot1-fautif.cjs` : 45 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
+- `node essais/commerce-lot1-attente.cjs` : 13 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses.
+- `node essais/commerce-lot1-fautif.cjs` : 50 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
 
 ## Contre-relecture de ChatGPT du 31 décembre, 19 h 12 : cinq observations
 
 | Observation | Suite | Preuve |
 |---|---|---|
 | 1. Fiche privée rendue avec les moyens de paiement alors que l'agence est suspendue entre les deux lectures du registre | Corrigé | F-1, F-2 ; reproduit sur l'ancien code avec le registre factice |
-| 2. Prestataire agréé sur un numéro de compte inconnu | **Ouvert** : demande une lecture `accountExists` au registre, dans une demande de fusion séparée | — |
+| 2. Prestataire agréé sur un numéro de compte inconnu | Corrigé, avec la lecture `accountsExist` du registre (demande n° 31) | C-36b, C-36c, F-11, F-12 |
 | 3. Rubrique hébergement retirée : hôtels encore modifiables | Corrigé | C-41c, C-41d, C-41e |
 | 4. Plafond des places abaissé pendant l'attente | Corrigé | D-57b ; reproduit sur l'ancien code entre deux canisters réels |
 | 5. Places réglables sur une offre bloquée | Corrigé | D-35b |
+
+## Existence du compte d'un prestataire (31 décembre 2026, après la demande n° 31)
+
+`setProvider` lit `accountsExist([compte])` au registre, puis le droit du propriétaire en dernier ; après lui, plus aucune attente, et la version est relue. Sans réponse positive du registre : `notFound`, rien n'est écrit, que la ligne demandée soit active ou non. Désactiver une ligne déjà en place ne fait pas cette lecture. Un appelant qui n'est pas le propriétaire reçoit `forbidden` dans tous les cas : il n'apprend pas si un compte existe. Aucune signature ne change ; le contrat du lot reste identique octet pour octet.
+
+Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre factice : droit retiré pendant l'attente, désactivation sans lecture). Cinq fautes introduites de plus.
 
 ## Ce qui n'est pas prouvé
 
@@ -55,7 +61,7 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 - La limite de 60 secondes est encadrée à une milliseconde près (l'horloge d'essai ne se règle pas plus finement).
 - Coût au repos de la relecture (trois par minute) : non mesuré. À mesurer sur le réseau d'essai, après accord du propriétaire.
 - Date de départ déjà passée : non contrôlée à la publication.
-- `setProvider` accepte un numéro de compte que le registre ne connaît pas encore (observation 2 ci-dessus).
+- Version d'une ligne de prestataire changée pendant l'attente de `setProvider` : lu dans le code (la version est relue après la dernière attente), sans essai dédié. Le droit du propriétaire retiré pendant cette attente est prouvé (F-11).
 - Registre en reprise après restauration : non essayé avec Commerce (une reprise exige un registre vierge, donc sans service enregistré).
 - Les listes parcourent toutes les offres : acceptable au pilote, à revoir pour l'échelle.
 
@@ -65,4 +71,4 @@ Deux nombres de départ **confirmés par le propriétaire le 31 décembre 2026 �
 
 ## Reste à faire avant la clôture du lot
 
-Lecture `accountExists` du registre (demande séparée) puis contrôle d'existence dans `setProvider` ; revue de sécurité du service, constats classés et marqués prouvé ou lu ; relecture de ChatGPT.
+Revue de sécurité du service, constats classés et marqués prouvé ou lu ; relecture de ChatGPT.

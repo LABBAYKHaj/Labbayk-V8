@@ -10,6 +10,7 @@ const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
 const etat=IDL.Variant({active:IDL.Null,closed:IDL.Null,expired:IDL.Null,pending:IDL.Null,suspended:IDL.Null});
 const facIdl=({IDL})=>IDL.Service({setState:IDL.Func([etat],[],[]),afterNextAnswer:IDL.Func([etat],[],[]),setAtFixed:IDL.Func([IDL.Opt(IDL.Int)],[],[]),
+ adminGoneAfterNextExists:IDL.Func([],[],[]),setAdminGone:IDL.Func([IDL.Bool],[],[]),existsCalls:IDL.Func([],[IDL.Nat],['query']),
  counters:IDL.Func([],[IDL.Record({decides:IDL.Nat,briefs:IDL.Nat,state:etat})],['query'])});
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
 const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
@@ -57,6 +58,14 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('F-8','Reponse a jour : la suspension est enfin vue, l offre quitte le catalogue',[ok(await C(admin).status()).registryFresh,code(await anonyme.publicOffer(o))].join(','),'true,notFound');
   await F.setState({active:null});await F.afterNextAnswer({suspended:null});await settle(21_000);
   test('F-9','Agence suspendue juste APRES la reponse d une relecture : encore visible, au plus jusqu a la relecture suivante',[code(await anonyme.publicOffer(o)),(await settle(21_000),code(await anonyme.publicOffer(o)))].join(','),'ok,notFound');
+
+  // ----- Agrement d'un prestataire : existence du compte lue au registre, droit du proprietaire relu apres -----
+  const A=C(admin),nbP=async()=>ok(await A.status()).providers;
+  test('F-10','Temoin : le compte 1 existe, le proprietaire l agree ; le compte 2 n existe pas, refuse',[J(await A.setProvider(1n,0n,'Prestataire Factice',[{visa:null}],true)),code(await A.setProvider(2n,0n,'Fantome',[{visa:null}],true)),await nbP()].join(' | '),J({ok:1n})+' | notFound | 1');
+  await F.adminGoneAfterNextExists();const r11=code(await A.setProvider(1n,1n,'Change pendant l attente',[{lodging:null}],true));await F.setAdminGone(false);
+  test('F-11','Droit du proprietaire retire PENDANT l attente de la lecture d existence : refuse, la ligne et sa version sont intactes',[r11,(x=>x.name+':'+x.version)(ok(await A.providers(0n,10n)).items[0])].join(' | '),'forbidden | Prestataire Factice:1');
+  const ex0=await F.existsCalls();await F.setAdminGone(true);const r12=code(await A.setProvider(1n,1n,'Prestataire Factice',[{visa:null}],false));await F.setAdminGone(false);
+  test('F-12','Desactiver une ligne en place ne depend pas de la lecture d existence (aucun appel de plus) mais toujours du droit',[r12,await F.existsCalls()-ex0,J(await A.setProvider(1n,1n,'Prestataire Factice',[{visa:null}],false)),await F.existsCalls()-ex0].join(' | '),'forbidden | 0 | '+J({ok:2n})+' | 0');
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

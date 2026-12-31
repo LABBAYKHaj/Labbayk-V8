@@ -107,6 +107,7 @@ persistent actor class Commerce(registry : Principal) {
     decide : shared query (Nat, Principal, ROperation) -> async RResult<RDecision>;
     accountOf : shared query Principal -> async RResult<?Nat>;
     isAdmin : shared query Principal -> async RResult<Bool>;
+    accountsExist : shared query [Nat] -> async RResult<[Bool]>;
     agenciesBrief : shared query [Nat] -> async RResult<{changeSeq : Nat; at : Int; items : [RBrief]}>;
     settings : shared query () -> async [RSetting];
   };
@@ -357,13 +358,20 @@ persistent actor class Commerce(registry : Principal) {
     let s = #agency agency; let r = sellerRow(s); if (r.hajjVersion != expected) return #err(#stale);
     let n = {r with hajjApproved = approved; hajjVersion = r.hajjVersion + 1}; Map.add(sellers, Text.compare, sellerKey(s), n); changeSeq += 1;
     log(caller, if (approved) "hajj.approved" else "hajj.withdrawn", agency); #ok(n.hajjVersion) };
+  // Un agrement ne se pose jamais d'avance sur un numero de compte que le registre ne connait pas : la future personne qui recevrait ce numero
+  // en heriterait. L'existence est lue d'abord, le droit du proprietaire en dernier ; apres lui, plus aucune attente. Desactiver une ligne
+  // deja en place reste possible sans cette lecture (un retrait ne doit dependre de rien d'autre que du droit).
   public shared ({caller}) func setProvider(account : AccountId, expected : Version, name : Text, rubrics : [Rubric], active : Bool) : async Result<Version> {
-    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    if (anon(caller)) return #err(#unauthenticated);
+    let check = active or Map.get(providerRows, Nat.compare, account) == null;
+    let seen : RResult<[Bool]> = if (not check) #ok([true]) else { try { await reg.accountsExist([account]) } catch (_) { registryFailures += 1; return #err(#registry) } };
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };   // le droit, en dernier : un autre appelant n'apprend rien
     if (not okText(name, 120)) return #err(#invalid("name")); if (rubrics.size() == 0 or rubrics.size() > 3) return #err(#invalid("rubrics"));
     // Decision du proprietaire : visa, hebergement, billet ; ni forfait ni transport par un prestataire.
     if (Array.any(rubrics, func(r : Rubric) : Bool { r == #transport or r == #package })) return #err(#invalid("rubrics"));
     var ri = 0; while (ri < rubrics.size()) { var rj = 0; while (rj < ri) { if (rubrics[rj] == rubrics[ri]) return #err(#invalid("rubrics")); rj += 1 }; ri += 1 };
-    let cur : Version = switch (Map.get(providerRows, Nat.compare, account)) { case (?p) p.version; case null 0 }; if (cur != expected) return #err(#stale);
+    switch seen { case (#ok x) { if (x.size() != 1 or not x[0]) return #err(#notFound) }; case (#err e) return #err(mapErr(e)) };   // une reponse positive, sinon rien
+    let cur : Version = switch (Map.get(providerRows, Nat.compare, account)) { case (?p) p.version; case null 0 }; if (cur != expected) return #err(#stale);   // relu apres l'attente
     let n : Provider = {account; name; rubrics; active; version = cur + 1}; Map.add(providerRows, Nat.compare, account, n); changeSeq += 1;
     log(caller, "provider.set", account); #ok(n.version) };
   // Blocage par la plateforme : l'offre disparait du catalogue ; le vendeur ne peut ni la publier ni la reprendre. Le motif est garde et montre au vendeur.
