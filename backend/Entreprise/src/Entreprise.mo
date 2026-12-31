@@ -575,6 +575,11 @@ persistent actor class Entreprise(installer : Principal) {
   // La cle donnee est-elle celle de l'administrateur de la plateforme ? Un administrateur propose mais non accepte ne l'est pas.
   public query ({caller}) func isAdmin(who : Principal) : async Result<Bool> {
     switch (asService(caller)) { case (?e) return #err(e); case null {} }; #ok(not anon(who) and who == admin) };
+  // Ces numeros de compte existent-ils ? Une reponse par numero, dans l'ordre. Sert a refuser l'agrement d'un compte qui n'existe pas
+  // encore (une future personne en heriterait). Rien d'autre n'est revele : ni cle, ni numero de telephone, ni agence.
+  public query ({caller}) func accountsExist(ids : [AccountId]) : async Result<[Bool]> {
+    switch (asService(caller)) { case (?e) return #err(e); case null {} }; if (ids.size() > 200) return #err(#limit);
+    #ok(Array.map<AccountId, Bool>(ids, func(i : AccountId) : Bool { account(i) != null })) };
   // Nom et etat de plusieurs agences, avec le numero de sequence du registre : pour tenir a jour un catalogue sans ecriture du vendeur.
   public type AgencyBrief = {id : AgencyId; name : Text; state : AgencyState; seq : Nat};
   public query ({caller}) func agenciesBrief(ids : [AgencyId]) : async Result<{changeSeq : Nat; at : Time; items : [AgencyBrief]}> {
