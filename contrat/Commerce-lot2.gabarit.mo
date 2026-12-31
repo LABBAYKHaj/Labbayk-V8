@@ -121,13 +121,16 @@ persistent actor class Commerce(registry : Principal) {
     soldAt : ?Time; paidXaf : ?Nat;                                 // saisi par le vendeur a « Vendu »
     cancelledAt : ?Time; cancelledBySeller : ?Bool; cancelReason : ?Text;
     placeAlertAt : ?Time;    // « Vendu » a ete refuse faute de places : signal durable, visible du pelerin et du vendeur
+    placesCheckAt : ?Time;   // vente annulee dont un hotel debite n'a pas pu etre recredite (retire de l'offre, ou remis depuis) : « places a verifier »
     claim : ?Claim;          // reclamation ouverte par le pelerin : elle seule ouvre la lecture au proprietaire
     createdAt : Time; updatedAt : Time };
+  // Le texte n'est rendu qu'au pelerin et au proprietaire ; le vendeur recoit la date et un texte vide.
   public type Claim = {at : Time; text : Text};
   public type ClaimBrief = {reservation : ReservationId; code : Text; seller : Seller; at : Time};
   public type ReservationFilter = {status : ?ReservationStatus; offer : ?OfferId};
   // Verification publique d'un numero : le strict necessaire, aucun nom, aucun contact, aucun montant.
-  public type Verification = {code : Text; status : ReservationStatus; sellerName : Text; offerTitle : Text; travelers : Nat; soldAt : ?Time};
+  public type Verification = {code : Text; status : ReservationStatus; travelers : Nat; soldAt : ?Time;
+    sellerName : ?Text; offerTitle : ?Text};   // absents pour un appelant sans compte quand la visite libre est fermee (ou inconnue) : reponse reduite
   public type Proof = {mime : Text; data : Blob};
 
   func todo<T>() : T { Runtime.trap("non construit : gabarit de contrat") };
