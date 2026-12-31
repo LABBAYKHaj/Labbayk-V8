@@ -2,7 +2,7 @@
 
 Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session directe. **Projet de contrat seulement : aucun code de service.** À relire par ChatGPT ; le contrat ne sera gelé qu'après son accord écrit. Source des règles : annexe A12 (réservation simplifiée) et A11.
 
-- Contrat, **version 2 du 1er janvier 2027**, corrigée après la relecture de ChatGPT : `contrat/Commerce-lot2.did`, 46 méthodes dont 7 lectures rapides, SHA-256 `ca9e182d450ce832d1399c35bbcb4934180e4c562185ae491df316372c339e4c`.
+- Contrat, **version 3 du 1er janvier 2027**, après deux relectures de ChatGPT et les décisions du propriétaire : `contrat/Commerce-lot2.did`, 46 méthodes dont 7 lectures rapides, SHA-256 `53bc0ef0bee1f9f571b0b0535ce8925d41184d11bf34f80f66210f101bc4f8e4`.
 - Gabarit sans logique : `contrat/Commerce-lot2.gabarit.mo` (Motoko 5.12.0).
 - **Les 32 méthodes du lot 1 sont inchangées, types développés jusqu'au bout** : `node essais/contrat-lot1-inchange.cjs` le contrôle, et échoue sur la version 1 de ce projet (31 méthodes élargies). Le lot 2 ajoute 14 méthodes, qui rendent leur propre type d'erreur, `BookingError` : les cas du lot 1, plus `full`.
 
@@ -55,6 +55,12 @@ Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session d
 | Rejeu après baisse du plafond de voyageurs | Le plafond réglable est contrôlé après la recherche de clé |
 
 **Décisions du propriétaire du 31 décembre 2026 à 23 h 57** : la réclamation est ouverte par le pèlerin ; le propriétaire lit alors la réservation, sa preuve et son contact. Acompte par personne, pas de minimum imposé à « Vendu ». Journal plein : une action qui exige une trace est refusée.
+
+**Décisions du propriétaire du 1er janvier 2027 à 00 h 26** (« 1 oui, 2 B, 3 oui »), version 3 :
+
+- **Texte de la réclamation** : le vendeur voit qu'une réclamation existe et sa date, jamais son texte. `sellerReservations` rend un texte vide.
+- **Vérification d'un numéro, visite libre fermée** : une personne sans compte reçoit l'état et le nombre de voyageurs, sans nom d'agence ni titre d'offre. `Verification.sellerName` et `offerTitle` sont facultatifs. Sans observation du registre de moins de 60 secondes, la visite est tenue pour fermée.
+- **Hôtel retiré puis remis** : l'annulation d'une ancienne vente ne touche pas le nombre que le vendeur a réglé à neuf. Le service garde, à chaque débit, la période de la ligne ; `Reservation.placesCheckAt` porte le signal « places à vérifier », visible du vendeur.
 
 **Reporté au lot 3** : suivi du solde après la vente ; repères stables des voyageurs pour la répartition des chambres ; dépôt durable des deux PDF ; réclamation ouverte par le vendeur.
 

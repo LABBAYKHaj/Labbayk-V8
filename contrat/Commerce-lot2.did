@@ -2,8 +2,8 @@ type Version = nat;
 type Verification = 
  record {
    code: text;
-   offerTitle: text;
-   sellerName: text;
+   offerTitle: opt text;
+   sellerName: opt text;
    soldAt: opt Time;
    status: ReservationStatus;
    travelers: nat;
@@ -217,6 +217,7 @@ type Reservation =
    paidXaf: opt nat;
    paymentRef: opt text;
    placeAlertAt: opt Time;
+   placesCheckAt: opt Time;
    seller: Seller;
    snapshot: Snapshot;
    soldAt: opt Time;
