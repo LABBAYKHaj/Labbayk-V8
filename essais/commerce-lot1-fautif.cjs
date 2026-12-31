@@ -4,7 +4,7 @@
 // attendus doivent etre ceux qui tombent. Aucune copie fautive n'est conservee. node essais/commerce-lot1-fautif.cjs
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
 const racine=path.resolve(__dirname,'..'),src=fs.readFileSync(path.join(racine,'backend/Commerce/src/Commerce.mo'),'utf8');
-const E1='commerce-lot1.cjs',E2='commerce-lot1-offres.cjs',E3='commerce-lot1-attente.cjs';
+const E1='commerce-lot1.cjs',E2='commerce-lot1-offres.cjs',E3='commerce-lot1-attente.cjs',E4='commerce-lot1-journal.cjs';
 const FAUTES=[
  // ----- etape 1 : vendeurs, hotels -----
  [E1,'les moyens de paiement ouverts au commercial','asSeller(caller, seller, #manageTeam)','asSeller(caller, seller, #editOffer)',['C-24']],
@@ -32,7 +32,7 @@ const FAUTES=[
  [E2,'le Hajj publiable sans paire d hotels','if (r.kind == #hajj and o.hotels.size() != 2) return ?#invalid("hotels");','',['D-29']],
  [E2,'un prestataire publiant hors de ses rubriques agreees','if (not Array.any(x.rubrics, func(q : Rubric) : Bool { q == r.rubric })) return ?#forbidden } };',' } };',['D-39']],
  [E2,'le blocage d une offre ouvert a tout appelant','if (not okText(reason, 500)) return #err(#invalid("reason"));\n    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };','if (not okText(reason, 500)) return #err(#invalid("reason"));',['D-32']],
- [E2,'un deblocage qui remet l offre au catalogue au lieu du brouillon','#ok(put({r with status = #draft; blockedReason = null;','#ok(put({r with status = #published; blockedReason = null;',['D-36']],
+ [E2,'un deblocage qui remet l offre au catalogue au lieu du brouillon','#ok(putSensitive({r with status = #draft; blockedReason = null;','#ok(putSensitive({r with status = #published; blockedReason = null;',['D-36']],
  [E2,'une offre bloquee encore modifiable par le vendeur','if (r.status == #blocked) return #err(#invalid("status"));   // bloquee','//',['D-34']],
  [E2,'un forfait Omra publiable sans detail par rubrique',' if (r.kind == #omra and r.rubric == #package and pr.breakdown.size() == 0) return ?#invalid("breakdown")','',['D-13b']],
  [E2,'un numero d offre inconnu distingue de l offre d un autre',"let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(if (anon(caller)) #unauthenticated else #forbidden);\n    switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };\n    let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);   // relu","let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(#notFound);\n    switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };\n    let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);   // relu",['D-13c']],
@@ -75,6 +75,15 @@ const FAUTES=[
  [E1,'un anonyme admis a l entree sur une ecriture','case _ not anon(caller) and arg.size() <= ARG_SMALL } };','case _ arg.size() <= ARG_SMALL } };',['C-11','C-53']],
  [E1,'la taille d une offre non plafonnee a l entree','case (#createOffer _ or #updateOffer _) not anon(caller) and arg.size() <= ARG_OFFER;','case (#createOffer _ or #updateOffer _) true;',['C-50']],
  [E1,'la taille d une photo non plafonnee a l entree','not anon(caller) and arg.size() <= setting("photo.maxBytes") + ARG_PHOTO_EXTRA;','not anon(caller);',['C-52']],
+ // ----- revue croisee de ChatGPT du 31 decembre, 21 h 42 : journal (S2) et compteur de pannes -----
+ [E3,'une panne du registre a la lecture d existence non comptee','try { await reg.accountsExist([account]) } catch (_) { registryFailures += 1; return #err(#registry) }','try { await reg.accountsExist([account]) } catch (_) { return #err(#registry) }',['F-17']],
+ [E4,'le journal comme avant la correction : un seul quota, sans reserve pour les evenements sensibles','if (if sensitive sensitiveEvents >= MAX_SENSITIVE else ordinaryEvents >= MAX_EVENTS)','if (Map.size(journal) >= MAX_EVENTS)',['J-3']],
+ [E4,'les evenements ordinaires qui entament la reserve','if (if sensitive sensitiveEvents >= MAX_SENSITIVE else ordinaryEvents >= MAX_EVENTS)','if (if sensitive sensitiveEvents >= MAX_SENSITIVE else Map.size(journal) >= MAX_EVENTS + MAX_SENSITIVE)',['J-2']],
+ [E4,'le changement des moyens de paiement journalise comme un evenement ordinaire','logSensitive(caller, "seller.paymentInfo." # sellerKey(seller), n.version);','log(caller, "seller.paymentInfo." # sellerKey(seller), n.version);',['J-3']],
+ [E4,'le texte des moyens de paiement ecrit au journal','logSensitive(caller, "seller.paymentInfo." # sellerKey(seller), n.version);','logSensitive(caller, "seller.paymentInfo." # sellerKey(seller) # paymentInfo, n.version);',['J-3']],
+ [E4,'une omission du journal non comptee','{ unlogged += 1; return };','{ return };',['J-2']],
+ [E4,'l auteur de la valeur en vigueur non garde avec la fiche','version = r.version + 1; paymentBy = ?caller; paymentAt = Time.now()};','version = r.version + 1};',['J-3','J-6']],
+ [E4,'le blocage d une offre journalise comme un evenement ordinaire','#ok(putSensitive({r with status = #blocked;','#ok(put({r with status = #blocked;',['J-4']],
 ];
 // Les copies fautives sont compilees en parallele ; les suites sont rejouees l'une apres l'autre (un seul serveur PocketIC a la fois).
 // Une suite peut aussi s'arreter sur une preparation impossible (code 2) : la faute est detectee si les controles attendus sont tombes avant.
@@ -89,7 +98,8 @@ const compiler=n=>new Promise(res=>{const av=[].concat(FAUTES[n][2]),ap=[].conca
  await Promise.all(Array.from({length:Math.max(1,Math.min(4,os.cpus().length))},ouvrier));
  for(let n=0;n<FAUTES.length;n++){const [suite,nom,,,attendus]=FAUTES[n];const tete='faute '+(n+1)+' ('+suite.replace('.cjs','')+') — '+nom+' : ';
   if(erreurs[n]){ko++;console.log('FAIL '+tete+erreurs[n]);continue}
-  const r=cp.spawnSync(process.execPath,[path.join(__dirname,suite),'--wasm='+path.join(tmp,String(n+1),'Commerce.wasm')],{encoding:'utf8',maxBuffer:1<<26});
+  // La suite du journal recompile elle-meme sa copie d'essai (capacites reduites) : elle recoit la source fautive, pas le module.
+  const r=cp.spawnSync(process.execPath,[path.join(__dirname,suite),suite===E4?'--src='+path.join(tmp,String(n+1),'Commerce.mo'):'--wasm='+path.join(tmp,String(n+1),'Commerce.wasm')],{encoding:'utf8',maxBuffer:1<<26});
   const tombes=(r.stdout.match(/^FAIL (\S+)/gm)||[]).map(x=>x.slice(5));
   const bon=(r.status===1||r.status===2)&&attendus.every(a=>tombes.includes(a));if(!bon)ko++;
   console.log((bon?'PASS ':'FAIL ')+tete+'code de sortie '+r.status+', controles tombes '+(tombes.join(', ')||'aucun')+' (attendus au moins '+attendus.join(', ')+')')}

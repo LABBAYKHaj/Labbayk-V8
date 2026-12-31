@@ -93,10 +93,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   // ----- La lecture d'existence du compte echoue PENDANT setProvider : erreur rendue par le registre, puis registre en panne -----
   // Depart : ligne du compte 1 inactive, version 5 (F-14). Reactiver une ligne, ou en creer une, exige une reponse positive du registre.
   const tente=async(compte,version)=>code(await A.setProvider(compte,version,'Retour',[{visa:null}],true));
-  await F.setExistsMode(1n);const e1=[await tente(1n,5n),await tente(2n,0n)];await F.setExistsMode(2n);e1.push(await tente(1n,5n));
-  test('F-16','Le registre rend une erreur a la lecture d existence (indisponible, puis service refuse) : la meme erreur est rendue, jamais notFound ni ok, rien n est ecrit',[e1.join(','),await ligne(),await nbP()].join(' | '),'unavailable,unavailable,forbidden | Second:v5:inactive | 1');
-  await F.setExistsMode(3n);const e3=[await tente(1n,5n),await tente(2n,0n)];
-  test('F-17','Le registre tombe en panne pendant la lecture d existence : erreur registry, rien n est ecrit',[e3.join(','),await ligne(),await nbP()].join(' | '),'registry,registry | Second:v5:inactive | 1');
+  await F.setExistsMode(1n);const e1=[await tente(1n,5n),await tente(2n,0n)];await F.setExistsMode(2n);e1.push(await tente(1n,5n),await tente(2n,0n));
+  test('F-16','Le registre rend une erreur a la lecture d existence (indisponible, puis service refuse), pour le compte existant comme pour le compte inconnu : la meme erreur est rendue, jamais notFound ni ok, rien n est ecrit',[e1.join(','),await ligne(),await nbP()].join(' | '),'unavailable,unavailable,forbidden,forbidden | Second:v5:inactive | 1');
+  const pannes0=ok(await A.status()).registryFailures;await F.setExistsMode(3n);const e3=[await tente(1n,5n),await tente(2n,0n)];const pannes=ok(await A.status()).registryFailures-pannes0;
+  test('F-17','Le registre tombe en panne pendant la lecture d existence : erreur registry, rien n est ecrit, et les deux pannes sont comptees (registryFailures, lu avant toute relecture reussie)',[e3.join(','),await ligne(),await nbP(),pannes].join(' | '),'registry,registry | Second:v5:inactive | 1 | 2');
   await F.setExistsMode(0n);
   test('F-18','Le registre revenu, la meme demande aboutit ; le compte inconnu reste refuse',[J(await A.setProvider(1n,5n,'Retour',[{visa:null}],true)),await tente(2n,0n),await ligne()].join(' | '),J({ok:6n})+' | notFound | Retour:v6:active');
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
