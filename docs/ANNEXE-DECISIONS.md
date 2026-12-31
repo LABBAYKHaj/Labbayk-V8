@@ -239,6 +239,10 @@ Remplace la retenue de 2 heures décidée à 13 h 11 le même jour.
 
 **Places** : un seul nombre par hôtel d'une offre, que l'agence augmente ou diminue elle-même, car elle vend aussi hors plateforme. L'agence répond de ses places ; la plateforme ne garantit pas contre une double vente. Pas de comptage par type de chambre ni par catégorie : homme, femme, couple et type de chambre souhaité sont des informations.
 
+**Paiement fait, plus de place** (décision du 31 décembre 2026, 15 h 00) : la réservation reste « Réservé » ; les deux parties sont prévenues en privé ; l'agence propose une autre option ou rembourse elle-même. La plateforme ne rembourse rien et ne promet aucun remboursement automatique ; le pèlerin garde son recours auprès du propriétaire. Aucun passage à « Vendu » sans places suffisantes.
+
+**Texte en tête du bon de réservation**, proposé par ChatGPT et retenu : « Ce bon enregistre votre demande. Les places restent disponibles à la vente jusqu'à la confirmation de l'agence. »
+
 **Principe** : toute règle doit pouvoir être ajustée après développement ; ce qui est un chiffre ou un interrupteur est construit comme réglage du propriétaire.
 
 ## Points encore ouverts, mineurs
