@@ -37,14 +37,15 @@ controle('argument embarque = argument du manifeste du dossier',yaml.includes('v
 // 4. Egalite octet pour octet : module embarque, module du dossier, module reconstruit, reference versionnee.
 const embarque=fs.readFileSync(path.join(ext,'canisters',MODULE+'.wasm'));
 const dossier=fs.readFileSync(path.join(ici,'wasm/Entreprise-45B-R3.wasm'));
-const reconstruitP=path.join(racine,'backend/essai-1c/Entreprise/build/Entreprise.wasm');
+// Depuis R4, la construction courante n'est plus R3 : la reference R3 45B est conservee dans backend/ref.
+const reconstruitP=path.join(racine,'backend/ref/Entreprise-R3-45B.wasm');
 controle('module embarque : empreinte',sha(embarque)===MODULE,sha(embarque));
 controle('module embarque = module du dossier, octet pour octet',embarque.equals(dossier));
-if(fs.existsSync(reconstruitP))controle('module embarque = module reconstruit (npm run build), octet pour octet',embarque.equals(fs.readFileSync(reconstruitP)));
-else controle('module reconstruit present',false,'lancer npm run build avant ce controle');
+if(fs.existsSync(reconstruitP))controle('module embarque = reference R3 45B conservee (backend/ref), octet pour octet',embarque.equals(fs.readFileSync(reconstruitP)));
+else controle('reference R3 45B presente',false,'backend/ref/Entreprise-R3-45B.wasm manquant');
 const ref=JSON.parse(fs.readFileSync(path.join(racine,'backend/EMPREINTES.json'),'utf8'));
-controle('reference backend/EMPREINTES.json',ref['backend/essai-1c/Entreprise/build/Entreprise.wasm']===MODULE);
+controle('reference backend/EMPREINTES.json',ref['backend/ref/Entreprise-R3-45B.wasm']===MODULE);
 controle('manifeste du dossier : meme empreinte',fs.readFileSync(path.join(ici,'icp.yaml'),'utf8').includes('sha256: '+MODULE));
 fs.rmSync(ext,{recursive:true,force:true});
-console.log(echecs?('\n'+echecs+' ECHEC(S)'):'\nPaquet conforme : archive, inventaire, configuration et module identiques a la reconstruction.');
+console.log(echecs?('\n'+echecs+' ECHEC(S)'):'\nPaquet conforme : archive, inventaire, configuration et module identiques a la reference R3 45B conservee dans backend/ref.');
 process.exitCode=echecs?1:0;

@@ -22,10 +22,10 @@ const checked = (name,hash)=>{
   return file;
 };
 const {PocketIc: Local} = require(checked('inscription/wasm-local.cjs','5743ce61bf1ae41a56138b03a90f1eac422f9e5e1b50a9d98251e58c1cc99135'));
-const enterprise = checked('reference/Entreprise.idl.cjs','63b4838500505b5d4cb074b8fd3458b2c72eb425d87674bebd9145daa53c0399');
-checked('reference/Entreprise.did','0c8caca07c1643bd52b01e5e5bb14988c632633ee800bf678e90023dd87cec73');
+const enterprise = checked('reference/Entreprise.idl.cjs','b2a2731183f36c70e68a9365d2a15e508a5cbaf4fd0d07b0804eca38f5341a51');
+checked('reference/Entreprise.did','16d56458a58d7f32b3a9e31da9bc98b3ac831043a59a7144b23f40677aa2c3da');
 const {idlFactory: original} = require(enterprise);
-const wasm = fs.readFileSync(checked('inscription/Entreprise-45B.wasm','0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36'));
+const wasm = fs.readFileSync(checked('inscription/Entreprise-45B.wasm','a314a2bb8b937b40ef554f67a04df113d6d226eaa9eb8f686d8bcc27d80ede59'));
 const {idlFactory: witnessIDL} = require(checked('reference/Temoin.idl.cjs','ddbffa66bcd6569b7866790acb4deb3343a775da7bc267d7814e9d12ec443a60'));
 const witnessWasm = fs.readFileSync(checked('reference/Temoin-43.wasm','c0090dab610e07c67607343b75b7536cbfdb87237793f43ac40da3bd4f81a1d3'));
 const P = n => Principal.selfAuthenticating(new Uint8Array(32).fill(n));
@@ -107,9 +107,12 @@ async function main() {
     checkContract(info);
     const rows = await anon.read('settings');
     const parsed = parseSettings(rows);
-    assert.equal(rows.length,12);
-    assert.equal(Object.keys(parsed).length,11);
+    assert.equal(rows.length,13);
+    assert.equal(Object.keys(parsed).length,12);
     assert.ok(!Object.hasOwn(parsed,'signup.dailyMax'));
+    assert.equal(parsed['public.browse'],1);
+    const r3=parseSettings(rows.filter(s=>s.key!=='public.browse'));
+    assert.equal(Object.hasOwn(r3,'public.browse'),false);
     assert.deepEqual(parseSettings(rows.filter(s=>s.key!=='signup.dailyMax')),parsed);
     assert.equal((await anon.read('publicAgencies',q)).total,0n);
     assert.equal(await admin.read('myAdmin'),true);
@@ -160,6 +163,27 @@ async function main() {
     assert.equal(await chief.write('acceptChief',accept),true);
     assert.equal((await anon.read('publicAgencies',q)).items[0].id,a);
     assert.deepEqual((await anon.read('publicAgency',a))[0].contact,[]);
+    // R4 : réglage visible et modifiable uniquement depuis la session propriétaire.
+    assert.match(await uiAdmin.page(auth),/Visite libre des agences/);
+    await uiAdmin.action('cfg-edit','public.browse',auth);
+    assert.match(modal.body,/Les visiteurs sans compte/);
+    await uiAdmin.submit(modal.id,form({request:modal.body.match(/name="request" value="(\d+)"/)[1]}),auth);
+    assert.equal(parseSettings(await anon.read('settings'))['public.browse'],0);
+    for(const guest of [anon,fresh]){
+      assert.deepEqual(await guest.read('publicAgencies',q),{total:0n,items:[],changeSeq:0n});
+      assert.deepEqual(await guest.read('publicAgency',a),[]);
+    }
+    for(const registered of [chief,admin]){
+      assert.equal((await registered.read('publicAgencies',q)).items[0].id,a);
+      assert.equal((await registered.read('publicAgency',a))[0].id,a);
+    }
+    await assert.rejects(()=>chief.write('setSetting','public.browse',1n),{code:'forbidden'});
+    await uiAdmin.page(auth);
+    await uiAdmin.action('cfg-edit','public.browse',auth);
+    await uiAdmin.submit(modal.id,form({request:modal.body.match(/name="request" value="(\d+)"/)[1]}),auth);
+    assert.equal((await anon.read('publicAgencies',q)).items[0].id,a);
+    console.log('R4 : visite fermée aux anonymes et identités sans compte ; accès maintenu aux inscrits et au propriétaire ; réouverture vérifiée.');
+
     console.log('Contrat, registre public, séparation des droits, secours et nomination validés.');
     const invitedPhone = await chief.write('inviteMember',a,{readOnly:null});
     const d = await publicUser.write('redeem',invitedPhone.code);

@@ -17,9 +17,9 @@ for(const name of ['Entreprise','Temoin']){
 same('reference/Entreprise.did','contrat/Entreprise.did');
 same('src/registry.cjs','backend/essai-1c/interface-idl-45b.cjs');
 const fixtures=[
- ['Entreprise/build/Entreprise.wasm','inscription/Entreprise-45B.wasm','0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36'],
+ ['Entreprise/build/Entreprise.wasm','inscription/Entreprise-45B.wasm','a314a2bb8b937b40ef554f67a04df113d6d226eaa9eb8f686d8bcc27d80ede59'],
  ['Temoin/build/Temoin.wasm','reference/Temoin-43.wasm','c0090dab610e07c67607343b75b7536cbfdb87237793f43ac40da3bd4f81a1d3'],
- ['src/Entreprise.mo','inscription/Entreprise.mo','3541a415e0cd7f04d56bd887766ef0e36af9931d198ce27d3dca016495b65fb5']
+ ['src/Entreprise.mo','inscription/Entreprise.mo','e986af7ce18058dfe457d36db1100342d224f529df58af5868e57e85d08bdd2d']
 ];
 for(const [file,dest,expected] of fixtures){
  const data=source('backend/essai-1c/'+file);

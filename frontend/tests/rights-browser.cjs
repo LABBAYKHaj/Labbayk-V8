@@ -9,7 +9,7 @@ const html=readFileSync(path.join(pkg,'dist/index.html'),'utf8');
 if(!html.includes("connect-src 'none'"))throw Error('Le banc demande une version verrouillée.');
 const ref=path.join(pkg,'inscription');
 const settings=[...readFileSync(path.join(ref,'Entreprise.mo'),'utf8').matchAll(/\("([\w.]+)", (\d+), (\d+), (\d+)\)/g)].map(([,key,min,max,value])=>({key,min,max,value}));
-if(settings.length!==12)throw Error('Réglages de référence introuvables.');
+if(settings.length!==13)throw Error('Réglages de référence introuvables.');
 const code=`import {Actor,HttpAgent} from '@icp-sdk/core/agent';
 import {AuthClient} from '@icp-sdk/auth/client';
 import {Principal} from '@icp-sdk/core/principal';

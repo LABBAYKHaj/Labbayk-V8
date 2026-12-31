@@ -124,6 +124,7 @@ persistent actor class Entreprise(installer : Principal) {
     ("phone.autoVerify", 0, 1, 0),             // verification automatique (WhatsApp) : fermee tant que la passerelle n'existe pas
     ("public.agencyContact", 0, 1, 0),         // contact direct de l'agence visible des visiteurs
     ("public.prices", 0, 1, 1),                // prix visibles des visiteurs
+    ("public.browse", 0, 1, 1),                // R4 (A10) : visite libre ; a 0, il faut un compte pour voir les agences
     ("messages.beforeBooking", 0, 1, 0),       // question a une agence avant reservation
     ("assistant.visitor", 0, 1, 1),            // assistant ouvert aux visiteurs
     ("assistant.visitorDaily", 0, 1000, 20),   // questions par visiteur et par jour
@@ -563,6 +564,24 @@ persistent actor class Entreprise(installer : Principal) {
     let until = now + decisionTtl;
     #ok({allowed = e == null; stateSeq = x.seq; decidedAt = now; validUntil = if (e == null and x.validUntil < until) x.validUntil else until; blockedBy = e}) };
 
+  // ================= R4 — Lectures pour les services enregistres (tranche 2, service Commerce) =================
+  // Memes regles d'acces que decide : services enregistres et plateforme seulement. Aucune donnee personnelle au-dela du numero de compte.
+  func asService(caller : Principal) : ?Error {
+    if (anon(caller)) return ?#unauthenticated; if (caller != admin and not hasP(services, caller)) return ?#forbidden; if (restoring) return ?#unavailable; null };
+  // Compte auquel appartient une cle d'appareil, ou aucun. Une cle de recuperation n'est pas une cle d'appareil.
+  public query ({caller}) func accountOf(who : Principal) : async Result<?AccountId> {
+    switch (asService(caller)) { case (?e) return #err(e); case null {} };
+    #ok(switch (acct(who)) { case (?a) ?a.id; case null null }) };
+  // La cle donnee est-elle celle de l'administrateur de la plateforme ? Un administrateur propose mais non accepte ne l'est pas.
+  public query ({caller}) func isAdmin(who : Principal) : async Result<Bool> {
+    switch (asService(caller)) { case (?e) return #err(e); case null {} }; #ok(not anon(who) and who == admin) };
+  // Nom et etat de plusieurs agences, avec le numero de sequence du registre : pour tenir a jour un catalogue sans ecriture du vendeur.
+  public type AgencyBrief = {id : AgencyId; name : Text; state : AgencyState; seq : Nat};
+  public query ({caller}) func agenciesBrief(ids : [AgencyId]) : async Result<{changeSeq : Nat; at : Time; items : [AgencyBrief]}> {
+    switch (asService(caller)) { case (?e) return #err(e); case null {} }; if (ids.size() > 200) return #err(#limit);
+    #ok({changeSeq; at = Time.now(); items = Array.filterMap<AgencyId, AgencyBrief>(ids, func(i : AgencyId) : ?AgencyBrief {
+      switch (ag(i)) { case (?x) ?{id = x.id; name = x.name; state = stateOf(x); seq = x.seq}; case null null } })}) };
+
   // ================= v3.2 — Acces par code (annexe A4) =================
   // Invitation : la direction fait entrer un membre du personnel. Le code porte l'agence et le role.
   public shared ({caller}) func inviteMember(a : AgencyId, r : Role) : async Result<Issued> {
@@ -722,16 +741,19 @@ persistent actor class Entreprise(installer : Principal) {
 
   // ================= v3.3 — Vitrine publique (A6) : sans connexion =================
   func showcase(a : AgencyRow) : PublicAgency { {id = a.id; name = a.name; country = a.country; city = a.city; reference = a.reference; about = a.about; contact = if (setting("public.agencyContact") == 1) ?a.contact else null} };
-  public query func publicAgencies(q : PublicQuery) : async Page<PublicAgency> {
-    if (restoring) return {total = 0; items = []; changeSeq};
+  // R4 (A10) — Visite libre fermee : sans compte, la vitrine est vide. L'ecran lit le reglage public.browse pour l'expliquer.
+  func mayBrowse(p : Principal) : Bool { setting("public.browse") == 1 or p == admin or hasP(services, p) or acct(p) != null };
+  public query ({caller}) func publicAgencies(q : PublicQuery) : async Page<PublicAgency> {
+    // Reponse refusee : la sequence du registre n'est pas montree (elle revelerait le rythme des modifications).
+    if (restoring or not mayBrowse(caller)) return {total = 0; items = []; changeSeq = 0};
     let needle = switch (q.text) { case (?t) ?Text.toLower(t); case null null };
     let all = Array.filterMap<AgencyRow, PublicAgency>(agencies, func(a : AgencyRow) : ?PublicAgency {
       if (stateOf(a) != #active) return null; switch (q.country) { case (?c) { if (a.country != c) return null }; case null {} };
       switch needle { case (?t) { if (not (Text.contains(Text.toLower(a.name), #text t) or Text.contains(Text.toLower(a.city), #text t))) return null }; case null {} };
       ?showcase(a) });
     {total = all.size(); items = page(all, q.offset, q.limit); changeSeq} };
-  public query func publicAgency(a : AgencyId) : async ?PublicAgency {
-    if (restoring) return null; let ?x = ag(a) else return null; if (stateOf(x) != #active) return null; ?showcase(x) };
+  public query ({caller}) func publicAgency(a : AgencyId) : async ?PublicAgency {
+    if (restoring or not mayBrowse(caller)) return null; let ?x = ag(a) else return null; if (stateOf(x) != #active) return null; ?showcase(x) };
 
   // ================= Export et reprise (B6, regle « portabilite ») =================
   public query ({caller}) func exportPhones(offset : Nat, limit : Nat) : async Result<Page<PhoneRow>> { if (restoring) return #err(#unavailable); if (caller != admin) return #err(#forbidden); #ok({total = phones.size(); items = page(phones, offset, limit); changeSeq}) };

@@ -13,8 +13,9 @@
     "test:essai-1c": "node backend/essai-1c/ferme.cjs backend/essai-1c && node backend/essai-1c/ordre-etapes-4-5.cjs backend/essai-1c && node backend/essai-1c/ajout-direct.cjs backend/essai-1c",
     "test:negatif": "node backend/essai-negatif.cjs",
     "test:livraison-r3": "node livraison/registre-r3/verifier.cjs",
+    "test:registre-r4": "node essais/registre-r4.cjs && node essais/registre-r4.cjs --avant && node essais/registre-r4-fautif.cjs",
     "test:securite": "node essais/securite-r3.cjs && node essais/securite-r3.cjs --avant --court && node essais/mise-a-jour-r3.cjs && node essais/garde-memoire.cjs",
-    "test": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite && npm run test:livraison-r3"
+    "test": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite && npm run test:livraison-r3 && npm run test:registre-r4"
   },
   "devDependencies": {
     "@dfinity/pic": "0.25.0",

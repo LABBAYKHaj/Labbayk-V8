@@ -8,6 +8,7 @@ import {adminUI} from './admin.js';
 import {rightsUI} from './rights.js';
 import {team} from './team.js';
 import {settingsUI,parseSettings} from './settings.js';
+import {catalogueClosed} from './visite.js';
 import {read,write,enabled,waiting,connectDevice,signInII,session,logout} from './connection.js';
 import {error,testNumber} from './policy.js';
 const $=s=>document.querySelector(s),app=$('#page'),modal=$('#panel'),toast=$('#toast');
@@ -28,7 +29,7 @@ const dict=(o,s)=>Object.entries(o).map(([k,v])=>`<option value="${esc(k)}" ${k=
 const brand=()=>btn('home',seal+'<b>Labbayk</b><span lang="ar" dir="rtl">لبّيك</span>','brand','','Accueil Labbayk');
 function say(t){clearTimeout(noticeTimer);toast.hidden=false;toast.textContent=t;noticeTimer=setTimeout(()=>toast.hidden=true,4500)}
 function dialog(t,body,id='',button='Continuer',back=''){
-
+ delete modal.dataset.agency;
  modal.innerHTML=`<div class="dhead">${back?icon(back,'back','Retour'):''}<h2 id="panelTitle">${esc(t)}</h2>${icon('close','close','Fermer')}</div>
  <form class="flow" id="${esc(id||'simple')}" autocomplete="off">${body}<div id="error" class="error" role="alert" hidden></div>${id?'<button type="submit" class="btn full" id="submit">'+esc(button)+I('arrow',19)+'</button>':''}</form>`;
  if(!modal.open)modal.showModal();
@@ -53,22 +54,24 @@ async function setPerson(snapshot,t){
   paintDisplay(document.documentElement,readDisplay(key));
 }
 let person=null,view='home',prefs=null,ready=false,epoch=0,noticeTimer,delay,deadline=0,idleDeadline=0,busy=false;
-let plan=null,search='',offset=0n,feed=null,conversation=[],openedAt=0;
+let plan=null,search='',offset=0n,feed=null,conversation=[],openedAt=0,refreshWhenClosed=false;
 const assistanceLabel='Assistance IA';
 const signupOpen=()=>!!(prefs?.['signup.phone']&&prefs?.['signup.free']);
 const helpOpen=()=>!enabled||!!person?.account||!!person?.admin||!!prefs?.['assistant.visitor'];
 const check=(cond,msg)=>{if(!cond)throw error('invalid',msg)};
 const checkEpoch=t=>{if(t!==epoch)throw error('locked','Votre session a été fermée.')};
 const visitor=()=>!person?.account&&!person?.admin;
+const browseClosed=()=>catalogueClosed(prefs,person);
 const closedMessage='Votre compte est verrouillé. Reconnectez-vous pour continuer.';
 const offline=()=>enabled?'Connexion indisponible. Actualisez l’accès au registre.':waiting;
 function close(){
+  refreshWhenClosed=false;delete modal.dataset.agency;
   codes.end();
   plan=null;admin.clear();rights.clear();
   if(modal.open)modal.close();
   modal.replaceChildren();
 }
-modal.addEventListener('cancel',event=>{event.preventDefault();if(!busy)close()});
+modal.addEventListener('cancel',event=>{event.preventDefault();if(!busy)run(()=>action('close',''))});
 function finish(reason=''){
   ++epoch;clearTimeout(delay);deadline=idleDeadline=0;openedAt=0;
   const wasOpen=!!person;
@@ -93,14 +96,20 @@ function touch(){
 for(const key of ['keydown','pointerdown','input','wheel'])addEventListener(key,e=>{if(e.isTrusted)touch()},{capture:true,passive:true});
 addEventListener('pagehide',()=>finish());
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(person||vault.status().provisional)close();return}
+  if(document.hidden){if(person||vault.status().provisional||modal.dataset.agency)close();return}
   if(person?.ii)touch();
-  if(person&&!busy)run(refresh);
+  if(enabled&&ready&&!busy){
+    // Un formulaire en cours ne doit pas disparaître lors du contrôle de version.
+    // Les fiches d'agence, elles, ne sont pas des formulaires de saisie.
+    if(modal.open&&!modal.dataset.agency){refreshWhenClosed=true;return}
+    run(refresh);
+  }
 });
 function navItems(){
   return [['home','home','Découvrir'],['agencies','agency','Agences'],...(helpOpen()?[['assistant','stars',assistanceLabel]]:[]),['account','user',person?'Mon espace':'Connexion']];
 }
 function show(page,content){
+  const previousScroll=page==='assistant'&&view==='assistant'?$('.page-scroll')?.scrollTop||0:0;
   view=page;
   document.documentElement.classList.toggle('accueil',page==='home');
   const items=navItems();
@@ -109,11 +118,12 @@ function show(page,content){
   const reload=link('reload','Recharger l’application');
   const banner=version?'<div id="version-alert" class="version-alert" hidden><span role="status">Une mise à jour est disponible.</span>'+reload+'</div>':'';
   const info=version?'<div class="version-info"><span id="version-status" role="status"></span><span id="version-reload">'+reload+'</span></div>':'';
-  app.innerHTML=`<header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
+  app.innerHTML=`<div class="page-scroll"><header><div class="wrap head">${brand()}<nav class="wide" aria-label="Navigation principale">${items.slice(0,-1).map(([a,i,t])=>btn(a,esc(t),current(a))).join('')}</nav>
    <div class="tools">${btn('account',I('user',17)+'<span>'+label+'</span>','btn access','',label)}${person?icon('lock','lock','Verrouiller'):''}</div></div></header>
-   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main>
+   <main class="wrap${page==='home'?' home-view':''}">${banner}${content}<footer class="foot"><span>Espace d’essai · Données fictives uniquement</span>${privacyLink}${info}</footer></main></div>
    <nav class="bottom" aria-label="Navigation mobile">${items.map(([a,i,t])=>btn(a,I(i,19)+'<span>'+t+'</span>',current(a))).join('')}</nav>`;
   version?.paint();
+  $('.page-scroll').scrollTop=previousScroll;
   if(page!=='assistant')window.scrollTo(0,0);
 }
 function connectionNote(){
@@ -122,37 +132,54 @@ function connectionNote(){
 function agencyRow(a){
   return btn('agency','<span class="mono">'+esc(Array.from(a.name)[0]||'•')+'</span><span class="grow"><b>'+esc(a.name)+'</b><small>'+esc(a.city)+' · '+esc(a.country)+'</small></span>'+I('next',16),'row',String(a.id));
 }
+function closedCatalogue(){
+  const canRegister=!!prefs?.['signup.free'];
+  return '<div class="paper dash"><h2>Accès réservé aux comptes Labbayk</h2>'+
+    note(canRegister?'Inscrivez-vous pour consulter les agences. Si vous avez déjà un compte, connectez-vous.':'Les inscriptions sont actuellement fermées. Connectez-vous si vous avez déjà un compte, ou utilisez un code d’invitation.')+
+    mainBtn('account',person?'Mon espace':canRegister?'Inscrivez-vous ou connectez-vous':'Se connecter','user','','primary')+
+    (!person?link('code','J’ai un code'):'')+'</div>';
+}
 function list(){
+  if(browseClosed())return closedCatalogue();
   return feed?'<div class="paper directory">'+(feed.items.map(agencyRow).join('')||note(search?'Aucune fiche ne correspond à votre recherche.':'Aucune agence active à afficher.'))+'</div>':connectionNote();
 }
 function home(){
   const primary=person?mainBtn('account','Mon espace','user','','primary'):
+    browseClosed()?mainBtn('account',prefs['signup.free']?'Inscrivez-vous ou connectez-vous':'Se connecter','user','','primary'):
     enabled&&signupOpen()?mainBtn('signup','Créer mon compte','add','','primary'):mainBtn('agencies','Voir les agences','agency','','primary');
   const secondary=person?mainBtn('agencies','Les agences','agency','','secondary'):mainBtn('code','J’ai un code','key','','secondary');
   return `<section class="hero" aria-labelledby="titre-accueil"><span class="visuel" aria-hidden="true"></span>
     <div class="hero-copy"><div class="eyebrow">HAJJ & OMRA</div>
     <h1 id="titre-accueil">Préparez votre<br>pèlerinage</h1>
-    <p>Découvrez les agences et préparez votre départ sans vous inscrire.</p>
+    <p>${browseClosed()?'Ouvrez votre espace pour découvrir les agences et préparer votre départ.':'Découvrez les agences et préparez votre départ.'}</p>
     <div class="launch">${primary}${secondary}</div></div></section>
-    <div class="shortcuts">${helpOpen()?row('assistant','stars',assistanceLabel,'Posez votre première question'):''}${row('agencies','agency','Trouver une agence','Consultez les fiches publiques')}${row('countries','globe','Guide par pays','Les points à vérifier')}</div>
-    ${feed?group('Agences à découvrir',link('agencies','Tout voir')):''}${list()}`;
+    <div class="shortcuts">${helpOpen()?row('assistant','stars',assistanceLabel,'Posez votre première question'):''}${row('agencies','agency','Trouver une agence',browseClosed()?'Accès réservé aux comptes':'Consultez les fiches des agences')}${row('countries','globe','Guide par pays','Les points à vérifier')}</div>
+     ${feed&&!browseClosed()?group('Agences à découvrir',link('agencies','Tout voir')):''}${list()}`;
 }
 function directory(){
-  return '<div class="narrow">'+heading('Trouver une agence','Consultez les fiches publiques sans créer de compte.')+
-    (ready?`<form id="find" class="search" autocomplete="off">${I('search',19)}<input name="q" type="search" value="${esc(search)}" maxlength="70" aria-label="Agence ou ville" placeholder="Agence ou ville"><button type="submit" class="link">Rechercher</button></form>`:'')+list()+
-    '<div class="center-actions">'+(offset>0n?link('prev','Précédent'):link('home','Accueil'))+(feed&&offset+BigInt(feed.items.length)<feed.total?link('next','Suivant'):'')+'</div></div>';
+  return '<div class="narrow">'+heading('Trouver une agence',browseClosed()?'Connectez-vous pour consulter les agences.':'Consultez les fiches des agences actives.')+
+    (ready&&!browseClosed()?`<form id="find" class="search" autocomplete="off">${I('search',19)}<input name="q" type="search" value="${esc(search)}" maxlength="70" aria-label="Agence ou ville" placeholder="Agence ou ville"><button type="submit" class="link">Rechercher</button></form>`:'')+list()+
+    '<div class="center-actions">'+(!browseClosed()&&offset>0n?link('prev','Précédent'):link('home','Accueil'))+(!browseClosed()&&feed&&offset+BigInt(feed.items.length)<feed.total?link('next','Suivant'):'')+'</div></div>';
 }
 async function listings(page){
   feed=null;
-  if(!ready)return;
+  if(!ready||browseClosed())return;
   feed=await read('publicAgencies',{text:page==='agencies'&&search?[search]:[],country:[],offset:page==='agencies'?offset:0n,limit:page==='agencies'?12n:2n});
+  // R4 renvoie une séquence nulle si la visite a été fermée entre les deux lectures.
+  if(visitor()&&prefs?.['public.browse']===1&&feed.changeSeq===0n&&feed.items.length===0){
+    await configure();
+    if(browseClosed())feed=null;
+  }
 }
 async function details(id){
+  await configure();
+  if(browseClosed())return refresh('agencies');
   const [a]=await read('publicAgency',BigInt(id));
-  if(!a){await refresh();return say('Cette fiche n’est plus publique.')}
+  if(!a){await refresh();if(!browseClosed())say('Cette fiche n’est plus publique.');return}
   dialog(a.name,tag('Fiche publique')+'<h3>'+esc(a.city)+' · '+esc(a.country)+'</h3><p>'+esc(a.about)+'</p>'+
     (a.reference?'<small>Référence · '+esc(a.reference)+'</small>':'')+
     (prefs['public.agencyContact']&&a.contact[0]?'<p><b>Contact de l’agence</b><br>'+esc(a.contact[0])+'</p>':'')+mainBtn('close','Fermer'));
+  modal.dataset.agency='1';
 }
 function countries(){
   dialog('Guide par pays','<p>Préparez vos questions pour l’agence. Vérifiez les formalités auprès des autorités compétentes.</p>'+
@@ -361,14 +388,16 @@ async function ask(q){
     ['Un code d’invitation, de rattachement ou d’ajout d’appareil se saisit depuis l’accueil.','code','J’ai un code'];
   else if(/code|invitation/.test(text))a=person?.ii?['Les actions disponibles dépendent de vos droits dans chaque agence.','account','Mes accès']:
     ['Un code d’accès comporte huit caractères et sert une seule fois. Gardez votre code secret pour vous.','code','Utiliser un code'];
-  else if(/agence|trouv|prix/.test(text))a=['Vous pouvez rechercher une agence par son nom ou sa ville et consulter sa fiche publique.','agencies','Voir les agences'];
+  else if(/agence|trouv|prix/.test(text))a=browseClosed()?
+    [prefs['signup.free']?'La visite libre est fermée. Inscrivez-vous ou connectez-vous.':'La visite libre et les inscriptions sont fermées. Connectez-vous si vous avez déjà un compte, ou utilisez un code.','account','Accéder à mon espace']:
+    ['Vous pouvez rechercher une agence par son nom ou sa ville et consulter sa fiche.','agencies','Voir les agences'];
   else if(/pays|depart|voyage|hajj|omra|visa/.test(text))a=['Notre guide vous aide à préparer les questions à poser à une agence avant le départ.','countries','Guide par pays'];
   else a=['Je peux vous guider sur les agences, l’inscription et les accès à Labbayk. Choisissez l’un des sujets proposés.'];
   conversation=[...conversation.slice(-3),[q,...a]];
   show('assistant',help());$('.bubbles').scrollTop=$('.bubbles').scrollHeight;
 }
 async function action(k,v){
-  if(k==='close')return close();
+  if(k==='close'){const pending=refreshWhenClosed;close();if(pending&&enabled&&ready)return refresh();return}
   if(k==='lock')return finish('Espace fermé.');
   if(k==='reload'&&version&&!modal.open){
     if(vault.status().pending)return say('Terminez la vérification en attente avant de recharger.');

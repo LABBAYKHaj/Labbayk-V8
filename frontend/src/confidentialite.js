@@ -21,7 +21,7 @@ export function installPrivacy(enabled,start){
       <p class="privacy-intro"><strong>Données fictives uniquement</strong>Le propriétaire de LABBAYK V8 gère cet essai des comptes et des droits d’accès.${enabled?'':' Cette version hors ligne ne contacte pas le registre.'}</p>
       <section><h3>Sur le réseau d’essai</h3>
         <p>Le registre conserve les identifiants techniques réels, les comptes, numéros fictifs, rôles, invitations et le journal des actions. Le témoin garde les opérations en attente et la dernière décision.</p>
-        <p>Tous peuvent lire les fiches d’agence publiées. Les accès privés dépendent des droits de chacun.</p>
+        <p>Les fiches d’agence publiées sont consultables sans compte lorsque le propriétaire autorise la visite libre. Sinon, seuls les comptes autorisés peuvent y accéder. Les accès privés dépendent des droits de chacun.</p>
       </section>
       <section><h3>Dans ce navigateur</h3>
         <p>Votre code secret reste sur cet appareil. Ce navigateur garde la clé chiffrée de votre accès et, pendant un rattachement ou une inscription par code, une clé provisoire chiffrée. Il peut aussi conserver un compteur de questions et vos préférences de taille et de police. L’Assistance IA répond localement, sans modèle externe.</p>

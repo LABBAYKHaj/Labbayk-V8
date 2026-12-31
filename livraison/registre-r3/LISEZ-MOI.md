@@ -5,7 +5,7 @@ Préparé par Claude le 31 décembre 2026. **Autorisation du propriétaire, 31 d
 ## Contenu
 
 - `icp.yaml` : un seul canister, `registre`, module préconstruit.
-- `wasm/Entreprise-45B-R3.wasm` : `0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36`, reconstruit depuis `develop` (`npm run build`).
+- `wasm/Entreprise-45B-R3.wasm` : `0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36`, reconstruit à l'époque depuis `develop` ; depuis R4 la construction courante n'est plus R3, et la référence est conservée dans `backend/ref/Entreprise-R3-45B.wasm`.
 - `LBK8-registre-R3.tar.gz` : paquet produit par `icp project bundle`, SHA-256 `2f033a0ab00daa0f6a225313eed8554549080514dd6eca41af03a0c0f512097a`. Deux constructions donnent le même fichier.
 
 ## Répétition locale, faite avec l'outil `icp` 1.11.0 sur un réseau local
@@ -25,7 +25,7 @@ Conclusion : avec cet outil, la mise à jour conserve la mémoire et l'argument 
 - empreinte de l'archive `2f033a0a…` et de son contenu TAR ;
 - inventaire exact : `icp.yaml` et `canisters/0bcd259a….wasm`, rien d'autre ;
 - configuration embarquée figée par empreinte : un seul canister `registre`, une seule étape préconstruite, aucun contrôleur fixé, aucun réseau ni environnement, même argument que le manifeste du dossier ;
-- égalité octet pour octet entre le module embarqué, celui du dossier et celui reconstruit, et accord avec `backend/EMPREINTES.json`.
+- égalité octet pour octet entre le module embarqué, celui du dossier et la référence R3 45B conservée dans `backend/ref`, et accord avec `backend/EMPREINTES.json`.
 
 Ce contrôle prouve ce que contient le paquet. Il ne prouve pas ce que le connecteur en fait.
 
