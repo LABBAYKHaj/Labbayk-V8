@@ -54,9 +54,9 @@ Révision limitée, dans une demande de fusion à part, relue par ChatGPT, avec 
 - `accountOf(clé)` et `isAdmin(clé)`, lectures réservées aux services enregistrés ;
 - le réglage `public.browse` (0 ou 1, départ 1), appliqué à `publicAgencies` et `publicAgency`.
 
-## Deux règles soumises au propriétaire
+## Deux règles décidées par le propriétaire le 31 décembre 2026 à 15 h 30
 
-- Les droits de client et le droit de noter s'ouvrent à l'état « Vendu » (proposition de ChatGPT, à laquelle je souscris).
+- Les droits de client et le droit de noter s'ouvrent à l'état « Vendu ».
 - Les moyens de paiement du bon sont tenus par l'agence seule.
 
 ## Essais prévus pour le lot 1

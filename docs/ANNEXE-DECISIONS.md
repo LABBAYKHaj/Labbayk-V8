@@ -239,7 +239,7 @@ Remplace la retenue de 2 heures décidée à 13 h 11 le même jour, ainsi que le
 
 **Dernière place** : deux demandes « Réservé » peuvent coexister. Avec une place restante et deux « Vendu » simultanés, une seule vente réussit. L'agence reste responsable de ses ventes hors plateforme.
 
-**En attente de la décision du propriétaire** : à partir de quel état s'ouvrent les droits de client et le droit de noter (proposition : « Vendu ») ; qui tient les moyens de paiement du bon (proposition : l'agence seule).
+**Décidé par le propriétaire le 31 décembre 2026 à 15 h 30** : le pèlerin devient client de l'agence, avec le droit de la noter, à partir de l'état « Vendu ». Les moyens de paiement affichés sur le bon sont tenus par l'agence seule ; le propriétaire peut bloquer une offre ou suspendre l'agence.
 
 **Places** : un seul nombre par hôtel d'une offre, que l'agence augmente ou diminue elle-même, car elle vend aussi hors plateforme. Pour une paire d'hôtels, chaque hôtel a son nombre. Une prestation sans hôtel n'a aucun compteur. L'agence répond de ses places ; la plateforme ne garantit pas contre une double vente. Pas de comptage par type de chambre ni par catégorie : homme, femme, couple et type de chambre souhaité sont des informations.
 
