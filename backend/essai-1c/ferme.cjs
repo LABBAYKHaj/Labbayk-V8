@@ -15,7 +15,7 @@ let pass=0,fail=0;const check=(id,l,ok,d)=>{ok?pass++:fail++;console.log((ok?'PA
  try{
   // F1 : des la toute premiere lecture, avant tout autre appel
   const st=await I(Principal.anonymous()).settings();const sf=st.find(s=>s.key==='signup.free');const autres=st.filter(s=>s.key!=='signup.free').every(s=>s.value===s.default);
-  check('F1','Premiere lecture apres installation : signup.free vaut 0, valeur par defaut 0 ; les dix autres reglages a leur valeur de depart',st.length===11&&sf.value===0n&&sf.default===0n&&autres,J(st));
+  check('F1','Premiere lecture apres installation : signup.free vaut 0, valeur par defaut 0 ; les onze autres reglages a leur valeur de depart',st.length===12&&sf.value===0n&&sf.default===0n&&autres,J(st));
   const n0=await comptes();const r1=await I(intrus).register(),d1=await I(intrus2).declarePhone('+23600000111'),n1=await comptes();
   check('F2','Registre ferme : register et declarePhone d un inconnu refuses, AUCUN compte cree',er(r1)==='unavailable'&&er(d1)==='unavailable'&&n0===n1,J([er(r1),er(d1),n0,n1]));
   const far=BigInt(T0+400*86400000)*1000000n;const ag=await F(adm).registerAgency({key:'k1',name:'Agence Essai',country:'CM',city:'Douala',reference:'REF-1',validUntil:far});const act=await F(adm).activate(ag.ok,1n);const sv=await F(adm).setService(tem,true);
