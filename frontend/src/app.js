@@ -8,6 +8,7 @@ import {adminUI} from './admin.js';
 import {rightsUI} from './rights.js';
 import {team} from './team.js';
 import {settingsUI,parseSettings} from './settings.js';
+import {catalogueClosed} from './visite.js';
 import {read,write,enabled,waiting,connectDevice,signInII,session,logout} from './connection.js';
 import {error,testNumber} from './policy.js';
 const $=s=>document.querySelector(s),app=$('#page'),modal=$('#panel'),toast=$('#toast');
@@ -60,6 +61,7 @@ const helpOpen=()=>!enabled||!!person?.account||!!person?.admin||!!prefs?.['assi
 const check=(cond,msg)=>{if(!cond)throw error('invalid',msg)};
 const checkEpoch=t=>{if(t!==epoch)throw error('locked','Votre session a été fermée.')};
 const visitor=()=>!person?.account&&!person?.admin;
+const browseClosed=()=>catalogueClosed(prefs,person);
 const closedMessage='Votre compte est verrouillé. Reconnectez-vous pour continuer.';
 const offline=()=>enabled?'Connexion indisponible. Actualisez l’accès au registre.':waiting;
 function close(){
@@ -95,7 +97,7 @@ addEventListener('pagehide',()=>finish());
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(person||vault.status().provisional)close();return}
   if(person?.ii)touch();
-  if(person&&!busy)run(refresh);
+  if(enabled&&ready&&!busy)run(refresh);
 });
 function navItems(){
   return [['home','home','Découvrir'],['agencies','agency','Agences'],...(helpOpen()?[['assistant','stars',assistanceLabel]]:[]),['account','user',person?'Mon espace':'Connexion']];
@@ -122,34 +124,50 @@ function connectionNote(){
 function agencyRow(a){
   return btn('agency','<span class="mono">'+esc(Array.from(a.name)[0]||'•')+'</span><span class="grow"><b>'+esc(a.name)+'</b><small>'+esc(a.city)+' · '+esc(a.country)+'</small></span>'+I('next',16),'row',String(a.id));
 }
+function closedCatalogue(){
+  const canRegister=!!prefs?.['signup.free'];
+  return '<div class="paper dash"><h2>Accès réservé aux comptes Labbayk</h2>'+
+    note(canRegister?'Inscrivez-vous pour consulter les agences. Si vous avez déjà un compte, connectez-vous.':'Les inscriptions sont actuellement fermées. Connectez-vous si vous avez déjà un compte, ou utilisez un code d’invitation.')+
+    mainBtn('account',person?'Mon espace':canRegister?'Inscrivez-vous ou connectez-vous':'Se connecter','user','','primary')+
+    (!person?link('code','J’ai un code'):'')+'</div>';
+}
 function list(){
+  if(browseClosed())return closedCatalogue();
   return feed?'<div class="paper directory">'+(feed.items.map(agencyRow).join('')||note(search?'Aucune fiche ne correspond à votre recherche.':'Aucune agence active à afficher.'))+'</div>':connectionNote();
 }
 function home(){
   const primary=person?mainBtn('account','Mon espace','user','','primary'):
+    browseClosed()?mainBtn('account',prefs['signup.free']?'Inscrivez-vous ou connectez-vous':'Se connecter','user','','primary'):
     enabled&&signupOpen()?mainBtn('signup','Créer mon compte','add','','primary'):mainBtn('agencies','Voir les agences','agency','','primary');
   const secondary=person?mainBtn('agencies','Les agences','agency','','secondary'):mainBtn('code','J’ai un code','key','','secondary');
   return `<section class="hero" aria-labelledby="titre-accueil"><span class="visuel" aria-hidden="true"></span>
     <div class="hero-copy"><div class="eyebrow">HAJJ & OMRA</div>
     <h1 id="titre-accueil">Préparez votre<br>pèlerinage</h1>
-    <p>Découvrez les agences et préparez votre départ sans vous inscrire.</p>
+    <p>${browseClosed()?'Ouvrez votre espace pour découvrir les agences et préparer votre départ.':'Découvrez les agences et préparez votre départ.'}</p>
     <div class="launch">${primary}${secondary}</div></div></section>
-    <div class="shortcuts">${helpOpen()?row('assistant','stars',assistanceLabel,'Posez votre première question'):''}${row('agencies','agency','Trouver une agence','Consultez les fiches publiques')}${row('countries','globe','Guide par pays','Les points à vérifier')}</div>
-    ${feed?group('Agences à découvrir',link('agencies','Tout voir')):''}${list()}`;
+    <div class="shortcuts">${helpOpen()?row('assistant','stars',assistanceLabel,'Posez votre première question'):''}${row('agencies','agency','Trouver une agence',browseClosed()?'Accès réservé aux comptes':'Consultez les fiches des agences')}${row('countries','globe','Guide par pays','Les points à vérifier')}</div>
+     ${feed&&!browseClosed()?group('Agences à découvrir',link('agencies','Tout voir')):''}${list()}`;
 }
 function directory(){
-  return '<div class="narrow">'+heading('Trouver une agence','Consultez les fiches publiques sans créer de compte.')+
-    (ready?`<form id="find" class="search" autocomplete="off">${I('search',19)}<input name="q" type="search" value="${esc(search)}" maxlength="70" aria-label="Agence ou ville" placeholder="Agence ou ville"><button type="submit" class="link">Rechercher</button></form>`:'')+list()+
-    '<div class="center-actions">'+(offset>0n?link('prev','Précédent'):link('home','Accueil'))+(feed&&offset+BigInt(feed.items.length)<feed.total?link('next','Suivant'):'')+'</div></div>';
+  return '<div class="narrow">'+heading('Trouver une agence',browseClosed()?'Connectez-vous pour consulter les agences.':'Consultez les fiches des agences actives.')+
+    (ready&&!browseClosed()?`<form id="find" class="search" autocomplete="off">${I('search',19)}<input name="q" type="search" value="${esc(search)}" maxlength="70" aria-label="Agence ou ville" placeholder="Agence ou ville"><button type="submit" class="link">Rechercher</button></form>`:'')+list()+
+    '<div class="center-actions">'+(!browseClosed()&&offset>0n?link('prev','Précédent'):link('home','Accueil'))+(!browseClosed()&&feed&&offset+BigInt(feed.items.length)<feed.total?link('next','Suivant'):'')+'</div></div>';
 }
 async function listings(page){
   feed=null;
-  if(!ready)return;
+  if(!ready||browseClosed())return;
   feed=await read('publicAgencies',{text:page==='agencies'&&search?[search]:[],country:[],offset:page==='agencies'?offset:0n,limit:page==='agencies'?12n:2n});
+  // R4 renvoie une séquence nulle si la visite a été fermée entre les deux lectures.
+  if(visitor()&&prefs?.['public.browse']===1&&feed.changeSeq===0n&&feed.items.length===0){
+    await configure();
+    if(browseClosed())feed=null;
+  }
 }
 async function details(id){
+  await configure();
+  if(browseClosed())return refresh('agencies');
   const [a]=await read('publicAgency',BigInt(id));
-  if(!a){await refresh();return say('Cette fiche n’est plus publique.')}
+  if(!a){await refresh();if(!browseClosed())say('Cette fiche n’est plus publique.');return}
   dialog(a.name,tag('Fiche publique')+'<h3>'+esc(a.city)+' · '+esc(a.country)+'</h3><p>'+esc(a.about)+'</p>'+
     (a.reference?'<small>Référence · '+esc(a.reference)+'</small>':'')+
     (prefs['public.agencyContact']&&a.contact[0]?'<p><b>Contact de l’agence</b><br>'+esc(a.contact[0])+'</p>':'')+mainBtn('close','Fermer'));
@@ -361,7 +379,9 @@ async function ask(q){
     ['Un code d’invitation, de rattachement ou d’ajout d’appareil se saisit depuis l’accueil.','code','J’ai un code'];
   else if(/code|invitation/.test(text))a=person?.ii?['Les actions disponibles dépendent de vos droits dans chaque agence.','account','Mes accès']:
     ['Un code d’accès comporte huit caractères et sert une seule fois. Gardez votre code secret pour vous.','code','Utiliser un code'];
-  else if(/agence|trouv|prix/.test(text))a=['Vous pouvez rechercher une agence par son nom ou sa ville et consulter sa fiche publique.','agencies','Voir les agences'];
+  else if(/agence|trouv|prix/.test(text))a=browseClosed()?
+    [prefs['signup.free']?'La visite libre est fermée. Inscrivez-vous ou connectez-vous.':'La visite libre et les inscriptions sont fermées. Connectez-vous si vous avez déjà un compte, ou utilisez un code.','account','Accéder à mon espace']:
+    ['Vous pouvez rechercher une agence par son nom ou sa ville et consulter sa fiche.','agencies','Voir les agences'];
   else if(/pays|depart|voyage|hajj|omra|visa/.test(text))a=['Notre guide vous aide à préparer les questions à poser à une agence avant le départ.','countries','Guide par pays'];
   else a=['Je peux vous guider sur les agences, l’inscription et les accès à Labbayk. Choisissez l’un des sujets proposés.'];
   conversation=[...conversation.slice(-3),[q,...a]];

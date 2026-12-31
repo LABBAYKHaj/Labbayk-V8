@@ -2,7 +2,7 @@ const {buildSync}=require('esbuild');
 const {readFileSync}=require('node:fs');
 const html=readFileSync(__dirname+'/../dist/index.html','utf8');
 const settings=[...readFileSync(__dirname+'/../inscription/Entreprise.mo','utf8').matchAll(/\("([\w.]+)", (\d+), (\d+), (\d+)\)/g)].map(([,key,min,max,value])=>({key,min,max,value}));
-if(settings.length!==12)throw Error('settings');
+if(settings.length!==13)throw Error('settings');
 const code=`import {Actor,HttpAgent} from '@icp-sdk/core/agent';
 import {AuthClient} from '@icp-sdk/auth/client';
 import {Principal} from '@icp-sdk/core/principal';

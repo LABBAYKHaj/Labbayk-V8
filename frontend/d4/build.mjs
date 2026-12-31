@@ -41,8 +41,8 @@ export function packageD4(html){
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const html=readFileSync('dist/index.html','utf8');
-  if(!html.includes("connect-src 'none'") || hash(html)!=='3e22e913b7f088bd612cb77b99fd972c6c0a959688016cbc76b2dbf71c1c5ab4')
-    throw Error('Référence verrouillée du ticket 15 attendue');
+  if(!html.includes("connect-src 'none'") || hash(html)!=='7accd59a46e020fad40434b6f0324fcc61d969dfb76cc8a02d369b19bf4c64cd')
+    throw Error('Référence verrouillée R4 attendue');
   const entries=packageD4(html);
   mkdirSync('dist-d4',{recursive:true});
   for(const item of entries){

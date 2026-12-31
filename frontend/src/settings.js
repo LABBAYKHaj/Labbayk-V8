@@ -1,9 +1,10 @@
-// Les bornes correspondent au registre T1-R2. Aucune valeur par défaut locale.
+// Les bornes correspondent au registre. R4 ajoute un réglage facultatif pour la compatibilité R3.
 const fields = new Map([
   ['signup.free', ['Inscription libre', 'add']],
   ['signup.phone', ['Inscription par numéro', 'mobile']],
   ['phone.agencyConfirm', ['Confirmation du numéro par une agence', 'agency']],
   ['phone.autoVerify', ['Vérification WhatsApp', 'chat']],
+  ['public.browse', ['Visite libre des agences', 'globe']],
   ['public.agencyContact', ['Coordonnées publiques des agences', 'globe']],
   ['public.prices', ['Prix publics', 'wallet']],
   ['messages.beforeBooking', ['Messages avant réservation', 'chat']],
@@ -25,6 +26,8 @@ export function parseSettings(rows) {
   const result = {};
   for (const [key, [, , min = 0, max = 1]] of fields) {
     const matches = rows.filter(r => r?.key === key);
+    // Le registre R3 en ligne ne connaît pas encore ce réglage.
+    if (key === 'public.browse' && matches.length === 0) continue;
     if (matches.length !== 1) throw unavailable();
     const [r] = matches;
     const n = integer(r.value);
@@ -70,6 +73,9 @@ export function settingsUI({read, write, dialog, close, say, refresh, esc, link,
       note('Vérification WhatsApp · ' + format('phone.autoVerify', values['phone.autoVerify']) +
            ' dans le registre. L’envoi de messages est désactivé pour cet essai.') +
       '</section>' + group('Visite libre') + '<section class="paper directory">' +
+      (Object.hasOwn(values, 'public.browse') ? item('public.browse') +
+        note('Lorsque la visite libre est fermée, seuls les comptes enregistrés et le propriétaire peuvent consulter les agences dans cette interface.') :
+        note('Ce réglage de visite libre sera disponible avec le registre R4.')) +
       item('public.agencyContact') + item('public.prices') + item('messages.beforeBooking') +
       note('Les choix de prix et de messagerie sont enregistrés pour la suite. Cet essai ne propose ni réservation ni envoi de message.') +
       '</section>' + group('Assistance IA') + '<section class="paper directory">' +
@@ -87,7 +93,8 @@ export function settingsUI({read, write, dialog, close, say, refresh, esc, link,
     const {key, before} = draft;
     const [title] = fields.get(key);
     draft = {...draft, value, id: ++serial};
-    const caution = key === 'signup.free' ? note(value === 0 ? warning : opening, 'warn') : '';
+    const caution = key === 'signup.free' ? note(value === 0 ? warning : opening, 'warn') :
+      key === 'public.browse' ? note(value === 0 ? 'Les visiteurs sans compte ne pourront plus consulter les agences. Les comptes existants gardent leur accès.' : 'Les fiches des agences actives seront à nouveau consultables sans compte.', 'warn') : '';
     dialog('Confirmer le changement', token() + '<h3>' + esc(title) + '</h3>' +
       '<p>Valeur actuelle · ' + esc(format(key, before)) +
       '</p><p><b>Nouvelle valeur · ' + esc(format(key, value)) + '</b></p>' +
@@ -102,6 +109,7 @@ export function settingsUI({read, write, dialog, close, say, refresh, esc, link,
     await authorize(p);
     if (shown?.owner !== p.principal) throw stale();
     const [title, , min, max, unit] = fields.get(key);
+    if (!Object.hasOwn(shown.values, key)) throw error('forbidden', 'Ce réglage est indisponible sur cette version du registre.');
     const before = shown.values[key];
     draft = {key, before, owner: p.principal, id: ++serial};
     if (min === undefined) return confirmChange(1 - before);

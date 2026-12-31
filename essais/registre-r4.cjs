@@ -1,12 +1,14 @@
 'use strict';
 // Registre R4 : lectures pour les services (accountOf, isAdmin, agenciesBrief) et reglage « Visite libre » (public.browse).
-// Identites et agences fictives, PocketIC local. node essais/registre-r4.cjs [--avant]
+// Identites et agences fictives, PocketIC local. node essais/registre-r4.cjs [--avant] [--wasm=chemin]
 //   --avant : reference R3 ; l'essai affiche les ecarts et sort en erreur s'il n'y en a aucun.
+//   --wasm=chemin : joue les controles sur un autre module, sans la mise a jour (essais/registre-r4-fautif.cjs : codes fautifs).
 const path=require('node:path'),fs=require('node:fs'),crypto=require('node:crypto');
 const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/core/candid');
 const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const before=process.argv.includes('--avant');const B=path.resolve(__dirname,'../backend');
-const wasm=before?path.join(B,'ref/Entreprise-R3.wasm'):path.join(B,'Entreprise/build/Entreprise.wasm');
+const autre=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7);
+const wasm=autre||(before?path.join(B,'ref/Entreprise-R3.wasm'):path.join(B,'Entreprise/build/Entreprise.wasm'));
 const {idlFactory}=require(path.join(B,'Entreprise/build/Entreprise.idl.cjs'));
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=4;return Principal.selfAuthenticating(b)};
@@ -73,13 +75,14 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('VL-6','Fermee : un anonyme ne voit plus une fiche',J(await anon.publicAgency(A)),'[]');
   test('VL-7','Fermee : une cle sans compte ne voit rien',(await actor(P(98)).publicAgencies(q)).total,0n);
   test('VL-7b','Fermee : un inscrit recoit la vraie sequence',(await plain.a.publicAgencies(q)).changeSeq>0n,true);
+  test('VL-7c','Fermee : une cle de recuperation seule n est pas un compte connecte, elle ne voit rien',J([(await actor(P(31)).publicAgencies(q)).total,(await actor(P(31)).publicAgency(A)).length]),J([0n,0]));
   test('VL-8','Fermee : un inscrit sans agence voit tout',(await plain.a.publicAgencies(q)).total,1n);
   test('VL-9','Fermee : un inscrit voit une fiche',(await plain.a.publicAgency(A)).length,1);
   test('VL-10','Fermee : le service enregistre lit encore',(await s.publicAgencies(q)).total,1n);
   test('VL-11','Fermee : les reglages restent lisibles par tous, pour que l ecran explique',(await anon.settings()).some(x=>x.key==='public.browse'&&x.value===0n),true);
   code(await e.setSetting('public.browse',1n));test('VL-12','Rouverte : un anonyme revoit la liste',(await anon.publicAgencies(q)).total,1n);
   // ----- Mise a jour depuis le module EN LIGNE (R3 45B) vers R4 45B -----
-  if(!before){
+  if(!before&&!autre){
    const oldW=path.join(B,'ref/Entreprise-R3-45B.wasm'),newW=path.join(B,'essai-1c/Entreprise/build/Entreprise.wasm');
    if(sha(oldW)!=='0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36')throw new Error('le module de depart n est pas celui du reseau d essai');
    const c=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:c,wasm:oldW,arg:IDL.encode([IDL.Principal],[admin])});
