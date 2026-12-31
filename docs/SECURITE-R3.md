@@ -7,9 +7,9 @@ Rédigé par Claude le 31 décembre 2026. Rien n'est installé : ce document acc
 | Constat | Correction | Essais |
 |---|---|---|
 | S1, table des quotas remplie par des clés jetables | Le quota appartient au compte, plus à la clé. Une clé sans compte ne prend aucune ligne. Tous les appareils d'un compte partagent le plafond. Retirer une de ses clés et récupérer son compte restent possibles quota atteint. Les retraits de droits par le chef étaient déjà hors quota. | S1-a à S1-j |
-| S2, aucun filtre à l'entrée | Un argument de plus de 16 384 octets est refusé avant exécution, sauf pour la plateforme. | S2-a à S2-d |
+| S2, aucun filtre à l'entrée | Un argument de plus de 16 384 octets est refusé avant exécution, sauf pour la plateforme. La limite compte les octets de l'argument encodé, pas les signes : 16 384 passe, 16 385 est refusé. | S2-a à S2-j |
 | S3, codes devinables | Décision du propriétaire : les codes restent à 8 signes pour le pilote, risque accepté. Ajout d'un compteur du jour des codes faux, lisible par la plateforme ; les codes ne sont pas consignés ; personne n'est bloqué. | S3-a à S3-c |
-| S4, plafond de 20 000 comptes épuisable | Nouveau réglage `signup.dailyMax` (0 à 20 000, départ 500) : nombre de comptes libres créés par jour. Les comptes créés par invitation n'y entrent pas ; une reconnexion n'est pas comptée. | S4-a à S4-g |
+| S4, plafond de 20 000 comptes épuisable | Nouveau réglage `signup.dailyMax` (0 à 20 000, départ 500) : nombre de comptes libres créés par jour. Les comptes créés par invitation n'y entrent pas ; une reconnexion n'est pas comptée. Les trois voies de création libre (`register`, `declarePhone`, `phoneSignIn`) partagent ce seul compteur, remis à zéro au changement de jour. | S4-a à S4-r |
 | S5, journal plein sans alerte | Lecture `journalStatus`, plateforme seule : événements, plafond, événements non consignés, codes faux et inscriptions du jour, lignes de quota. | S5-a |
 | S6, une agence confirme n'importe quel numéro | Décision du propriétaire : fermé par le réglage existant. Dans le module d'essai (variante 45B), `phone.agencyConfirm` vaut 0 par défaut. Rien n'est retiré ; si la plateforme le rouvre, la faiblesse revient. | M-2, M-2b |
 | S7, clé volée | Reporté par le propriétaire à avant la production. Non corrigé. |  |
@@ -21,8 +21,8 @@ Les méthodes existantes gardent leur signature. Le contrat gagne une seule mét
 
 ## Preuves
 
-- `node essais/securite-r3.cjs` : 25 contrôles réussis sur R3, avec 5 000 clés jetables réelles en local.
-- `node essais/securite-r3.cjs --avant` : le même essai sur la référence T1-R2 montre les écarts (13 en mode court, 14 avec 5 000 clés).
+- `node essais/securite-r3.cjs` : 42 contrôles réussis sur R3, avec 5 000 clés jetables réelles en local.
+- `node essais/securite-r3.cjs --avant` : le même essai sur la référence T1-R2 montre les écarts (24 en mode court, 27 avec 5 000 clés).
 - `node essais/mise-a-jour-r3.cjs` : mise à jour du module actuellement installé (`c6eb6e4a…92f9`) vers R3, 9 contrôles : données exportées identiques, accès du chef et d'un employé identiques, code émis avant encore valable, inscription libre restée fermée, quota conservé à la seconde mise à jour.
 - Suites existantes : 79, 32, 17, 21, 7, 8, 5 et 5 contrôles réussis. Quatre contrôles anciens ont été adaptés : N-1 (quota par compte), G-2, U-4, U-5 et F1 (12 réglages).
 

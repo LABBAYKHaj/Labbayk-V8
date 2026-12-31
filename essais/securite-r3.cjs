@@ -76,6 +76,30 @@ const attempt=async f=>{try{return await f()}catch(e){return {err:{rejet:String(
    await pic.advanceTime(day);await pic.tick();
    test('S4-g','Le lendemain, l inscription libre reprend',code(await w.actor(P(52)).register()),'ok')}
 
+  // ---------- S4 : un SEUL plafond pour les trois voies de creation libre (demande de ChatGPT, demande 24) ----------
+  // register, declarePhone et phoneSignIn partagent le meme compteur ; reconnexions et invitations n'y entrent pas ; le jour suivant le remet a zero.
+  {const w=await world();await pic.advanceTime(day);await pic.tick();const verifier=P(60),v=w.actor(verifier);
+   const prep=[code(await attempt(()=>w.e.setVerifier(verifier,true))),code(await attempt(()=>w.e.setSetting('phone.autoVerify',1n))),code(await attempt(()=>w.e.setSetting('signup.dailyMax',3n)))];
+   test('S4-h','Preparation : service de verification, verification automatique et plafond a 3',prep.join(','),'ok,ok,ok');
+   const invite=ok(await w.chief.a.inviteMember(w.ag,{sales:null})).code;
+   const tel=n=>'+2376000000'+String(n).padStart(2,'0');const count=async()=>{const js=await attempt(()=>w.e.journalStatus());return js.ok?js.ok.signupsToday:code(js)};
+   const made=[code(await attempt(()=>w.actor(P(61)).register())),code(await attempt(()=>w.actor(P(62)).declarePhone(tel(1)))),code(await attempt(()=>v.phoneSignIn(tel(2),P(63))))];
+   test('S4-i','Trois creations par trois voies differentes : inscription, numero declare, numero verifie',made.join(','),'ok,ok,ok');
+   test('S4-j','Le compteur commun vaut 3',await count(),3n);
+   const refused=[code(await attempt(()=>w.actor(P(64)).register())),code(await attempt(()=>w.actor(P(65)).declarePhone(tel(3)))),code(await attempt(()=>v.phoneSignIn(tel(4),P(66))))];
+   test('S4-k','Plafond atteint : chacune des trois voies refuse une creation de plus',refused.join(','),'limit,limit,limit');
+   const back=[code(await attempt(()=>w.actor(P(61)).register())),code(await attempt(()=>w.actor(P(62)).declarePhone(tel(1)))),code(await attempt(()=>v.phoneSignIn(tel(2),P(63)))),code(await attempt(()=>v.phoneSignIn(tel(5),P(61))))];
+   test('S4-l','Plafond atteint : les comptes existants reviennent par les trois voies, et un compte existant fait verifier un numero',back.join(','),'ok,ok,ok,ok');
+   test('S4-m','Plafond atteint : une invitation aboutit encore pour une cle nouvelle',code(await attempt(()=>w.actor(P(67)).redeem(invite))),'ok');
+   test('S4-n','Refus, reconnexions et invitation n ont pas bouge le compteur : toujours 3',await count(),3n);
+   const acc=await attempt(()=>w.e.exportAccounts(0n,100n));
+   test('S4-o','Aucun compte n a ete cree par les appels refuses : 5 comptes (chef, 3 libres, 1 invite)',acc.ok?acc.ok.total:code(acc),5n);
+   await pic.advanceTime(day);await pic.tick();
+   test('S4-p','Le lendemain, avant toute ecriture, le compteur lu vaut 0',await count(),0n);
+   const next=[code(await attempt(()=>v.phoneSignIn(tel(4),P(66)))),code(await attempt(()=>w.actor(P(65)).declarePhone(tel(3)))),code(await attempt(()=>w.actor(P(64)).register())),code(await attempt(()=>w.actor(P(68)).register()))];
+   test('S4-q','Le lendemain, les trois voies reprennent, puis le plafond de 3 s applique de nouveau',next.join(','),'ok,ok,ok,limit');
+   test('S4-r','Baisser le plafond sous le compteur du jour ferme la creation sans rien effacer',[code(await attempt(()=>w.e.setSetting('signup.dailyMax',0n))),code(await attempt(()=>w.actor(P(68)).register())),code(await attempt(()=>w.actor(P(64)).register())),await count()].join(','),'ok,limit,ok,3')}
+
   // ---------- S2 : filtre a l'entree ----------
   {const w=await world();const big='A'.repeat(20000),small='A'.repeat(15000);
    const r=await attempt(()=>w.actor(P(70)).redeem(big));if(r.err?.rejet)console.log('     message du rejet : '+r.err.rejet);
@@ -84,6 +108,17 @@ const attempt=async f=>{try{return await f()}catch(e){return {err:{rejet:String(
    test('S2-c','La plateforme n est pas limitee (pages de reprise)',code(await attempt(()=>w.e.redeem(big))),'forbidden');
    const js=await attempt(()=>w.e.journalStatus());
    test('S2-d','L appel refuse a l entree n a rien execute : un seul code faux compte',js.ok?js.ok.badCodesToday:code(js),1n)}
+  // ---------- S2 : frontiere exacte, en octets ENCODES (demande de ChatGPT, demande 24) ----------
+  {const w=await world();const size=t=>IDL.encode([IDL.Text],[t]).byteLength;
+   const at=n=>{let t='A'.repeat(n-16);while(size(t)<n)t+='A';return t};const edge=at(16384),over=at(16385);
+   test('S2-e','Preparation : arguments encodes de 16 384 et 16 385 octets exactement',size(edge)+','+size(over),'16384,16385');
+   test('S2-f','16 384 octets encodes : traite',code(await attempt(()=>w.actor(P(71)).redeem(edge))),'notFound');
+   test('S2-g','16 385 octets encodes : refuse avant execution',code(await attempt(()=>w.actor(P(71)).redeem(over))),'rejet');
+   const accents='\u00e9'.repeat(8190);                                  // 8 190 signes, 16 380 octets de texte
+   test('S2-h','La limite compte les octets, pas les signes : 8 190 lettres accentuees ('+size(accents)+' octets encodes) sont refusees',code(await attempt(()=>w.actor(P(71)).redeem(accents))),'rejet');
+   test('S2-i','La plateforme passe a 16 385 octets',code(await attempt(()=>w.e.redeem(over))),'forbidden');
+   const js=await attempt(()=>w.e.journalStatus());
+   test('S2-j','Seul l appel traite a compte un code faux : les deux refus n ont rien execute',js.ok?js.ok.badCodesToday:code(js),1n)}
   // ---------- S5 : le journal plein se voit ----------
   {const w=await world();const js=await attempt(()=>w.e.journalStatus());
    test('S5-a','La plateforme lit le remplissage du journal et le nombre d evenements non consignes',js.ok?[js.ok.events>0n,js.ok.eventsMax,js.ok.unlogged].join(','):code(js),'true,20000,0')}
