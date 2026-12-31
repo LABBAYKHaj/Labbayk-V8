@@ -10,7 +10,6 @@ persistent actor class Commerce(registry : Principal) {
     #registry;        // le registre n'a pas repondu : rien n'a ete ecrit, l'appel peut etre rejoue avec la meme cle
     #browseClosed;    // visite libre fermee par le proprietaire : il faut un compte (« Inscrivez-vous »)
     #hajjNotApproved; // offre Hajj par une agence non agreee
-    #full;            // LOT 2 : plus assez de places pour cette option (« Complet »)
   };
   public type Result<T> = {#ok : T; #err : Error};
   // anchor : repere stable de la liste. S'il change entre deux pages, l'ecran reprend la liste au debut.
@@ -86,12 +85,17 @@ persistent actor class Commerce(registry : Principal) {
 
   // =============================== LOT 2 : reservation (annexe A12) ===============================
   public type ReservationId = Nat;
+  // LOT 2 : erreurs des methodes de reservation = celles du lot 1, plus « full ». Le type Error du lot 1 reste celui de la version 3.
+  public type BookingError = {#unauthenticated; #forbidden; #notFound; #invalid : Text; #stale; #conflict; #limit; #suspended; #notOperational; #unavailable; #registry; #browseClosed; #hajjNotApproved;
+    #full };          // plus assez de places pour CETTE demande (« Complet » pour ce nombre de voyageurs)
+  public type BookingResult<T> = {#ok : T; #err : BookingError};
   public type ReservationStatus = {#reserved; #sold; #cancelled};      // trois etats seulement
   public type Gender = {#man; #woman};
   public type Traveler = {name : Text; gender : Gender};
   // Ce que le pelerin envoie. Aucune quantite de places : elle se deduit du nombre de voyageurs.
   public type ReserveInput = {
     offer : OfferId; option : OptionId;
+    offerVersion : Version;  // version de l'offre que le pelerin a vue : si elle a change, la demande est refusee (stale) et il relit
     beds : ?Nat8;            // le prix choisi dans l'option : type de chambre, ou null pour le prix unique
     travelers : [Traveler];  // 1 a 10 (reglage) ; le premier est le responsable
     couples : Nat8;          // information : nombre de couples maries, loges en chambre de 2
@@ -101,7 +105,9 @@ persistent actor class Commerce(registry : Principal) {
   public type Snapshot = {
     sellerName : Text; offerTitle : Text; kind : Kind; rubric : Rubric; tier : ?Tier; optionLabel : Text;
     hotelNames : [Text]; departure : ?Day; return_ : ?Day;
-    unitPriceXaf : Nat; totalXaf : Nat; depositXaf : ?Nat;
+    unitPriceXaf : Nat; totalXaf : Nat;
+    depositXaf : ?Nat;       // acompte demande PAR PERSONNE
+    depositTotalXaf : ?Nat;  // acompte pour tous les voyageurs de la reservation
     paymentInfo : Text };    // moyens de paiement du vendeur au moment de la reservation
   public type Reservation = {
     id : ReservationId;
@@ -109,11 +115,16 @@ persistent actor class Commerce(registry : Principal) {
     seller : Seller; offer : OfferId; option : OptionId; account : AccountId;
     status : ReservationStatus; version : Version;
     beds : ?Nat8; travelers : [Traveler]; couples : Nat8; contact : Text; note : Text;
+    hotels : [HotelId];      // hotels de l'option au moment de la reservation : ce sont eux, et eux seuls, qui seront debites a « Vendu »
     snapshot : Snapshot;
     declaredPaidAt : ?Time; paymentRef : ?Text; hasProof : Bool;   // « J'ai paye », facultatif ; ne change ni l'etat ni les places
     soldAt : ?Time; paidXaf : ?Nat;                                 // saisi par le vendeur a « Vendu »
     cancelledAt : ?Time; cancelledBySeller : ?Bool; cancelReason : ?Text;
+    placeAlertAt : ?Time;    // « Vendu » a ete refuse faute de places : signal durable, visible du pelerin et du vendeur
+    claim : ?Claim;          // reclamation ouverte par le pelerin : elle seule ouvre la lecture au proprietaire
     createdAt : Time; updatedAt : Time };
+  public type Claim = {at : Time; text : Text};
+  public type ClaimBrief = {reservation : ReservationId; code : Text; seller : Seller; at : Time};
   public type ReservationFilter = {status : ?ReservationStatus; offer : ?OfferId};
   // Verification publique d'un numero : le strict necessaire, aucun nom, aucun contact, aucun montant.
   public type Verification = {code : Text; status : ReservationStatus; sellerName : Text; offerTitle : Text; travelers : Nat; soldAt : ?Time};
@@ -162,23 +173,25 @@ persistent actor class Commerce(registry : Principal) {
   public query func sellerProfile(seller : Seller) : async Result<SellerProfile> { todo() };
   public query func settings() : async [Setting] { todo() };
   // ===== LOT 2 — Pelerin : compte verifie au registre a chaque appel (jamais une identite en argument) =====
-  public shared func reserve(key : Text, input : ReserveInput) : async Result<ReservationId> { todo() };
-  public shared func declarePaid(reservation : ReservationId, expected : Version, paymentRef : ?Text) : async Result<Version> { todo() };
-  public shared func setProof(reservation : ReservationId, expected : Version, mime : Text, data : Blob) : async Result<Version> { todo() };   // une seule photo ; la remplace
-  public shared func removeProof(reservation : ReservationId, expected : Version) : async Result<Version> { todo() };
-  public shared func myReservations(offset : Nat, limit : Nat) : async Result<Page<Reservation>> { todo() };
-  public shared func myReservation(reservation : ReservationId) : async Result<Reservation> { todo() };
+  public shared func reserve(key : Text, input : ReserveInput) : async BookingResult<ReservationId> { todo() };
+  public shared func declarePaid(reservation : ReservationId, expected : Version, paymentRef : ?Text) : async BookingResult<Version> { todo() };
+  public shared func setProof(reservation : ReservationId, expected : Version, mime : Text, data : Blob) : async BookingResult<Version> { todo() };   // une seule photo ; la remplace
+  public shared func removeProof(reservation : ReservationId, expected : Version) : async BookingResult<Version> { todo() };
+  public shared func myReservations(offset : Nat, limit : Nat) : async BookingResult<Page<Reservation>> { todo() };
+  public shared func myReservation(reservation : ReservationId) : async BookingResult<Reservation> { todo() };
   // ===== LOT 2 — Pelerin ou vendeur : annulation avec motif. Annuler une vente rend une seule fois les places. =====
-  public shared func cancelReservation(reservation : ReservationId, expected : Version, reason : Text) : async Result<Version> { todo() };
+  public shared func cancelReservation(reservation : ReservationId, expected : Version, reason : Text) : async BookingResult<Version> { todo() };
   // ===== LOT 2 — Vendeur (droits readRequests et decideRequest du registre) =====
-  public shared func sellerReservations(seller : Seller, filter : ReservationFilter, offset : Nat, limit : Nat) : async Result<Page<Reservation>> { todo() };
+  public shared func sellerReservations(seller : Seller, filter : ReservationFilter, offset : Nat, limit : Nat) : async BookingResult<Page<Reservation>> { todo() };
   // « Vendu » : verifie et retire les places de TOUS les hotels de l'option en une seule operation, ou rien (#full).
-  public shared func markSold(reservation : ReservationId, expected : Version, paidXaf : Nat) : async Result<Version> { todo() };
+  public shared func markSold(reservation : ReservationId, expected : Version, paidXaf : Nat) : async BookingResult<Version> { todo() };
   // ===== LOT 2 — Preuve de paiement : le pelerin, le vendeur concerne, et le proprietaire (chaque lecture du proprietaire est journalisee) =====
-  public shared func proof(reservation : ReservationId) : async Result<Proof> { todo() };
-  // ===== LOT 2 — Proprietaire, en cas de reclamation =====
-  public shared func adminReservation(code : Text) : async Result<Reservation> { todo() };
+  public shared func proof(reservation : ReservationId) : async BookingResult<Proof> { todo() };
+  // ===== LOT 2 — Reclamation : ouverte par le pelerin ; le proprietaire ne lit qu'un dossier ouvert, et chaque lecture laisse une trace =====
+  public shared func openClaim(reservation : ReservationId, expected : Version, text : Text) : async BookingResult<Version> { todo() };
+  public shared func claims(offset : Nat, limit : Nat) : async BookingResult<Page<ClaimBrief>> { todo() };
+  public shared func claimReservation(reservation : ReservationId) : async BookingResult<Reservation> { todo() };
   // ===== LOT 2 — Verification publique d'un numero de reservation =====
-  public query func verifyReservation(code : Text) : async Result<Verification> { todo() };
+  public query func verifyReservation(code : Text) : async BookingResult<Verification> { todo() };
   ignore registry;
 };

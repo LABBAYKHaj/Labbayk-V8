@@ -2,9 +2,9 @@
 
 Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session directe. **Projet de contrat seulement : aucun code de service.** À relire par ChatGPT ; le contrat ne sera gelé qu'après son accord écrit. Source des règles : annexe A12 (réservation simplifiée) et A11.
 
-- Contrat : `contrat/Commerce-lot2.did`, 44 méthodes dont 7 lectures rapides, SHA-256 `71766400d2d1aaf42996f364e841089aec2cd6e624ef7fc502e8b33701daae01`.
+- Contrat, **version 2 du 1er janvier 2027**, corrigée après la relecture de ChatGPT : `contrat/Commerce-lot2.did`, 46 méthodes dont 7 lectures rapides, SHA-256 `ca9e182d450ce832d1399c35bbcb4934180e4c562185ae491df316372c339e4c`.
 - Gabarit sans logique : `contrat/Commerce-lot2.gabarit.mo` (Motoko 5.12.0).
-- **Les 32 méthodes du lot 1 sont reprises sans changement.** Le lot 2 en ajoute 12, et **un cas d'erreur, `full`**, dans le type `Error` commun. C'est le seul changement visible par un écran du lot 1 ; il est à valider par ChatGPT.
+- **Les 32 méthodes du lot 1 sont inchangées, types développés jusqu'au bout** : `node essais/contrat-lot1-inchange.cjs` le contrôle, et échoue sur la version 1 de ce projet (31 méthodes élargies). Le lot 2 ajoute 14 méthodes, qui rendent leur propre type d'erreur, `BookingError` : les cas du lot 1, plus `full`.
 
 ## Le parcours, méthode par méthode
 
@@ -18,7 +18,8 @@ Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session d
 | Confirmation | `myReservation` | Le pèlerin | Second PDF, fabriqué par l'interface |
 | Annulation | `cancelReservation(…, motif)` | Le pèlerin ou le vendeur | État **Annulé**. Une vente annulée rend ses places une seule fois ; une demande annulée n'en rend aucune |
 | Vérifier un numéro | `verifyReservation(code)` | Tout le monde | État, agence, offre, nombre de voyageurs. Aucun nom, contact ni montant |
-| Réclamation | `adminReservation(code)`, `proof` | Le propriétaire | Chaque lecture est journalisée |
+| Réclamation | `openClaim(réservation, version, texte)` | Le pèlerin | Ouvre un dossier sur sa réservation. Une seule par réservation |
+| Lecture du dossier | `claims`, `claimReservation`, `proof` | Le propriétaire | **Seulement** sur un dossier ouvert : réservation, contact et preuve. La trace est écrite avant toute restitution ; si le journal est plein, la lecture est refusée |
 
 ## Règles techniques proposées
 
@@ -39,6 +40,23 @@ Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session d
 - Prix figé à la réservation : le bon et la vente gardent le prix du moment de la demande, même si l'agence change ensuite son tarif.
 - Pas de modification d'une demande : on annule et on refait.
 - Cinq demandes « Réservé » au plus par personne en même temps ; nombre réglable par le propriétaire.
+
+## Version 2 : ce qui a changé après la relecture de ChatGPT
+
+| Remarque | Correction |
+|---|---|
+| `full` ajouté au type commun élargissait 31 méthodes du lot 1 | Type d'erreur propre au lot 2 ; contrôle automatique de l'identité des 32 signatures |
+| Prix vu et prix figé | `ReserveInput.offerVersion` : si l'offre a changé depuis l'affichage, `stale`, rien n'est créé. Le rejeu d'une demande déjà enregistrée reste servi |
+| Hôtels de l'option modifiés entre la demande et la vente | `Reservation.hotels` garde les hôtels du bon. « Vendu » est refusé si l'option ne cite plus exactement ces hôtels ; il ne débite jamais un autre hôtel. Les hôtels débités sont gardés par le service |
+| Annulation après modification de l'option | Les places reviennent aux hôtels réellement débités, une seule fois. Si l'un d'eux n'est plus cité par l'offre, rien ne lui est rendu : le vendeur règle ses places en le remettant, une ligne remise repartant de zéro (règle du lot 1) |
+| Accès du propriétaire sans réclamation | Voir le tableau : dossier ouvert par le pèlerin, trace obligatoire. `adminReservation(code)` est supprimée |
+| Paiement fait, plus de place | `Reservation.placeAlertAt` : signal durable posé au premier « Vendu » refusé faute de place, visible du pèlerin et du vendeur, non doublé, sans changer la version |
+| Acompte | `Snapshot.depositXaf` par personne et `depositTotalXaf` pour la réservation. Aucun minimum imposé à « Vendu » (décision du propriétaire) |
+| Rejeu après baisse du plafond de voyageurs | Le plafond réglable est contrôlé après la recherche de clé |
+
+**Décisions du propriétaire du 31 décembre 2026 à 23 h 57** : la réclamation est ouverte par le pèlerin ; le propriétaire lit alors la réservation, sa preuve et son contact. Acompte par personne, pas de minimum imposé à « Vendu ». Journal plein : une action qui exige une trace est refusée.
+
+**Reporté au lot 3** : suivi du solde après la vente ; repères stables des voyageurs pour la répartition des chambres ; dépôt durable des deux PDF ; réclamation ouverte par le vendeur.
 
 ## Questions pour ChatGPT
 
