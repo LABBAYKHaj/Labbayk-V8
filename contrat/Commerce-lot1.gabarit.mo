@@ -1,4 +1,4 @@
-// GABARIT DE CONTRAT, lot 1 de la tranche 2, version 2. Sert uniquement a produire le fichier Candid. Aucune logique.
+// GABARIT DE CONTRAT, lot 1 de la tranche 2, version 3. Sert uniquement a produire le fichier Candid. Aucune logique.
 import Runtime "mo:core/Runtime";
 persistent actor class Commerce(registry : Principal) {
   public type AgencyId = Nat; public type AccountId = Nat; public type OfferId = Nat; public type HotelId = Nat; public type OptionId = Nat;
@@ -31,9 +31,10 @@ persistent actor class Commerce(registry : Principal) {
     about : Text; photos : Nat; active : Bool; updatedAt : Time };
   // ---------- Prix ----------
   // Prix par personne. beds = null : prix unique. Omra : un prix par type de chambre (2 a 8 lits).
-  public type RoomPrice = {beds : ?Nat8; priceXaf : Nat};
-  // Detail du forfait, pour information : montant par rubrique (billet, hebergement, visa, transport).
+  // Detail du forfait : montant par rubrique (billet, hebergement, visa, transport). Il appartient a UN prix : deux types de
+  // chambre peuvent ne differer que par l'hebergement. S'il est fourni, la somme de ses lignes doit egaler priceXaf.
   public type BreakdownLine = {rubric : Rubric; amountXaf : Nat};
+  public type RoomPrice = {beds : ?Nat8; priceXaf : Nat; breakdown : [BreakdownLine]};
   // ---------- Places : UNE ligne par (offre, hotel), partagee par toutes les options de l'offre qui citent cet hotel ----------
   // Le vendeur la regle lui-meme (il vend aussi hors plateforme). Modifier le descriptif de l'offre ne touche jamais ces nombres.
   public type HotelPlaces = {hotel : HotelId; places : Nat; version : Version; updatedAt : Time};
@@ -49,35 +50,37 @@ persistent actor class Commerce(registry : Principal) {
     kind : Kind; rubric : Rubric; tier : ?Tier; title : Text; about : Text;
     departure : ?Day; return_ : ?Day;
     depositXaf : ?Nat;                 // acompte demande par personne
-    breakdown : [BreakdownLine];
     options : [OptionInput] };
   public type Offer = {
     id : OfferId; seller : Seller; version : Version; status : OfferStatus; kind : Kind; rubric : Rubric; tier : ?Tier;
-    title : Text; about : Text; departure : ?Day; return_ : ?Day; depositXaf : ?Nat; breakdown : [BreakdownLine];
+    title : Text; about : Text; departure : ?Day; return_ : ?Day; depositXaf : ?Nat;
     options : [Option]; places : [HotelPlaces];
     blockedReason : ?Text; createdAt : Time; updatedAt : Time };
   // ---------- Vue publique : les prix peuvent etre masques par le reglage public.prices du registre ----------
   public type PublicOption = {
     id : OptionId; optionLabel : Text; hotels : [HotelId]; bedsMax : ?Nat8;
-    prices : ?[RoomPrice];             // null : prix masques (jamais zero)
+    prices : ?[RoomPrice];             // null : prix et detail masques ensemble (jamais zero)
     available : ?Nat;                  // le plus petit nombre de places parmi ses hotels ; null : option sans hotel, pas de compteur
     full : Bool };                     // vrai si l'un de ses hotels est a zero
   public type PublicOffer = {
     id : OfferId; version : Version; seller : Seller; sellerName : Text; kind : Kind; rubric : Rubric; tier : ?Tier;
     title : Text; about : Text; departure : ?Day; return_ : ?Day;
-    pricesShown : Bool; depositXaf : ?Nat; breakdown : ?[BreakdownLine];
+    pricesShown : Bool; depositXaf : ?Nat;
     options : [PublicOption];
     full : Bool;                       // vrai si toutes les options a compteur sont completes
     updatedAt : Time };
   public type OfferFilter = {kind : ?Kind; rubric : ?Rubric; seller : ?Seller; city : ?City};
   public type AdminOfferFilter = {status : ?OfferStatus; seller : ?Seller};
   // ---------- Vendeurs ----------
-  public type SellerProfile = {seller : Seller; name : Text; paymentInfo : Text; hajjApproved : Bool; rubrics : [Rubric]; active : Bool};
-  public type SellerSheet = {profile : SellerProfile; version : Version; hajjVersion : Version};
+  // Profil public : jamais les moyens de paiement. Ils ne sont montres qu'au pelerin qui reserve (bon de reservation, lot 2).
+  public type SellerProfile = {seller : Seller; name : Text; hajjApproved : Bool; rubrics : [Rubric]; active : Bool};
+  public type SellerSheet = {profile : SellerProfile; paymentInfo : Text; version : Version; hajjVersion : Version};
+  // Liste minimale pour retirer une offre quand l'agence est suspendue : ni prix, ni places, ni descriptif.
+  public type OfferBrief = {id : OfferId; title : Text; status : OfferStatus; version : Version};
   public type Provider = {account : AccountId; name : Text; rubrics : [Rubric]; active : Bool; version : Version};
-  public type Setting = {key : Text; value : Nat; min : Nat; max : Nat; default : Nat};
+  public type Setting = {key : Text; value : Nat; min : Nat; max : Nat; default : Nat; version : Version};
   public type Status = {offers : Nat; hotels : Nat; providers : Nat; photoBytes : Nat; events : Nat; eventsMax : Nat; unlogged : Nat;
-    registryFailures : Nat; registrySyncAt : Time; browseOpen : Bool; pricesShown : Bool};
+    registryFailures : Nat; registrySeenAt : Time; registryFresh : Bool; browseOpen : Bool; pricesShown : Bool};
   public type Hello = {account : ?AccountId; admin : Bool; browseOpen : Bool; validUntil : Time};
 
   func todo<T>() : T { Runtime.trap("non construit : gabarit de contrat") };
@@ -86,12 +89,13 @@ persistent actor class Commerce(registry : Principal) {
   public shared func setProvider(account : AccountId, expected : Version, name : Text, rubrics : [Rubric], active : Bool) : async Result<Version> { todo() };
   public shared func blockOffer(offer : OfferId, expected : Version, reason : Text) : async Result<Version> { todo() };
   public shared func unblockOffer(offer : OfferId, expected : Version) : async Result<Version> { todo() };
-  public shared func setSetting(key : Text, expected : Nat, value : Nat) : async Result<Nat> { todo() };
+  public shared func setSetting(key : Text, expected : Version, value : Nat) : async Result<Version> { todo() };
   // Lectures du proprietaire : appels verifies au registre (pas des lectures rapides).
   public shared func adminOffers(filter : AdminOfferFilter, offset : Nat, limit : Nat) : async Result<Page<Offer>> { todo() };
   public shared func providers(offset : Nat, limit : Nat) : async Result<Page<Provider>> { todo() };
   public shared func status() : async Result<Status> { todo() };
   // ===== Vendeur : agence (droit verifie au registre a chaque appel) ou prestataire agree =====
+  // Moyens de paiement : la direction de l'agence seule (ou le prestataire lui-meme) ; chaque changement est journalise.
   public shared func setPaymentInfo(seller : Seller, expected : Version, paymentInfo : Text) : async Result<Version> { todo() };
   public shared func createHotel(seller : Seller, key : Text, input : HotelInput) : async Result<HotelId> { todo() };
   public shared func updateHotel(hotel : HotelId, expected : Version, input : HotelInput) : async Result<Version> { todo() };
@@ -109,6 +113,8 @@ persistent actor class Commerce(registry : Principal) {
   public shared func sellerSheet(seller : Seller) : async Result<SellerSheet> { todo() };
   public shared func sellerOffers(seller : Seller, offset : Nat, limit : Nat) : async Result<Page<Offer>> { todo() };
   public shared func sellerHotels(seller : Seller, offset : Nat, limit : Nat) : async Result<Page<Hotel>> { todo() };
+  // Agence suspendue : la direction ou le commercial voit ses offres en bref pour pouvoir les retirer (droit safetyRead du registre).
+  public shared func sellerOffersBrief(seller : Seller, offset : Nat, limit : Nat) : async Result<Page<OfferBrief>> { todo() };
   public shared func sellerHotelPhoto(hotel : HotelId, index : Nat) : async Result<{mime : Text; data : Blob}> { todo() };
   // ===== Session : relit au registre le compte de l'appelant, sa qualite et les reglages =====
   public shared func hello() : async Result<Hello> { todo() };

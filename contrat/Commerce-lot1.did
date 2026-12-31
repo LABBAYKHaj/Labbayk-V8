@@ -16,7 +16,8 @@ type Status =
    pricesShown: bool;
    providers: nat;
    registryFailures: nat;
-   registrySyncAt: Time;
+   registryFresh: bool;
+   registrySeenAt: Time;
    unlogged: nat;
  };
 type Setting = 
@@ -26,10 +27,12 @@ type Setting =
    max: nat;
    min: nat;
    value: nat;
+   version: Version;
  };
 type SellerSheet = 
  record {
    hajjVersion: Version;
+   paymentInfo: text;
    profile: SellerProfile;
    version: Version;
  };
@@ -38,7 +41,6 @@ type SellerProfile =
    active: bool;
    hajjApproved: bool;
    name: text;
-   paymentInfo: text;
    rubrics: vec Rubric;
    seller: Seller;
  };
@@ -58,6 +60,7 @@ type Rubric =
 type RoomPrice = 
  record {
    beds: opt nat8;
+   breakdown: vec BreakdownLine;
    priceXaf: nat;
  };
 type Result_9 = 
@@ -68,7 +71,7 @@ type Result_9 =
 type Result_8 = 
  variant {
    err: Error;
-   ok: Page_2;
+   ok: Page_3;
  };
 type Result_7 = 
  variant {
@@ -81,27 +84,27 @@ type Result_7 =
 type Result_6 = 
  variant {
    err: Error;
-   ok: Page_1;
+   ok: Page_2;
  };
 type Result_5 = 
  variant {
    err: Error;
-   ok: Page;
+   ok: Page_1;
  };
 type Result_4 = 
  variant {
    err: Error;
-   ok: SellerProfile;
+   ok: Page;
  };
 type Result_3 = 
  variant {
    err: Error;
-   ok: SellerSheet;
+   ok: SellerProfile;
  };
 type Result_2 = 
  variant {
    err: Error;
-   ok: nat;
+   ok: SellerSheet;
  };
 type Result_15 = 
  variant {
@@ -121,7 +124,7 @@ type Result_13 =
 type Result_11 = 
  variant {
    err: Error;
-   ok: Page_3;
+   ok: Page_4;
  };
 type Result_10 = 
  variant {
@@ -151,7 +154,6 @@ type PublicOption =
 type PublicOffer = 
  record {
    about: text;
-   breakdown: opt vec BreakdownLine;
    departure: opt Day;
    depositXaf: opt nat;
    full: bool;
@@ -176,28 +178,34 @@ type Provider =
    rubrics: vec Rubric;
    version: Version;
  };
-type Page_3 = 
+type Page_4 = 
  record {
    anchor: nat;
    items: vec Provider;
    total: nat;
  };
-type Page_2 = 
+type Page_3 = 
  record {
    anchor: nat;
    items: vec PublicOffer;
    total: nat;
  };
-type Page_1 = 
+type Page_2 = 
  record {
    anchor: nat;
    items: vec Hotel;
    total: nat;
  };
-type Page = 
+type Page_1 = 
  record {
    anchor: nat;
    items: vec Offer;
+   total: nat;
+ };
+type Page = 
+ record {
+   anchor: nat;
+   items: vec OfferBrief;
    total: nat;
  };
 type OptionInput = 
@@ -227,7 +235,6 @@ type OfferStatus =
 type OfferInput = 
  record {
    about: text;
-   breakdown: vec BreakdownLine;
    departure: opt Day;
    depositXaf: opt nat;
    kind: Kind;
@@ -245,11 +252,17 @@ type OfferFilter =
    rubric: opt Rubric;
    seller: opt Seller;
  };
+type OfferBrief = 
+ record {
+   id: OfferId;
+   status: OfferStatus;
+   title: text;
+   version: Version;
+ };
 type Offer = 
  record {
    about: text;
    blockedReason: opt text;
-   breakdown: vec BreakdownLine;
    createdAt: Time;
    departure: opt Day;
    depositXaf: opt nat;
@@ -354,8 +367,9 @@ type Commerce =
    sellerHotelPhoto: (hotel: HotelId, index: nat) -> (Result_7);
    sellerHotels: (seller: Seller, offset: nat, limit: nat) -> (Result_6);
    sellerOffers: (seller: Seller, offset: nat, limit: nat) -> (Result_5);
-   sellerProfile: (seller: Seller) -> (Result_4) query;
-   sellerSheet: (seller: Seller) -> (Result_3);
+   sellerOffersBrief: (seller: Seller, offset: nat, limit: nat) -> (Result_4);
+   sellerProfile: (seller: Seller) -> (Result_3) query;
+   sellerSheet: (seller: Seller) -> (Result_2);
    setHajjApproved: (agency: AgencyId, expected: Version, approved: bool) ->
     (Result);
    setHotelActive: (hotel: HotelId, expected: Version, active: bool) ->
@@ -366,7 +380,7 @@ type Commerce =
     nat) -> (Result);
    setProvider: (account: AccountId, expected: Version, name: text, rubrics:
     vec Rubric, active: bool) -> (Result);
-   setSetting: (key: text, expected: nat, value: nat) -> (Result_2);
+   setSetting: (key: text, expected: Version, value: nat) -> (Result);
    settings: () -> (vec Setting) query;
    status: () -> (Result_1);
    suspendOffer: (offer: OfferId, expected: Version) -> (Result);

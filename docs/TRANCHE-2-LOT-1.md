@@ -1,8 +1,8 @@
 # Tranche 2, lot 1 : vendeurs, hôtels, offres — contrat à relire
 
-Rédigé par Claude le 31 décembre 2026. **Version 2, corrigée après la relecture de ChatGPT du même jour. Contrat seulement : aucun code de service n'est écrit.** Après l'accord écrit de ChatGPT, le contrat est stable pour le lot (règle 3 de la méthode).
+Rédigé par Claude le 31 décembre 2026. **Version 3, corrigée après les deux relectures de ChatGPT du même jour. Contrat seulement : aucun code de service n'est écrit.** Après l'accord écrit de ChatGPT, le contrat est stable pour le lot (règle 3 de la méthode).
 
-- Contrat : `contrat/Commerce-lot1.did`, **31 méthodes dont 6 lectures rapides (`query`)**, SHA-256 `1d5edf90156b5dfeb9cfdfedf3fff40800e89781dc46931cbcc84f0be75a63db`.
+- Contrat : `contrat/Commerce-lot1.did`, **32 méthodes dont 6 lectures rapides (`query`)**, SHA-256 `99ad1d44a764f8dd8bc3ccfe530b232ca6d3aa699df8c82b0759b01e744c0270`.
 - `contrat/Commerce-lot1.gabarit.mo` : gabarit sans logique qui produit ce fichier (Motoko 5.12.0) ; chaque méthode s'arrête avec « non construit ».
 
 ## Ce qui a changé depuis la version 1
@@ -21,6 +21,10 @@ Rédigé par Claude le 31 décembre 2026. **Version 2, corrigée après la relec
 | Repère de liste | `Page.anchor` : s'il change entre deux pages, l'écran reprend la liste |
 | Photos de brouillon | `sellerHotelPhoto` |
 | Nombre de méthodes | Corrigé : la version 1 en avait 28, pas 21 |
+| **Version 3.** Réglage sans version | `Setting.version` ; `setSetting(clé, version attendue, valeur)` rend la nouvelle version. Le cas 0 → 1 → 0 est donc distingué |
+| **Version 3.** Un seul détail tarifaire par offre | Le détail par rubrique appartient à **chaque prix** (`RoomPrice.breakdown`). S'il est fourni, sa somme doit égaler le prix. Il est masqué avec le prix |
+| **Version 3.** Agence suspendue | `sellerOffersBrief` : numéro, titre, état et version seulement, sous le droit `safetyRead` du registre, pour retirer une offre. La liste complète reste fermée |
+| **Version 3.** Moyens de paiement dans le profil public | Retirés de `SellerProfile`. Ils sont dans `SellerSheet` (lecture privée du vendeur) et ne seront montrés qu'au pèlerin qui réserve, sur son bon (lot 2) |
 
 ## Principes
 
@@ -31,27 +35,30 @@ Rédigé par Claude le 31 décembre 2026. **Version 2, corrigée après la relec
 5. **Rejeu** : même vendeur, même opération, même clé et même contenu donnent le même résultat. Même clé avec un contenu différent : `conflict`. Les modifications portent la version attendue ; dépassée : `stale`. Après une réponse perdue, l'écran relit la version avant tout renvoi.
 6. **Places** : voir le tableau. Une option est complète si l'un de ses hôtels est à zéro ; l'offre reste vendable si une autre option est disponible. Sans hôtel : aucun compteur. Au lot 2, « Vendu » vérifiera et retirera les places de tous les hôtels de l'option en une seule opération, ou rien.
 7. **Publication** : Hajj seulement par une agence marquée par `setHajjApproved`, avec une paire d'hôtels par option. Un prestataire ne publie ni Hajj ni transport, et seulement dans ses rubriques agréées. Les dates peuvent manquer pour un visa ou un billet ouvert ; pour un forfait elles sont exigées, l'aller avant le retour.
-8. **Moyens de paiement** affichés sur le bon : texte tenu par le vendeur (`setPaymentInfo`). Le propriétaire peut bloquer une offre ou suspendre l'agence.
+8. **Moyens de paiement** affichés sur le bon : texte tenu par **la direction de l'agence seule** (décision du propriétaire, 15 h 30), ou par le prestataire lui-même pour ses propres offres. `setPaymentInfo` exige le droit de direction, vérifié au registre (opération `manageTeam`, réservée au chef), et chaque changement est journalisé avec son auteur : un employé ne peut pas remplacer le numéro de paiement. Jamais dans le profil public. Le propriétaire peut bloquer une offre ou suspendre l'agence.
 9. **Hôtel** : distance calculée par le service depuis le GPS jusqu'à la mosquée de la ville ; sans GPS, la distance déclarée est affichée et signalée.
 10. **Photos** : 5 au plus par hôtel, taille plafonnée, type contrôlé ; lues à la demande.
 11. **Réglages** du propriétaire dans Commerce : photos par hôtel, taille d'une photo, options par offre, offres et hôtels par vendeur.
 
-## Visite libre, nom du vendeur, suspension : ma proposition, à trancher avec ChatGPT
+## Visite libre, nom du vendeur, suspension : convenu avec ChatGPT
 
-ChatGPT propose de vérifier le registre à chaque lecture du catalogue par un appel non rapide. Je propose autre chose, pour garder un catalogue rapide :
+Lectures publiques rapides, avec une **limite stricte de 60 secondes** :
 
-- Commerce **relit le registre toutes les 60 secondes** (minuterie) : réglages `public.browse` et `public.prices`, nom et état des vendeurs qui ont une offre publiée. `status` donne l'heure de la dernière relecture.
-- Les lectures publiques restent rapides. Une fermeture de la visite, une suspension d'agence ou un changement de nom est pris en compte **en une minute au plus**, sans attendre une écriture du vendeur.
-- Si la relecture échoue trois fois de suite, les lectures publiques rendent `unavailable` (« Catalogue temporairement indisponible ») plutôt qu'un état périmé.
-- Visite fermée : un appelant sans compte reçoit `browseClosed` (« Inscrivez-vous »). Un inscrit appelle `hello()`, qui vérifie son compte au registre ; ses lectures passent ensuite pendant une durée courte.
+- Commerce relit le registre avant l'échéance : réglages `public.browse` et `public.prices`, nom et état des vendeurs qui ont une offre publiée (lecture groupée).
+- L'état est **daté du moment où le registre l'a observé**. Une erreur ou une réponse tardive ne prolonge jamais l'échéance. Une réponse arrivée dans le désordre, plus ancienne que l'état en place, est ignorée.
+- **Chaque** lecture publique, photo et profil compris, rend `unavailable` (« Catalogue temporairement indisponible ») s'il n'existe pas d'observation valide de moins de 60 secondes, même si la minuterie a du retard.
+- Trois relectures en échec de suite déclenchent seulement l'alerte technique (`registryFailures`, `registryFresh` dans `status`).
+- `browseClosed` (« Inscrivez-vous ») est réservé à une fermeture connue, pour un appelant sans compte reconnu. Le résultat de `hello()` est lié à l'appelant, avec sa propre durée, indépendante de la relecture publique.
+- Les écritures et les lectures privées interrogent toujours le registre sur le moment (annexe A2).
 
-Raison : une lecture qui traverse deux sous-réseaux prenait 7 à 12 secondes à l'essai 1C ; un catalogue à ce rythme serait inutilisable. Une minute de retard sur une fermeture du catalogue public n'ouvre aucun droit privé. Les écritures et les lectures privées, elles, vérifient toujours le registre sur le moment.
+Essais : instants 59 s et 60 s ; réponse dans le désordre ; suspension d'une agence pendant une relecture.
 
 ## Ce que le registre doit ajouter (décision n° 20 du propriétaire)
 
 Révision limitée, dans une demande de fusion à part, relue par ChatGPT, avec essais :
 
 - `accountOf(clé)` et `isAdmin(clé)`, lectures réservées aux services enregistrés ;
+- une lecture groupée du nom et de l'état de plusieurs agences, réservée aux services enregistrés, avec le numéro de séquence d'état du registre ;
 - le réglage `public.browse` (0 ou 1, départ 1), appliqué à `publicAgencies` et `publicAgency`.
 
 ## Deux règles décidées par le propriétaire le 31 décembre 2026 à 15 h 30
