@@ -14,8 +14,8 @@ function checked(file, hash) {
   return name;
 }
 const {PocketIc: Local} = require(checked('wasm-local.cjs','5743ce61bf1ae41a56138b03a90f1eac422f9e5e1b50a9d98251e58c1cc99135'));
-const {idlFactory} = require(checked('../reference/Entreprise.idl.cjs','5dfa70e198e5dde9bbc66bfccdb0353fd030365ef52bfcb77cd4fa9725e4a2ac'));
-const wasm = fs.readFileSync(checked('Entreprise-45B.wasm','c6eb6e4acf4abb5fe83086b90cf2b078d9663873138aa4f58f9f5470886f92f9'));
+const {idlFactory} = require(checked('../reference/Entreprise.idl.cjs','63b4838500505b5d4cb074b8fd3458b2c72eb425d87674bebd9145daa53c0399'));
+const wasm = fs.readFileSync(checked('Entreprise-45B.wasm','0bcd259a394d396432ddd6714b1858d777f68e24880f781bf108b64773b8aa36'));
 const p = n => Principal.selfAuthenticating(new Uint8Array(32).fill(n));
 const ok = x => {assert.ok(Object.hasOwn(x,'ok'), 'Succès attendu, réponse '+Object.keys(x.err ?? {}).join(',')); return x.ok};
 const refused = (x,error) => assert.deepEqual(x,{err:{[error]:null}});
@@ -45,7 +45,12 @@ async function main(){
   const chief = actor(3), member = actor(5), other = actor(6);
   try {
     const settings = await guest.settings();
-    assert.equal(settings.length,11);
+    assert.equal(settings.length,12);
+    assert.equal(new Set(settings.map(s=>s.key)).size,12);
+    assert.deepEqual(settings.find(s=>s.key==='signup.dailyMax'),
+      {key:'signup.dailyMax',value:500n,default:500n,min:0n,max:20000n});
+    assert.deepEqual(settings.find(s=>s.key==='phone.agencyConfirm'),
+      {key:'phone.agencyConfirm',value:0n,default:0n,min:0n,max:1n});
     assert.deepEqual(await row(),{key,value:0n,default:0n,min:0n,max:1n});
     assert.equal(settings.find(s=>s.key==='signup.phone').value,1n);
     assert.equal(settings.find(s=>s.key==='phone.autoVerify').value,0n);
