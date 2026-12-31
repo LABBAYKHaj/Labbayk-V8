@@ -10,7 +10,7 @@ const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
 const etat=IDL.Variant({active:IDL.Null,closed:IDL.Null,expired:IDL.Null,pending:IDL.Null,suspended:IDL.Null});
 const facIdl=({IDL})=>IDL.Service({setState:IDL.Func([etat],[],[]),afterNextAnswer:IDL.Func([etat],[],[]),setAtFixed:IDL.Func([IDL.Opt(IDL.Int)],[],[]),
- adminGoneAfterNextExists:IDL.Func([],[],[]),holdNext:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAdminGone:IDL.Func([IDL.Bool],[],[]),existsCalls:IDL.Func([],[IDL.Nat],['query']),
+ adminGoneAfterNextExists:IDL.Func([],[],[]),holdNext:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAdminGone:IDL.Func([IDL.Bool],[],[]),existsCalls:IDL.Func([],[IDL.Nat],['query']),setExistsMode:IDL.Func([IDL.Nat],[],[]),
  counters:IDL.Func([],[IDL.Record({decides:IDL.Nat,briefs:IDL.Nat,state:etat})],['query'])});
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
 const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
@@ -90,6 +90,15 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   ok(await k.setPlaces(o2,h,1n,3n));const pv=(await anonyme.settings()).find(x=>x.key==='places.max').version;
   const course=await croise([chef,'setPlaces',[o2,h,2n,8n]],()=>A.setSetting('places.max',pv,5n));
   test('F-15','Plafond des places abaisse a 5 pendant l attente du registre : 8 places refusees, le reglage est pose, nombre et version de la ligne intacts',[course.map(code).join(','),await lg(),(await anonyme.settings()).find(x=>x.key==='places.max').value].join(' | '),'invalid,ok | 3:v2 | 5');
+  // ----- La lecture d'existence du compte echoue PENDANT setProvider : erreur rendue par le registre, puis registre en panne -----
+  // Depart : ligne du compte 1 inactive, version 5 (F-14). Reactiver une ligne, ou en creer une, exige une reponse positive du registre.
+  const tente=async(compte,version)=>code(await A.setProvider(compte,version,'Retour',[{visa:null}],true));
+  await F.setExistsMode(1n);const e1=[await tente(1n,5n),await tente(2n,0n)];await F.setExistsMode(2n);e1.push(await tente(1n,5n));
+  test('F-16','Le registre rend une erreur a la lecture d existence (indisponible, puis service refuse) : la meme erreur est rendue, jamais notFound ni ok, rien n est ecrit',[e1.join(','),await ligne(),await nbP()].join(' | '),'unavailable,unavailable,forbidden | Second:v5:inactive | 1');
+  await F.setExistsMode(3n);const e3=[await tente(1n,5n),await tente(2n,0n)];
+  test('F-17','Le registre tombe en panne pendant la lecture d existence : erreur registry, rien n est ecrit',[e3.join(','),await ligne(),await nbP()].join(' | '),'registry,registry | Second:v5:inactive | 1');
+  await F.setExistsMode(0n);
+  test('F-18','Le registre revenu, la meme demande aboutit ; le compte inconnu reste refuse',[J(await A.setProvider(1n,5n,'Retour',[{visa:null}],true)),await tente(2n,0n),await ligne()].join(' | '),J({ok:6n})+' | notFound | Retour:v6:active');
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

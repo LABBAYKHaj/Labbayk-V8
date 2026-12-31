@@ -17,6 +17,7 @@ persistent actor class RegistreFactice(admin : Principal) {
   var atFixed : ?Int = null;         // si elle est posee : date d'observation rendue par agenciesBrief, a la place de l'heure courante
   var decides : Nat = 0; var briefs : Nat = 0;
   var exists : Nat = 0; var dropAdmin : Bool = false; var adminGone : Bool = false;
+  var existsMode : Nat = 0;   // lecture d'existence : 0 repond ; 1 rend l'erreur unavailable ; 2 rend forbidden (service non enregistre) ; 3 s'arrete (panne)
   // Retenue : la prochaine reponse de decide ou de accountsExist (une seule) n'est rendue qu'apres release(). L'essai impose ainsi l'ordre de deux ecritures.
   var hold : Bool = false; var holding : Bool = false; var released : Bool = false;
   func step() { switch next { case (?s) { state := s; seq += 1; next := null }; case null {} } };
@@ -26,6 +27,7 @@ persistent actor class RegistreFactice(admin : Principal) {
   public func setAtFixed(ns : ?Int) : async () { atFixed := ns };
   public func adminGoneAfterNextExists() : async () { dropAdmin := true };
   public func setAdminGone(b : Bool) : async () { adminGone := b; dropAdmin := false };
+  public func setExistsMode(n : Nat) : async () { existsMode := n };
   public func holdNext() : async () { hold := true; released := false };
   public func release() : async () { released := true };
   public query func isHolding() : async Bool { holding };
@@ -44,7 +46,9 @@ persistent actor class RegistreFactice(admin : Principal) {
   public func accountOf(_p : Principal) : async RResult<?Nat> { #ok(?1) };
   public func isAdmin(p : Principal) : async RResult<Bool> { #ok(p == admin and not adminGone) };
   // Le compte 1 existe, aucun autre. Si l'essai l'a commande, le proprietaire perd son droit juste APRES cette reponse.
-  public func accountsExist(ids : [Nat]) : async RResult<[Bool]> { await* retain(); exists += 1; let r = #ok(Array.map<Nat, Bool>(ids, func(i : Nat) : Bool { i == 1 })); if (dropAdmin) { adminGone := true; dropAdmin := false }; r };
+  public func accountsExist(ids : [Nat]) : async RResult<[Bool]> { await* retain(); exists += 1;
+    if (existsMode == 1) return #err(#unavailable); if (existsMode == 2) return #err(#forbidden); if (existsMode == 3) { assert false };
+    let r = #ok(Array.map<Nat, Bool>(ids, func(i : Nat) : Bool { i == 1 })); if (dropAdmin) { adminGone := true; dropAdmin := false }; r };
   public func agenciesBrief(ids : [Nat]) : async RResult<{changeSeq : Nat; at : Int; items : [RBrief]}> {
     briefs += 1;
     let items = Array.filterMap<Nat, RBrief>(ids, func(i : Nat) : ?RBrief { if (i == 1) ?{id = 1; name = "Agence Factice"; state; seq} else null });

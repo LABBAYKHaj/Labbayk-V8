@@ -38,8 +38,8 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 
 - `node essais/commerce-lot1.cjs` : 75 contrôles (étape 1, réserves des contre-relectures, filtre d'entrée).
 - `node essais/commerce-lot1-offres.cjs` : 81 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
-- `node essais/commerce-lot1-attente.cjs` : 16 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses et peut **retenir une réponse** : l'essai impose ainsi l'ordre de deux écritures qui se croisent, au lieu de compter sur le hasard de deux appels simultanés.
-- `node essais/commerce-lot1-fautif.cjs` : 56 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
+- `node essais/commerce-lot1-attente.cjs` : 19 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses et peut **retenir une réponse** : l'essai impose ainsi l'ordre de deux écritures qui se croisent, au lieu de compter sur le hasard de deux appels simultanés.
+- `node essais/commerce-lot1-fautif.cjs` : 59 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
 
 ## Contre-relecture de ChatGPT du 31 décembre, 19 h 12 : cinq observations
 
@@ -57,6 +57,8 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 
 Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre factice). **F-11 couvre le retrait du droit du propriétaire pendant une écriture de prestataire** ; F-12, la désactivation sans lecture d'existence. Cinq fautes introduites de plus.
 
+**Lecture d'existence en erreur, prouvé ensuite (passage de 22 h 08)** : le registre factice rend une erreur ou tombe en panne à la lecture d'existence. **F-16** : `unavailable` puis `forbidden` sont rendus tels quels, pour un compte existant comme pour un compte inconnu ; jamais `notFound`, jamais `ok`. **F-17** : panne, `registry`. **F-18** : le registre revenu, la même demande aboutit et le compte inconnu reste refusé. Dans les trois cas la ligne et sa version sont intactes. Trois fautes introduites (erreur prise pour une existence ; erreur rendue comme un compte absent ; panne prise pour une existence), toutes détectées. Le service n'est pas modifié : même module.
+
 ## Contre-relecture de ChatGPT du 31 décembre, 20 h 43
 
 | Point | Suite | Preuve |
@@ -73,7 +75,7 @@ Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre facti
 - Coût au repos de la relecture (trois par minute) : non mesuré. À mesurer sur le réseau d'essai, après accord du propriétaire.
 - Date de départ déjà passée : non contrôlée à la publication.
 - Version d'une ligne de prestataire changée pendant l'attente de `setProvider` : **prouvé** (F-13, F-14). Le droit du propriétaire retiré pendant cette attente est prouvé (F-11).
-- `accountsExist` en erreur côté registre pendant `setProvider` : lu dans le code, sans essai dédié avec le registre factice (le registre injoignable est éprouvé pour les autres écritures, D-61).
+- `accountsExist` en erreur côté registre pendant `setProvider` : **prouvé** avec le registre factice (F-16, F-17, F-18). Le compteur `registryFailures` après cette panne n'est pas contrôlé par l'essai.
 - Le profil public d'un **prestataire** actif est rendu même sans offre publiée (son nom et ses rubriques, posés par le propriétaire). Non modifié : à trancher à la revue de sécurité.
 - Registre en reprise après restauration : non essayé avec Commerce (une reprise exige un registre vierge, donc sans service enregistré).
 - Les listes parcourent toutes les offres : acceptable au pilote, à revoir pour l'échelle.
