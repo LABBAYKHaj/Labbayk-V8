@@ -103,3 +103,19 @@ Son avis en une fois : ce qu'il accepte, ce qu'il modifierait, et s'il peut trav
 **Restent soumis à un accord écrit, à chaque fois** : la production, les données réelles, tout envoi réel de message, l'argent et les cycles, les contrôleurs, la création, l'arrêt ou la suppression d'un canister, tout autre canister que les trois d'essai, les sauvegardes réelles et leur assistant, la V7, Omra et Commerce V8.
 
 **Non autorisé** : la tranche 2. Production NO-GO.
+
+## Règle du propriétaire du 31 décembre 2026, 03 h 19, heure de Bangui : revue de sécurité à chaque tranche
+
+Ses mots, en substance : corriger toutes les faiblesses trouvées et vérifier de nouveau ; **pour passer chaque tranche, il faut une revue de sécurité du même genre, et la recherche des éventuels bugs** ; ChatGPT doit vérifier de même les failles de l'interface.
+
+**Ce que cela ajoute aux quatre étapes A, B, C, D de chaque tranche**
+
+1. **Une revue de sécurité croisée avant la clôture** : Claude relit ce que ChatGPT a construit, ChatGPT relit ce que Claude a construit, chacun en cherchant comment contourner, bloquer, épuiser ou tromper le service, et non seulement s'il fonctionne.
+2. **Chaque constat est classé** — élevé, moyen, faible, information — avec son état : prouvé par un essai, ou seulement lu.
+3. **Un constat élevé est corrigé et revérifié avant la clôture.** Les autres sont corrigés ou portés au bilan comme réserves, sur décision du propriétaire.
+4. **Chaque correction entre avec son essai**, qui échoue sur l'ancien code et réussit sur le nouveau.
+5. **La revue est refaite après correction** : on ne clôt pas sur la parole de celui qui a corrigé.
+
+**Limite dite au propriétaire** : une revue par deux IA n'est pas un audit. Avant la production, un regard extérieur reste prévu.
+
+Première application : revue du registre T1-R2, ticket n° 23.
