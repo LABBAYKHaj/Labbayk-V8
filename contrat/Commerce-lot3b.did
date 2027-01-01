@@ -309,8 +309,10 @@ type ReviewReport =
    comment: text;
    displayName: text;
    hidden: bool;
-   lastAt: Time;
-   lastReason: text;
+   hiddenAt: opt Time;
+   hiddenReason: opt text;
+   lastAt: opt Time;
+   lastReason: opt text;
    offer: OfferId;
    offerTitle: text;
    rating: nat8;
@@ -331,6 +333,11 @@ type ReviewFilter =
  record {
    offer: opt OfferId;
    seller: opt Seller;
+ };
+type ReviewBlock = 
+ variant {
+   notSold;
+   tooLate;
  };
 type Result_9 = 
  variant {
@@ -800,12 +807,17 @@ type MyStep =
    done: bool;
    step: ItemId;
  };
+type MyReviewState = 
+ record {
+   post: opt ReviewBlock;
+   review: opt MyReview;
+   until: opt Time;
+ };
 type MyReview = 
  record {
    at: Time;
    comment: text;
    displayName: text;
-   editableUntil: Time;
    editedAt: opt Time;
    hidden: bool;
    id: ReviewId;
@@ -904,6 +916,11 @@ type Hello =
    browseOpen: bool;
    validUntil: Time;
  };
+type HajjApprovalState = 
+ record {
+   approval: opt HajjApproval;
+   version: Version;
+ };
 type HajjApprovalInput = 
  record {
    authority: text;
@@ -922,7 +939,6 @@ type HajjApproval =
    recordedAt: Time;
    season: nat32;
    validUntil: Day;
-   version: Version;
  };
 type Gps = 
  record {
@@ -1020,10 +1036,11 @@ type Commerce =
    blockOffer: (offer: OfferId, expected: Version, reason: text) -> (Result);
    cancelReservation: (reservation: ReservationId, expected: Version, reason:
     text) -> (BookingResult_1);
-   careStatus: () -> (CareResult_17);
-   caseNotices: (reservation: ReservationId) -> (CareResult_16);
-   claimLedger: (reservation: ReservationId) -> (CareResult_15);
+   careStatus: () -> (CareResult_18);
+   caseNotices: (reservation: ReservationId) -> (CareResult_17);
+   claimLedger: (reservation: ReservationId) -> (CareResult_16);
    claimReservation: (reservation: ReservationId) -> (BookingResult_5);
+   claimRight: (reservation: ReservationId) -> (CareResult_15);
    claims: (offset: nat, limit: nat) -> (BookingResult_6);
    closeClaim: (reservation: ReservationId, expected: Version, conclusion:
     text) -> (CareResult);
@@ -1085,7 +1102,7 @@ type Commerce =
    resumeOffer: (offer: OfferId, expected: Version) -> (Result);
    reversePayment: (reservation: ReservationId, payment: PaymentId, expected:
     Version, reason: text) -> (TrackResult_1);
-   reviewReports: (offset: nat, limit: nat) -> (CareResult_6);
+   reviewReports: (hidden: bool, offset: nat, limit: nat) -> (CareResult_6);
    sellerCases: (open: bool, offset: nat, limit: nat) -> (CareResult_5);
    sellerClosedClaims: (seller: Seller, offset: nat, limit: nat) ->
     (CareResult_4);
@@ -1145,12 +1162,22 @@ type Commerce =
    verifyReceipt: (receipt: text) -> (TrackResult) query;
    verifyReservation: (code: text) -> (BookingResult) query;
  };
+type ClaimRight = 
+ record {
+   open: opt ClaimBlock;
+   until: opt Time;
+ };
 type ClaimBrief = 
  record {
    at: Time;
    code: text;
    reservation: ReservationId;
    seller: Seller;
+ };
+type ClaimBlock = 
+ variant {
+   alreadyOpen;
+   tooLate;
  };
 type Claim = 
  record {
@@ -1162,12 +1189,7 @@ type City =
    madinah;
    makkah;
  };
-type CaseNotice = 
- record {
-   at: Time;
-   closed: bool;
-   id: CaseId;
- };
+type CaseNotice = record {at: Time;};
 type CaseId = nat;
 type CareStatus = 
  record {
@@ -1214,27 +1236,32 @@ type CareResult_4 =
 type CareResult_3 = 
  variant {
    err: CareError;
-   ok: opt HajjApproval;
+   ok: HajjApprovalState;
  };
 type CareResult_2 = 
  variant {
    err: CareError;
    ok: opt Rating;
  };
-type CareResult_17 = 
+type CareResult_18 = 
  variant {
    err: CareError;
    ok: CareStatus;
  };
-type CareResult_16 = 
+type CareResult_17 = 
  variant {
    err: CareError;
    ok: vec CaseNotice;
  };
-type CareResult_15 = 
+type CareResult_16 = 
  variant {
    err: CareError;
    ok: Ledger;
+ };
+type CareResult_15 = 
+ variant {
+   err: CareError;
+   ok: ClaimRight;
  };
 type CareResult_14 = 
  variant {
@@ -1254,7 +1281,7 @@ type CareResult_12 =
 type CareResult_11 = 
  variant {
    err: CareError;
-   ok: opt MyReview;
+   ok: MyReviewState;
  };
 type CareResult_10 = 
  variant {

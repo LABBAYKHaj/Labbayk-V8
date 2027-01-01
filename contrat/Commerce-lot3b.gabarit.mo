@@ -340,7 +340,7 @@ persistent actor class Commerce(registry : Principal) {
   public query func verifyReceipt(receipt : Text) : async TrackResult<ReceiptCheck> { todo() };
 
   // =====================================================================================================================
-  // LOT 3b — PROJET version 1. Avis, signalement et moderation ; cloture des reclamations ; reclamation du vendeur ;
+  // LOT 3b — PROJET version 2. Avis, signalement et moderation ; cloture des reclamations ; reclamation du vendeur ;
   // lecture des versements par le proprietaire sous reclamation ouverte ; agrement Hajj porte par l'autorite du pays.
   // Ajoute au 3a sans rien y changer. Un type par destinataire : aucun champ « vide selon le role ».
   // =====================================================================================================================
@@ -357,10 +357,17 @@ persistent actor class Commerce(registry : Principal) {
   public type ReviewInput = {rating : Nat8; comment : Text;
     displayName : Text };    // prenom d'affichage choisi par l'auteur ; jamais tire du nom d'un voyageur
   public type Reply = {text : Text; at : Time};   // reponse de l'agence : une seule, non modifiable
-  // Vue de l'AUTEUR : il retrouve sa reservation, son delai de modification, et voit si son avis est masque.
+  // Vue de l'AUTEUR : il retrouve sa reservation et voit si son avis est masque.
   public type MyReview = {id : ReviewId; reservation : ReservationId; seller : Seller; offer : OfferId; offerTitle : Text;
-    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; editableUntil : Time;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time;
     reply : ?Reply; hidden : Bool; version : Version};
+  // Droit de l'auteur, servi par Commerce : l'ecran ne le deduit jamais de « review = null ».
+  //   review = null, post = null        : premier depot permis ; until = null tant que la vente tient, sinon fin des 30 jours apres l'annulation (A18)
+  //   review = ?avis, post = null       : modification permise jusqu'a until
+  //   post = ?#notSold                  : la reservation n'a jamais ete vendue
+  //   post = ?#tooLate                  : delai depasse ; until rappelle l'echeance passee
+  public type ReviewBlock = {#notSold; #tooLate};
+  public type MyReviewState = {review : ?MyReview; post : ?ReviewBlock; until : ?Time};
   // Vue du VENDEUR : ni reservation, ni compte, ni numero public. L'avis ne designe pas son auteur a l'agence.
   public type SellerReview = {id : ReviewId; offer : OfferId; offerTitle : Text;
     rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time;
@@ -370,22 +377,29 @@ persistent actor class Commerce(registry : Principal) {
     rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; reply : ?Reply};
   public type ReviewFilter = {seller : ?Seller; offer : ?OfferId};
   public type Rating = {average100 : Nat; count : Nat};   // moyenne x 100 des avis visibles ; rendue seulement a partir du seuil regle (3 au depart)
-  // Vue du PROPRIETAIRE pour la moderation : l'avis signale, sans reservation ni compte de l'auteur.
+  // Vue du PROPRIETAIRE pour la moderation : l'avis signale ou masque, sans reservation ni compte de l'auteur ni des signalants.
+  // Un avis masque sans signalement a reports = 0 et lastReason = lastAt = null ; hiddenReason et hiddenAt portent le dernier masquage.
   public type ReviewReport = {review : ReviewId; seller : Seller; offer : OfferId; offerTitle : Text;
     rating : Nat8; comment : Text; displayName : Text; at : Time; reply : ?Reply; hidden : Bool; version : Version;
-    reports : Nat; lastReason : Text; lastAt : Time};
+    reports : Nat; lastReason : ?Text; lastAt : ?Time; hiddenReason : ?Text; hiddenAt : ?Time};
 
   // ---------- Reclamation du pelerin, une fois CLOSE. Ouverte, elle reste dans Reservation.claim (lot 2), qui redevient null a la cloture. ----------
   public type MyClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; openedAt : Time; text : Text; closedAt : Time; conclusion : Text};
   public type SellerClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; openedAt : Time; closedAt : Time; conclusion : Text};   // sans le texte du pelerin
   public type AdminClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; openedAt : Time; closedAt : Time; conclusion : Text};   // sans le texte : la lecture du proprietaire cesse a la cloture
+  // Droit du pelerin d'ouvrir une reclamation, servi par Commerce. open = null : permis ; until = null : aucune echeance (aucune cloture anterieure),
+  // sinon fin du delai apres la derniere cloture (claim.reopenDays, 30 au depart). #alreadyOpen : une reclamation est ouverte. #tooLate : delai depasse.
+  public type ClaimBlock = {#alreadyOpen; #tooLate};
+  public type ClaimRight = {open : ?ClaimBlock; until : ?Time};
 
   // ---------- Reclamation du VENDEUR : dossier distinct. Elle n'ouvre aucune lecture de la reservation, du contact, de la preuve ni des versements, et ne fige rien. ----------
   public type SellerCase = {id : CaseId; reservation : ReservationId; code : Text; at : Time; text : Text;
     closedAt : ?Time; conclusion : ?Text; version : Version};                       // vue du vendeur qui l'a ouverte
   public type AdminSellerCase = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; status : ReservationStatus; at : Time; text : Text;
     closedAt : ?Time; conclusion : ?Text; version : Version};                       // vue du proprietaire
-  public type CaseNotice = {id : CaseId; at : Time; closed : Bool};                 // vue du PELERIN : l'existence et la date, rien d'autre
+  // Vue du PELERIN (A18) : un element par reclamation du vendeur, avec sa seule date d'ouverture. Ni numero, ni etat, ni texte, ni conclusion :
+  // la reponse est la meme avant et apres la cloture du dossier.
+  public type CaseNotice = {at : Time};
 
   // ---------- Agrement Hajj : Labbayk ne le delivre pas ; il enregistre et affiche la decision de l'autorite du pays (ticket n° 42, etape 2) ----------
   public type HajjApprovalInput = {country : Text;      // code du pays de l'agence, deux lettres
@@ -394,7 +408,10 @@ persistent actor class Commerce(registry : Principal) {
     season : Nat32;          // saison du Hajj, annee hegirienne (par exemple 1448)
     validUntil : Day };      // dernier jour de validite ; passe ce jour, l'agrement est echu
   public type HajjApproval = {agency : AgencyId; country : Text; authority : Text; number : Text; season : Nat32; validUntil : Day;
-    expired : Bool; recordedAt : Time; version : Version};                           // vue de l'agence concernee et du proprietaire
+    expired : Bool; recordedAt : Time};                                              // vue de l'agence concernee et du proprietaire
+  // version : LE compteur d'agrement de l'agence, le meme que SellerSheet.hajjVersion du lot 1. Il avance a chaque octroi, renouvellement et retrait,
+  // et ne revient jamais en arriere. approval = null : aucun agrement enregistre, ou agrement retire ; la version reste lisible pour l'acte suivant.
+  public type HajjApprovalState = {version : Version; approval : ?HajjApproval};
   public type PublicHajjApproval = {authority : Text; country : Text; number : Text; season : Nat32; validUntil : Day};   // vue publique : seulement un agrement en cours
   public type CareStatus = {reviews : Nat; hiddenReviews : Nat; reviewReports : Nat; openClaims : Nat; closedClaims : Nat; openSellerCases : Nat; closedSellerCases : Nat;
     hajjApprovals : Nat; hajjExpired : Nat};
@@ -408,11 +425,15 @@ persistent actor class Commerce(registry : Principal) {
   public shared func claimLedger(reservation : ReservationId) : async CareResult<Ledger> { todo() };
   public shared func sellerCases(open : Bool, offset : Nat, limit : Nat) : async CareResult<Page<AdminSellerCase>> { todo() };
   public shared func closeSellerCase(id : CaseId, expected : Version, conclusion : Text) : async CareResult<Version> { todo() };
-  public shared func reviewReports(offset : Nat, limit : Nat) : async CareResult<Page<ReviewReport>> { todo() };
+  // hidden = false : avis visibles ayant au moins un signalement. hidden = true : TOUS les avis masques, signales ou non, avec leur version,
+  // pour que le proprietaire puisse toujours relire et retablir ce qu'il a masque.
+  public shared func reviewReports(hidden : Bool, offset : Nat, limit : Nat) : async CareResult<Page<ReviewReport>> { todo() };
   // Masquer passe toujours (retrait de surete) ; retablir exige la trace. Un avis masque sort des listes publiques et des moyennes.
   public shared func setReviewHidden(review : ReviewId, expected : Version, hidden : Bool, reason : Text) : async CareResult<Version> { todo() };
-  // Enregistrer ou renouveler l'agrement Hajj d'une agence, d'apres le document officiel : trace obligatoire. expected = HajjApproval.version, 0 la premiere fois.
-  // Le retrait reste celui du lot 1 : setHajjApproved(agence, version, false), jamais empeche.
+  // SEULE voie d'octroi : enregistrer ou renouveler l'agrement Hajj d'une agence, d'apres le document officiel ; trace obligatoire.
+  // expected = HajjApprovalState.version (= SellerSheet.hajjVersion) ; une version perimee rend #stale.
+  // SEULE voie de retrait : setHajjApproved(agence, version, false) du lot 1, jamais empeche ; il efface le detail et avance le meme compteur.
+  // setHajjApproved(agence, version, true) n'accorde plus rien : #invalid("approval"), sans effet ni trace.
   public shared func setHajjApproval(agency : AgencyId, expected : Version, input : HajjApprovalInput) : async CareResult<Version> { todo() };
   public shared func careStatus() : async CareResult<CareStatus> { todo() };
   // ===== LOT 3b — Vendeur : droits existants du registre, aucun droit nouveau =====
@@ -421,12 +442,16 @@ persistent actor class Commerce(registry : Principal) {
   public shared func sellerClosedClaims(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerClosedClaim>> { todo() }; // readRequests
   public shared func openSellerCase(reservation : ReservationId, key : Text, text : Text) : async CareResult<CaseId> { todo() };            // manageTeam pour une agence, ou le prestataire lui-meme ; cle de rejeu
   public shared func mySellerCases(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerCase>> { todo() };
-  public shared func sellerHajjApproval(agency : AgencyId) : async CareResult<?HajjApproval> { todo() };                                    // readOffers ; le proprietaire aussi
+  public shared func sellerHajjApproval(agency : AgencyId) : async CareResult<HajjApprovalState> { todo() };                                // readOffers ; le proprietaire aussi
   // ===== LOT 3b — Pelerin : compte verifie au registre a chaque appel =====
   // Avis : expected = 0 pour le premier depot, sinon MyReview.version. Possible des « Vendu » ; modifiable 30 jours ; apres l'annulation d'une vente,
   // le premier depot reste possible pendant les 30 jours qui suivent l'annulation (A18). Un avis deja publie est garde apres l'annulation.
+  // Refus : #notSold (jamais vendue), #tooLate (delai depasse), #stale (version perimee), #conflict (premier depot alors qu'un avis existe).
   public shared func postReview(reservation : ReservationId, expected : Version, input : ReviewInput) : async CareResult<Version> { todo() };
-  public shared func myReview(reservation : ReservationId) : async CareResult<?MyReview> { todo() };
+  public shared func myReview(reservation : ReservationId) : async CareResult<MyReviewState> { todo() };
+  // Nouvelle reclamation : openClaim du lot 2, signature inchangee. Refus rendus par cette methode : #conflict si une reclamation est deja ouverte,
+  // #forbidden si le delai apres la derniere cloture est depasse. claimRight dit d'avance lequel s'applique, avec l'echeance.
+  public shared func claimRight(reservation : ReservationId) : async CareResult<ClaimRight> { todo() };
   public shared func reportReview(review : ReviewId, reason : Text) : async CareResult<()> { todo() };                                      // tout inscrit ; une fois par personne et par avis
   public shared func myClosedClaims(reservation : ReservationId, offset : Nat, limit : Nat) : async CareResult<Page<MyClosedClaim>> { todo() };
   public shared func caseNotices(reservation : ReservationId) : async CareResult<[CaseNotice]> { todo() };                                  // reclamations du vendeur sur SA reservation : existence et date
