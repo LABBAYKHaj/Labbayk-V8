@@ -534,6 +534,29 @@ with sync_playwright() as driver:
     open_row(code)
     check("Alerte de places dans le dossier à 320 px", "Places à vérifier" in get("#bookingDetail").inner_text() and fit(320))
 
+    # Les deux plafonds déjà présents avant A16 suivent le même contrôle que les autres.
+    page.reload()
+    role("admin")
+    click("Réglages")
+    def change_pair():
+        for key in ("openLimit","partyLimit"):
+            get("#"+key).fill("7")
+            get("#"+key).press("Tab")
+    def limits_state():
+        return js("[bookingLab.openLimit,bookingLab.partyLimit,bookingLab.audit.length]")
+    get("#registryFresh").uncheck()
+    change_pair()
+    check("Registre indisponible, plafonds et champs inchangés",
+          limits_state()==[5,10,0] and get("#openLimit").input_value()=="5"
+          and get("#partyLimit").input_value()=="10")
+    get("#registryFresh").check()
+    get("#journalFull").check()
+    change_pair()
+    check("Journal plein, deux refus et alerte", limits_state()==[5,10,0] and js("bookingLab.alert"))
+    get("#journalFull").uncheck()
+    change_pair()
+    check("Reprise, exactement une trace par plafond", limits_state()==[7,7,2])
+
     # Limites réduites pour une seule demande, jamais vendue et sans réclamation.
     page.reload()
     role("admin")

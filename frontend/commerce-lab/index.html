@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-lQVA6CdeY67ihnVrvwwABZoCRtd3QuCz5x4ih2xZLx8='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-S4Sh/t7vblB/5ihCG7b95vLneKwqEIbU69j3P+EjebU='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -311,7 +311,7 @@ function offers(){
 }
 function hotels(){const a=agency(sellerId());if(!a.active)return pageHeading("Mes hôtels","Accès suspendu");return pageHeading("Mes hôtels",a.name,btn("Ajouter un hôtel","newHotel","","primary"))+'<div class="grid">'+model.hotels.filter(h=>h.seller===a.id).map(h=>'<article class="card">'+tag(h.city)+'<h3>'+esc(h.name)+'</h3><p>'+esc(h.dist)+' m · distance déclarée</p></article>').join("")+'</div>'}
 function admin(){const list=model.offers.filter(o=>(adminFilter==="Tous"||o.status===adminFilter)&&(adminSeller==="Tous"||o.seller===Number(adminSeller)));return pageHeading("Contrôle des offres","Surveillez les publications et les agréments.")+'<div class="filters"><label class="field">État<select id="adminFilter"><option>Tous</option>'+Object.entries(statusText).map(([key,label])=>'<option value="'+key+'" '+(adminFilter===key?"selected":"")+'>'+label+'</option>').join("")+'</select></label><label class="field">Agence<select id="adminSeller"><option>Tous</option>'+model.agencies.map(a=>'<option value="'+a.id+'" '+(String(a.id)===adminSeller?"selected":"")+'>'+esc(a.name)+'</option>').join("")+'</select></label></div><div class="grid">'+(list.length?list.map(o=>'<article class="card"><div class="row">'+tag(o.kind)+tag(statusText[o.status],o.status==="blocked"?"red":"")+'</div><h3>'+esc(o.title)+'</h3><p>'+esc(agency(o.seller).name)+'</p>'+(o.reason?'<p class="note">'+esc(o.reason)+'</p>':"")+'<div class="row">'+(o.status==="blocked"?btn("Débloquer","unblock",o.id):btn("Bloquer","block",o.id,"danger"))+'</div></article>').join(""):'<p class="empty">Aucune offre.</p>')+'</div><div class="top agencySection"><h2>Agences</h2></div><div class="grid">'+model.agencies.map(a=>'<article class="card"><div class="row"><h3>'+esc(a.name)+'</h3>'+tag(a.active?"Active":"Suspendue",a.active?"":"red")+'</div><p>'+(a.approved?"Agréée Hajj":"Non agréée Hajj")+'</p><div class="row">'+(a.id===2?"":btn(a.approved?"Retirer agrément":"Agréer Hajj","approve",a.id))+btn(a.active?"Suspendre":"Réactiver","agencyStatus",a.id)+'</div></article>').join("")+'</div>'}
-function settings(){return pageHeading("Réglages du catalogue et des réservations","Simulation des réglages du propriétaire.")+'<div class="card"><label class="row">Visite libre<input id="browse" type="checkbox" '+(model.settings.browse?"checked":"")+'></label><label class="row">Afficher les prix aux visiteurs<input id="prices" type="checkbox" '+(model.settings.prices?"checked":"")+'></label><label class="row">Assistant ouvert aux visiteurs<input id="assistant" type="checkbox" '+(model.settings.assistant?"checked":"")+'></label><label class="row">Simuler le registre disponible<input id="registryFresh" type="checkbox" '+(model.settings.registryFresh?"checked":"")+'></label><label class="field">Demandes ouvertes par compte<input type="number" id="openLimit" required min="1" max="100" value="'+bookingLab.openLimit+'"></label><label class="field">Voyageurs par réservation<input type="number" id="partyLimit" required min="1" max="50" value="'+bookingLab.partyLimit+'"></label>'+auditSettings()+'<p>Les réponses et la durée de reconnaissance de 60 secondes sont simulées dans cet écran.</p></div>'}
+function settings(){return pageHeading("Réglages du catalogue et des réservations","Simulation des réglages du propriétaire.")+'<div class="card"><label class="row">Visite libre<input id="browse" type="checkbox" '+(model.settings.browse?"checked":"")+'></label><label class="row">Afficher les prix aux visiteurs<input id="prices" type="checkbox" '+(model.settings.prices?"checked":"")+'></label><label class="row">Assistant ouvert aux visiteurs<input id="assistant" type="checkbox" '+(model.settings.assistant?"checked":"")+'></label><label class="row">Simuler le registre disponible<input id="registryFresh" type="checkbox" '+(model.settings.registryFresh?"checked":"")+'></label>'+bookingControl("openLimit")+bookingControl("partyLimit")+auditSettings()+'<p>Les réponses et la durée de reconnaissance de 60 secondes sont simulées dans cet écran.</p></div>'}
 const field=(label,name,opts="")=>'<label class="field">'+label+'<input name="'+name+'" '+opts+'></label>';
 function newHotel(){dialog("Ajouter un hôtel",'<form id="hotelForm">'+field("Nom fictif","name","required")+'<label class="field">Ville<select name="city"><option>La Mecque</option><option>Médine</option></select></label>'+field("Distance déclarée (m)","dist","type=number min=0 max=100000 required")+'<p class="note">GPS et photos seront reliés plus tard. Ne saisissez aucune donnée réelle.</p><button class="primary" type="submit">Ajouter</button></form>')}
 function newOffer(){const a=agency(sellerId());dialog("Créer une offre",'<form id="offerForm">'+field("Intitulé fictif","title","required")+'<label class="field">Description<textarea name="about"></textarea></label>'+field("Nom de l’option","optionLabel")+field("Acompte facultatif (FCFA)","depositXaf","type=number min=1 max=1000000000 step=1")+'<div class="formgrid"><label class="field">Voyage<select id="newKind" name="kind"><option>Omra</option>'+(a.approved?'<option>Hajj</option>':"")+'</select></label><label class="field">Rubrique<select id="rubric" name="rubric">'+["Forfait",...rubrics].map(r=>'<option>'+r+'</option>').join("")+'</select></label></div><label class="field" id="tierField" hidden>Catégorie<select name="tier"><option>Ordinaire</option><option>VIP</option></select></label><div class="formgrid">'+field("Départ","departure","type=date min=2026-01-01 max=2100-12-31")+field("Retour","returnDate","type=date min=2026-01-01 max=2100-12-31")+'</div><div id="hotelFields"></div><div id="rateFields"></div><p class="note">Ce brouillon contient une seule option. Les types de chambre partagent les mêmes places par hôtel.</p><div id="formError" class="error" role="alert"></div><button class="primary" type="submit">Créer le brouillon</button></form>');offerFields()}
@@ -681,19 +681,21 @@ function reviewClaim(code,proofOnly){
 }
 // Réglages A16 du propriétaire. Le service compte les octets, l’écran affiche des Mo décimaux.
 const bookingSettings={
+ openLimit:["Demandes ouvertes par compte",1,100,1],
+ partyLimit:["Voyageurs par réservation",1,50,1],
  dailyLimit:["Demandes créées par compte et par jour",1,100,1],
  editLimit:["Corrections de référence et dépôts de photo par réservation",1,20,1],
  proofPerAccount:["Preuves par compte (Mo)",100000,1000000000,1000000],
  placesMax:["Places par hôtel et par offre",1,1000000,1],
  proofTotal:["Preuves de tous les comptes (Mo)",1000000,20000000000,1000000]
 };
-function bookingControls(){
- return Object.entries(bookingSettings).map(([key,[label,min,max,unit]])=>
-  `<label class="field">${label}<input type="number" id="${key}" required min="${min/unit}" max="${max/unit}" step="${1/unit}" value="${bookingLab[key]/unit}"></label>`).join("");
+function bookingControl(key){
+ const [label,min,max,unit]=bookingSettings[key];
+ return `<label class="field">${label}<input type="number" id="${key}" required min="${min/unit}" max="${max/unit}" step="${1/unit}" value="${bookingLab[key]/unit}"></label>`;
 }
 function auditSettings(){
  return `<label class="field">Changements des moyens de paiement par vendeur et par jour<input type="number" id="paymentLimit" required min="1" max="100" value="${bookingLab.paymentLimit}"></label>
- <h3>Réservations et preuves</h3>${bookingControls()}
+ <h3>Réservations et preuves</h3>${["dailyLimit","editLimit","proofPerAccount","placesMax","proofTotal"].map(bookingControl).join("")}
  <small>Les compteurs existants sont conservés quand un plafond change. 1 Mo correspond à 1 000 000 octets.</small>
  <h3>Journal d’essai</h3><label class="row">Simuler le journal plein<input id="journalFull" type="checkbox" ${bookingLab.full?"checked":""}></label>
  <p>La simulation bloque les ventes, les consultations de réclamations et les modifications de paiement de l’agence. Les annulations restent possibles. Les photos et les textes restent hors du journal.</p>
@@ -982,10 +984,6 @@ document.addEventListener("change",e=>{
   }
   bookingLab.paymentLimit=limit;
   return say("Plafond fictif enregistré.");
- }
- if(role==="admin"&&["openLimit","partyLimit"].includes(input.id)){
-  if(input.value&&input.validity.valid){bookingLab[input.id]=Number(input.value);say("Plafond fictif enregistré.")}
-  else{input.value=bookingLab[input.id];say("Valeur invalide. Plafond précédent conservé.")}
  }
 });
 document.addEventListener("click",e=>{

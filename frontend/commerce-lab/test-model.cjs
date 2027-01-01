@@ -611,4 +611,55 @@ test("A16 · retour partiel, plafond abaissé, ligne intacte et retour unique",(
  }
 });
 
+// A15 et setSetting : même contrôle pour les plafonds historiques et ceux d’A16.
+function limitScenario(id){
+ const document={...doc};
+ const ctx=vm.createContext({document,console,performance:{timeOrigin:0,now:()=>0}});
+ const read=source=>vm.runInContext(source,ctx);
+ read(script);
+ read('role="admin";page="settings"');
+ const lab=read("bookingLab"),initial=lab[id];
+ const change=(value,valid=true)=>{
+  const input={id,value:String(value),validity:{valid}};
+  document.change({target:input});
+  return Number(input.value);
+ };
+ return {read,lab,initial,change};
+}
+for(const id of ["openLimit","partyLimit"]){
+ test(id+" · droit expiré, refus du registre et perte du rôle",()=>{
+  const {read,lab,initial,change}=limitScenario(id);
+  for(const result of ['{ok:{account:[],admin:true,validUntil:nowNs()}}',
+                       '{err:variant("registry")}',
+                       '{ok:{account:[1n],admin:false,validUntil:nowNs()+60000000000n}}']){
+   read('helloReply=()=>('+result+')');
+   assert.equal(change(7),initial);
+   assert.equal(lab[id],initial);
+   assert.equal(lab.audit.length,0);
+  }
+ });
+ test(id+" · journal plein, valeur conservée et alerte",()=>{
+  const {lab,initial,change}=limitScenario(id);
+  lab.full=true;
+  assert.equal(change(7),initial);
+  assert.equal(lab[id],initial);
+  assert.equal(lab.audit.length,0);
+  assert.equal(lab.alert,true);
+ });
+ test(id+" · une trace par changement valide, aucune au rejeu ou hors bornes",()=>{
+  const {lab,change}=limitScenario(id);
+  assert.equal(change(7),7);
+  assert.equal(lab[id],7);
+  assert.equal(lab.audit.length,1);
+  assert.equal(lab.audit[0].actor,"admin");
+  assert.equal(lab.audit[0].subject,7);
+  assert.equal(change(7),7);
+  assert.equal(change(0),7);
+  assert.equal(change(id==="openLimit"?101:51),7);
+  assert.equal(change(6.5,false),7);
+  assert.equal(lab[id],7);
+  assert.equal(lab.audit.length,1);
+ });
+}
+
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');
