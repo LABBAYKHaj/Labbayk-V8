@@ -86,7 +86,7 @@ const FAUTES=[
  [E,'R6 : le retour de places depasse le maximum','places = if (l.places >= cap) l.places else (if (l.places + n > cap) cap else l.places + n);','places = l.places + n;',['L-70']],
  [E,'R6 : le retour reduit un chiffre saisi au-dessus du maximum','places = if (l.places >= cap) l.places else (if (l.places + n > cap) cap else l.places + n);','places = if (l.places + n > cap) cap else l.places + n;',['L-71']],
  [E,'R6 : aucun signal « places a verifier » pour la part non rendue','if (Array.any(o.lines, func(l : Line) : Bool { l.cited and l.places + n > cap and Array.any(back, func(h : HotelId) : Bool { h == l.hotel }) })) { check := ?Time.now() };','',['L-70']],
- [E,'reclamation ouverte : la piece se remplace encore','if (r.claim != null and cur != null) return #err(#invalid("status"));','',['L-76','L-77','L-78']],
+ [E,'reclamation ouverte : la piece se remplace encore','if (r.claim != null and cur != null) return #err(#invalid("status"));','',['L-76','L-76b']],
  [E,'reclamation ouverte : meme le premier depot est refuse','if (r.claim != null and cur != null) return #err(#invalid("status"));','if (r.claim != null) return #err(#invalid("status"));',['L-78']],
  [JL,'R2 : « Vendu » accepte sans trace possible','if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS) { unlogged += 1; return #err(#unavailable) };','',['J-16','J-18']],
  [JL,'R2 : « Vendu » avec hotels ne reserve qu une ligne (trace partielle)','if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS)','if (ordinaryEvents + 1 > MAX_EVENTS)',['J-16']],
