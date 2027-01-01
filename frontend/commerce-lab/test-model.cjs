@@ -611,6 +611,69 @@ test("A16 · retour partiel, plafond abaissé, ligne intacte et retour unique",(
  }
 });
 
+// A16 · décision de 10 h 50. Distinguer le refus d’un rejeu réussi sans modification.
+for(const atOpening of [true,false]){
+ test("A16 · réclamation "+(atOpening?"avec":"sans")+" photo, gel de la première preuve jusqu’après annulation",()=>{
+  const {make,change,lab,read}=bookingScenario();
+  const b=make("preuve").booking,proof=imageBytes(1200);
+  const add=()=>assert.equal(change(b,"attach",{proof}),"");
+  if(atOpening)add();
+  assert.equal(change(b,"claim",{reason:"Examen fictif"}),"");
+  if(!atOpening)add();
+  assert.equal(b.paymentEdits,1);
+  const state=()=>[b.version,b.paymentEdits,b.proof,lab.audit.length,lab.ordinaryUsed,
+   read("proofUsage")(b.account).own,read("proofUsage")(b.account).total];
+  for(const cancelled of [false,true]){
+   if(cancelled)assert.equal(change(b,"cancel",{reason:"Fin"}),"");
+   const before=state();
+   assert.ok(change(b,"attach",{proof:imageBytes(1200,2)}));
+   assert.ok(change(b,"attach",{proof}));
+   assert.ok(change(b,"remove"));
+   assert.deepEqual(state(),before);
+   assert.equal(b.proof,proof);
+   assert.deepEqual(state().slice(-2),[1200,1200]);
+  }
+ });
+}
+test("A16 · même fichier refusé sous réclamation, référence encore modifiable",()=>{
+ const {make,change,lab}=bookingScenario();
+ const b=make("rejeu").booking,proof=imageBytes(36);
+ assert.equal(change(b,"declare",{ref:"essai"}),"");
+ assert.equal(change(b,"attach",{proof}),"");
+ assert.equal(change(b,"claim",{reason:"Fictif"}),"");
+ const version=b.version,events=lab.audit.length;
+ assert.ok(change(b,"attach",{proof}));
+ assert.equal(change(b,"declare",{ref:"corrigée"}),"");
+ assert.equal(b.version,version+1);
+ assert.equal(b.paymentEdits,2);
+ assert.equal(b.paymentRef,"corrigée");
+ assert.equal(lab.audit.length,events+1);
+ assert.equal(b.proof,proof);
+});
+test("A16 · réclamation sans photo, deux demandes de dépôt et reprise à la version courante",()=>{
+ const {make,change}=bookingScenario();
+ const b=make("double").booking,proof=imageBytes(32),other=imageBytes(33);
+ assert.equal(change(b,"claim",{reason:"Fictif"}),"");
+ const version=b.version;
+ assert.equal(change(b,"attach",{proof},version),"");
+ assert.ok(change(b,"attach",{proof:other},version));
+ assert.ok(change(b,"attach",{proof:other}));
+ assert.equal(b.proof,proof);
+ assert.equal(b.paymentEdits,1);
+});
+test("A16 · pas de premier dépôt après annulation avec réclamation",()=>{
+ const {make,change,lab}=bookingScenario();
+ const b=make("annulée").booking;
+ assert.equal(change(b,"claim",{reason:"Fictif"}),"");
+ assert.equal(change(b,"cancel",{reason:"Fin"}),"");
+ const version=b.version,events=lab.audit.length;
+ assert.ok(change(b,"attach",{proof:imageBytes(100)}));
+ assert.equal(b.version,version);
+ assert.equal(lab.audit.length,events);
+ assert.equal(b.paymentEdits,0);
+ assert.equal(b.proof,null);
+});
+
 // A15 et setSetting : même contrôle pour les plafonds historiques et ceux d’A16.
 function limitScenario(id){
  const document={...doc};

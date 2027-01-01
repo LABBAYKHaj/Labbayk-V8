@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-S4Sh/t7vblB/5ihCG7b95vLneKwqEIbU69j3P+EjebU='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-nlPFqQGo/hqphhVOhcgkWkzxzAT/LU/gRsPiOdfSB9w='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -388,8 +388,10 @@ function proofUsage(account,except){
  return {own,total};
 }
 const megabytes=bytes=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:6}).format(bytes/1000000)+" Mo";
-// Limite actuelle du service ddafcbe, à distinguer de la règle de gel après la vente.
-// Une réclamation empêche le retrait mais pas le remplacement tant que la demande est réservée.
+// A16. Une réclamation permet encore le premier dépôt sur une demande réservée.
+const claimLocksProof=b=>!!b.claim&&!!b.proof;
+const lockedProofText="Tant que la réclamation est ouverte, vous ne pouvez ni remplacer ni retirer cette photo. Elle reste comptée dans votre espace de stockage.";
+const firstProofText="Au statut « Réservé », vous pouvez joindre une seule photo. Vérifiez-la avant l’envoi. Vous ne pourrez ni la remplacer ni la retirer pendant la réclamation.";
 const mayRemoveProof=b=>!!b.proof&&!b.soldAt&&!b.claim&&b.status!=="sold";
 const ordinaryRoom=lines=>!bookingLab.full&&bookingLab.ordinaryUsed+lines<=bookingLab.ordinaryLimit;
 function logBooking(kind){
@@ -570,6 +572,7 @@ function changeBooking(b,expected,action,data={}){
  }else if(action==="attach"&&role==="member"&&b.status==="reserved"&&data.proof){
   const size=proofSize(data.proof);
   if(!size||size>bookingLab.maxPhoto)return "Vérifiez le poids de la photo.";
+  if(claimLocksProof(b))return lockedProofText;
   if(b.proof===data.proof)return "";
   if(edits>=bookingLab.editLimit)return editMessage;
   const {own,total}=proofUsage(b.account,b);
@@ -610,7 +613,7 @@ function openClaimForm(b){
  dialog("Ouvrir une réclamation",`<form id="changeBooking" autocomplete="off" data-op="claim" data-code="${b.code}" data-rev="${b.version}">
   <div class="trip"><small>${b.code}</small><h3>${esc(b.offerTitle)}</h3></div>
   <p>En ouvrant cette réclamation, vous permettez au propriétaire de Labbayk de consulter cette réservation, votre contact et la preuve éventuelle pour vous répondre.</p>
-  ${!b.soldAt&&b.proof?"<p>Dans cet essai, vous ne pourrez plus retirer la photo après ouverture de la réclamation.</p>":""}
+  ${!b.soldAt&&(b.proof||b.status==="reserved")?`<p>${b.proof?"Après l’ouverture de la réclamation, vous ne pourrez ni remplacer ni retirer la photo jointe, même en cas d’annulation.":firstProofText} Cet essai ne permet pas encore de clôturer la réclamation.</p>`:""}
   <p class="note">Simulation locale. Écrivez uniquement des informations fictives.</p>
   <label class="field">Décrivez le problème<textarea name="reason" rows="4" required></textarea></label>
   ${noticeBox}<button class="primary">Envoyer la réclamation</button>${actionButton("detail","Retour au dossier",b)}</form>`);
@@ -815,6 +818,7 @@ function showVerified(code){
 function showDetails(b,info=""){
  if(!mayRead(b))return update("Dossier indisponible.");
  const member=role==="member",waiting=b.status==="reserved";
+ const paymentAction=!b.declaredPaidAt?"J’ai payé":claimLocksProof(b)?"Modifier la référence":"Référence et preuve";
  const dates=[b.departure,b.returnDate].filter(Boolean).map(bookingDate).join(" – ");
  const state=b.status==="cancelled"?`<p class="note">Annulation par ${b.cancelledBySeller?"l’agence":"le pèlerin"} le ${bookingDate(b.cancelledAt)}. ${esc(b.cancelReason)}</p>`:
   b.placeAlertAt&&waiting?`<p class="note">Le ${bookingDate(b.placeAlertAt)}, la vente a manqué de places. L’agence doit vérifier la disponibilité actuelle. En cas de paiement, elle propose une autre option ou rembourse directement. Vous pouvez ouvrir une réclamation.</p>`:waiting?`<p>${warningText}</p>`:`<p class="deposit">Confirmation du ${bookingDate(b.soldAt)}</p>`;
@@ -842,9 +846,10 @@ function showDetails(b,info=""){
   ${b.soldAt?`<p>Reçu à la vente · ${fmt(b.paidXaf)}</p>${b.status==="sold"?`<p>Reste à payer · ${fmt(b.totalXaf-b.paidXaf)}</p>`:""}`:""}
   ${proof}
   ${member&&b.soldAt?`<small>Après la vente, la preuve est figée, même en cas d’annulation. Aucun ajout, remplacement ou retrait n’est possible.</small>`:""}
-  ${member&&!b.soldAt&&b.proof&&b.claim?`<small>Le retrait de la photo est bloqué dans cet essai pendant la réclamation.</small>`:""}
+  ${member&&!b.soldAt&&claimLocksProof(b)?`<small>${lockedProofText}</small>`:""}
+  ${member&&waiting&&b.claim&&!b.proof?`<small>${firstProofText}</small>`:""}
   ${member&&b.status==="cancelled"&&mayRemoveProof(b)?`<small>Votre preuve est conservée. Retirez-la pour libérer de l’espace.</small>`:""}
-  ${waiting?actionButton(member?"declare":"sell",member?(b.declaredPaidAt?"Référence et preuve":"J’ai payé"):"Vendu",b,"primary"):""}
+  ${waiting?actionButton(member?"declare":"sell",member?paymentAction:"Vendu",b,"primary"):""}
   ${member&&!b.claim?actionButton("claim","Ouvrir une réclamation",b):""}
   ${b.status!=="cancelled"?actionButton("cancel","Annuler la réservation",b,"danger"):actionButton("catalog","Retour au catalogue",b)}
   ${noticeBox}</div>`);
@@ -867,15 +872,22 @@ function editBooking(b,action){
  if(action==="remove")html=`<p>Le retrait libère de l’espace. Il ne rend aucune correction.${b.declaredPaidAt?" La déclaration restera dans le dossier.":""}${b.status==="cancelled"?" Une fois la preuve retirée, vous ne pourrez plus l’ajouter.":""}</p>`;
  if(action==="declare"){
   const used=proofUsage(b.account).own;
-  html=`<p>Cette déclaration facultative ne réserve aucune place. Seule l’agence confirme la vente.</p>
-  <div class="rate"><strong>Modifications · ${b.paymentEdits??0} sur ${bookingLab.editLimit}</strong>
-  <p>La première déclaration et les envois identiques ne comptent pas. Une correction de référence et une nouvelle photo comptent pour deux modifications. La référence est enregistrée en premier.</p>
-  ${b.claim?"<small>Pendant la réclamation, le service d’essai permet de remplacer la photo mais bloque son retrait.</small>":""}
-  <small>Stockage de vos preuves · ${megabytes(used)} sur ${megabytes(bookingLab.proofPerAccount)}</small></div>
-  ${field("Référence fictive (facultatif)","ref",`value="${esc(b.paymentRef)}"`)}
+  const locked=claimLocksProof(b);
+  if(locked&&b.declaredPaidAt){
+   titles.declare="Modifier la référence";
+   submits.declare="Enregistrer la référence";
+  }
+  const photoField=locked?"":`
   <label class="field">${b.proof?"Remplacer la photo":"Photo fictive (facultatif)"}<input type="file" id="receipt" accept="image/jpeg,image/png,image/webp"></label>
   <small>Une seule image réduite sur cet appareil. N’utilisez aucun justificatif réel.</small>
-  <div id="preview" aria-live="polite">${b.proof?"Photo actuelle conservée si vous ne choisissez rien.":""}</div>
+  <div id="preview" aria-live="polite">${b.proof?"Photo actuelle conservée si vous ne choisissez rien.":""}</div>`;
+  html=`<p>Cette déclaration facultative ne réserve aucune place. Seule l’agence confirme la vente.</p>
+  <div class="rate"><strong>Modifications · ${b.paymentEdits??0} sur ${bookingLab.editLimit}</strong>
+  <p>${locked?"Chaque correction de la référence compte pour une modification.":"La première déclaration et les envois identiques ne comptent pas. Une correction de référence et une nouvelle photo comptent pour deux modifications. La référence est enregistrée en premier."}</p>
+  ${b.claim?`<p>${locked?lockedProofText:firstProofText}</p>`:""}
+  <small>Stockage de vos preuves · ${megabytes(used)} sur ${megabytes(bookingLab.proofPerAccount)}</small></div>
+  ${field("Référence fictive (facultatif)","ref",`value="${esc(b.paymentRef)}"`)}
+  ${photoField}
   <small id="editSummary" aria-live="polite"></small>`;
  }
  dialog(titles[action],`<form id="changeBooking" autocomplete="off" data-code="${b.code}" data-rev="${b.version}" data-op="${action}">
@@ -1047,7 +1059,7 @@ document.addEventListener("submit",e=>{
  const b=currentRow(f.dataset);
  if(!b)return update(staleText);
  const action=f.dataset.op,d=new FormData(f);
- if(action==="declare"&&$("receipt").files.length&&!f.photo)return errorBooking("Patientez pendant la réduction de l’image.");
+ if(action==="declare"&&$("receipt")?.files.length&&!f.photo)return errorBooking("Patientez pendant la réduction de l’image.");
  const wasDeclared=!!b.declaredPaidAt,previous=b.version;
  const err=changeBooking(b,+f.dataset.rev,action,{reason:d.get("reason"),paid:Number(d.get("paid")),ref:d.get("ref"),proof:f.photo||b.proof});
  if(err)return errorBooking(err);

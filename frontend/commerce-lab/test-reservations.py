@@ -148,6 +148,8 @@ with sync_playwright() as driver:
     click("Mes réservations")
     open_row(code)
     click("Ouvrir une réclamation")
+    check("Avant ouverture, avertissement sur la photo déjà jointe",
+          "ni remplacer ni retirer" in get("#changeBooking").inner_text())
     get('[name=reason]').fill("    ")
     click("Envoyer la réclamation")
     check("Réclamation vide refusée", js("!bookingLab.rows[0].claim"))
@@ -156,6 +158,11 @@ with sync_playwright() as driver:
     check("Réclamation du titulaire uniquement, sans changement de places",
           "PRIVE-X" in get("#bookingDetail").inner_text() and not get("#bookingDetail i").count()
           and js("offer(1).places[2]===3&&!!changeBooking(bookingLab.rows[0],bookingLab.rows[0].version,'claim',{reason:'bis'})"))
+    check("Photo présente à l’ouverture, seule la référence reste modifiable",
+          not get("[data-book=remove]").count() and "Modifier la référence" in get("#bookingDetail").inner_text())
+    click("Modifier la référence")
+    check("Sélecteur de remplacement absent après ouverture", not get("#receipt, #preview").count())
+    click("Retour au dossier")
     click("Fermer")
     role("admin")
     click("Réclamations")
@@ -533,6 +540,54 @@ with sync_playwright() as driver:
     check("Retour incomplet signalé dans la liste de l’agence", "Places à vérifier" in get("#view").inner_text())
     open_row(code)
     check("Alerte de places dans le dossier à 320 px", "Places à vérifier" in get("#bookingDetail").inner_text() and fit(320))
+
+    # Réclamation sans photo, premier dépôt, correction de référence, puis annulation.
+    page.reload()
+    role("member")
+    start()
+    confirm()
+    click("Ouvrir une réclamation")
+    check("Avant ouverture, le pèlerin connaît la limite du premier dépôt",
+          "une seule photo" in get("#changeBooking").inner_text() and fit(320))
+    get("[name=reason]").fill("Vérification fictive")
+    click("Envoyer la réclamation")
+    click("J’ai payé")
+    check("Encore réservé, un premier dépôt reste possible",
+          get("#receipt").count()==1 and "une seule photo" in get("#changeBooking").inner_text())
+    get("[name=ref]").fill("FICTIF-1")
+    attach(image)
+    click("Enregistrer la déclaration")
+    js("window.b=bookingLab.rows[0];window.firstProof=b.proof")
+    check("Preuve verrouillée dès le premier dépôt et toujours visible",
+          js("!!firstProof && b.paymentEdits===1") and get("#bookingDetail .proof").count()==1
+          and not get("[data-book=remove]").count() and "ni remplacer ni retirer" in get("#bookingDetail").inner_text())
+    click("Modifier la référence")
+    check("Aucun sélecteur de photo ni aperçu de remplacement pendant la réclamation",
+          not get("#receipt, #preview").count() and "ni remplacer ni retirer" in get("#changeBooking").inner_text()
+          and all(fit(w) for w in (320,390,768,1280)))
+    get("[name=ref]").fill("FICTIF-2")
+    click("Enregistrer la référence")
+    check("La correction de référence laisse la photo intacte",
+          js("b.paymentRef==='FICTIF-2' && b.paymentEdits===2 && b.proof===firstProof"))
+    cancel()
+    check("Preuve inchangée après annulation, sans retrait ni dépôt",
+          js("b.proof===firstProof") and "ni remplacer ni retirer" in get("#bookingDetail").inner_text()
+          and not get("[data-book=remove], [data-book=declare]").count())
+
+    page.reload()
+    role("member")
+    start()
+    confirm()
+    cancel()
+    click("Ouvrir une réclamation")
+    check("Dossier annulé sans photo, aucun premier dépôt proposé",
+          "une seule photo" not in get("#changeBooking").inner_text())
+    get("[name=reason]").fill("Question après annulation")
+    click("Envoyer la réclamation")
+    check("Réclamation reçue après annulation, sans action de paiement",
+          js("!!bookingLab.rows[0].claim && !bookingLab.rows[0].proof")
+          and not get("[data-book=declare], [data-book=remove]").count()
+          and "une seule photo" not in get("#bookingDetail").inner_text())
 
     # Les deux plafonds déjà présents avant A16 suivent le même contrôle que les autres.
     page.reload()
