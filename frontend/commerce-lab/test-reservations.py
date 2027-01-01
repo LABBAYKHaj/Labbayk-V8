@@ -97,7 +97,18 @@ with sync_playwright() as driver:
         check(f"Formulaire {w} px", fit(w))
     fit(390)
     js("window.savedForm=document.getElementById('bookForm')")
+    # Le catalogue reste frais, seule la dernière réponse individuelle est périmée.
+    js("""window.normalHello=helloReply;
+          helloReply=()=>({ok:{account:[1n],admin:false,browseOpen:true,validUntil:nowNs()}})""")
+    click("Confirmer la demande")
+    check("Compte expiré, ni création ni clé", get("#bookForm").count()==1 and
+          js("bookingLab.rows.length===0 && bookingLab.keys.size===0"))
+    js("helloReply=window.normalHello")
     code = confirm()
+    js("helloReply=()=>({err:variant('registry')})")
+    check("Registre indisponible, rejeu refusé sans doublon",
+          js("!!createBooking(savedForm).error && bookingLab.rows.length===1 && bookingLab.keys.size===1"))
+    js("helloReply=window.normalHello")
     check("Même clé et saisie identique, un seul dossier", js("createBooking(savedForm).booking===bookingLab.rows[0]&&bookingLab.rows.length===1"))
     check("Même clé, contenu différent refusé", js("savedForm.elements.contact.value='Autre';!!createBooking(savedForm).error&&bookingLab.rows.length===1"))
     check("Code, demande sans débit, saisie protégée", re.fullmatch(r"LBK-[A-Z2-9]{12}",code) and
@@ -159,6 +170,14 @@ with sync_playwright() as driver:
           get("#dialogBody img").count()==1 and js("""bookingLab.audit.at(-1).kind==='Preuve consultée'&&
                !/PRIVE-X|000-FAUX|data:image|REF-ESSAI/.test(JSON.stringify(bookingLab.audit))"""))
     click("Fermer")
+    click("Consulter la réclamation")
+    traces=js("bookingLab.audit.length")
+    js("helloReply=()=>({ok:{account:[],admin:true,browseOpen:true,validUntil:nowNs()}})")
+    click("Consulter la preuve")
+    check("Droit expiré après ouverture, photo et dossier masqués sans nouvelle trace",
+          not get("#dialogBody img").count() and "PRIVE-X" not in get("#dialogBody").inner_text()
+          and not get("[data-book=review]").count() and js("bookingLab.audit.length")==traces)
+    js("helloReply=window.normalHello;render()")
     click("Consulter la réclamation")
     traces=js("bookingLab.audit.length")
     js("bookingLab.full=true")

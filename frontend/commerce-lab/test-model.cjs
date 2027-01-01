@@ -299,4 +299,63 @@ test("Modalités trop longues : aucune trace ni consommation du quota",()=>{
 test("Aucune limite UTF-16 résiduelle sur les textes libres",()=>{
  assert.doesNotMatch(script.replace('required maxlength="40" placeholder="LBK-…"',''),/maxlength\s*=/i);
 });
+
+// Catalogue frais, mais réponse individuelle simulée tardive ou indisponible.
+// Garder ces horloges et ces dossiers isolés des autres parcours.
+function delayedContext(){
+ let ms=0;
+ const isolated=vm.createContext({
+  document:{...doc,addEventListener(){}},console,performance:{timeOrigin:0,now:()=>ms},
+  FormData:class {constructor(form){return new Map(Object.entries(form.values))}},
+  advance:delay=>{ms+=delay}
+ });
+ vm.runInContext(script,isolated);
+ const read=source=>vm.runInContext(source,isolated);
+ read(`model.settings.registryFresh=true;
+  const row={code:"LBK-TEST",account:1n,version:1,status:"reserved",seller:1,travelers:[],
+   claim:{text:"Fictif",at:"2027-01-01"},proof:"photo-fictive"};
+  bookingLab.rows.push(row);
+  const reply=(delay,ttl=60000)=>{helloReply=()=>{
+   const validUntil=nowNs()+BigInt(ttl)*1000000n;
+   advance(delay);
+   return {ok:{account:role==="member"?[1n]:[],admin:role==="admin",validUntil,browseOpen:true}};
+  }};
+ `);
+ return read;
+}
+test("Pèlerin : réponse valable à 55 s, refus à 60 s avant lecture et modification",()=>{
+ const read=delayedContext();
+ assert.equal(read('role="member";reply(55000);mayRead(row)'),true);
+ assert.equal(read('reply(60000);mayRead(row)'),false);
+ assert.match(read('bookingInbox()'),/Accès indisponible/);
+ assert.ok(read('changeBooking(row,1,"cancel",{reason:"Essai"})'));
+ assert.ok(read('row.status==="reserved"&&row.version===1'));
+});
+test("Rejeu : aucun numéro rendu sur réponse tardive ou erreur registry",()=>{
+ const read=delayedContext();
+ read(`role="member";const f={dataset:{id:"1",option:"1",version:"1",request:"k"},values:{}};
+  bookingLab.keys.set("1/k",{input:JSON.stringify(["1","1","1"]),b:row})`);
+ assert.ok(read("reply(61000);createBooking(f).error"));
+ assert.ok(read('helloReply=()=>({err:variant("registry")});createBooking(f).error'));
+ assert.ok(read("reply(0);createBooking(f).booking===row&&bookingLab.keys.size===1&&bookingLab.rows.length===1"));
+});
+test("Réclamation : réponse expirée ou registry, aucun dossier, photo ou débit du journal",()=>{
+ const read=delayedContext();
+ read('role="admin";page="claims"');
+ for(const setup of ["reply(60000)","reply(61000)",'helloReply=()=>({err:variant("registry")})']){
+  read(setup);
+  assert.equal(read("readClaim(row.code,false)"),null);
+  assert.equal(read("readClaim(row.code,true)"),null);
+  assert.equal(read("bookingLab.audit.length"),0);
+ }
+ assert.ok(read("reply(0);readClaim(row.code,true).proof===row.proof&&bookingLab.audit.length===1"));
+});
+test("Une échéance absente, plus courte ou trop éloignée ne prolonge aucun droit",()=>{
+ const read=delayedContext();
+ read('role="admin";page="claims"');
+ assert.equal(read('helloReply=()=>({ok:{admin:true,account:[]}});canReview()'),false);
+ assert.equal(read("reply(1000,1000);canReview()"),false);
+ assert.equal(read("reply(60000,120000);canReview()"),false);
+ assert.equal(read("reply(60000,120000);refreshSession()"),false);
+});
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');

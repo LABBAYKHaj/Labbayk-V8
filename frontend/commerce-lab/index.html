@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-NsCYKXJD1syjVDq/TqKraXxqSzdjgXoh7t+sz+9l4AU='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-eTv9hf6dIqnMowpNc505YteC2qK13ODmZNoY8MWHtFk='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -127,12 +127,20 @@ const recognized=()=>role!=="visitor"&&known.get(role)?.validUntil>nowNs();
 function stopRefresh(){
  if(wakeup!==null){clearTimeout(wakeup);wakeup=null}
 }
-function refreshSession(){
+// Même contrôle pour la session et les lectures individuelles du LAB.
+// Une réponse déjà périmée à son arrivée ne confère aucun droit.
+function freshHello(){
  const limit=nowNs()+60000000000n;
- const r=helloReply();
+ const info=helloReply()?.ok;
+ if(typeof info?.validUntil!=="bigint")return null;
+ const validUntil=info.validUntil<limit?info.validUntil:limit;
+ return validUntil>nowNs()?{...info,validUntil}:null;
+}
+function refreshSession(){
  session=null;
- if(!r.ok||(!r.ok.account.length&&!r.ok.admin)||r.ok.validUntil<=nowNs())return false;
- session={actor:role,until:r.ok.validUntil<limit?r.ok.validUntil:limit};
+ const info=freshHello();
+ if(!info||(!info.account.length&&!info.admin))return false;
+ session={actor:role,until:info.validUntil};
  return true;
 }
 function scheduleRefresh(){
@@ -321,11 +329,15 @@ function bookingDate(s){
  return s.includes("T")?new Intl.DateTimeFormat("fr-FR",{timeZone:"Africa/Bangui"}).format(new Date(s)):s.split("-").reverse().join("/");
 }
 const countLabel=n=>n+(n>1?" voyageurs":" voyageur");
-const memberAccount=()=>role==="member"?helloReply().ok?.account[0]:undefined;
+const memberAccount=()=>role==="member"?freshHello()?.account[0]:undefined;
 const openCount=account=>bookingLab.rows.filter(b=>b.account===account&&b.status==="reserved").length;
 function mayRead(b){
  if(!b||!model.settings.registryFresh)return false;
- return role==="member"?b.account===memberAccount():sellerId()===b.seller&&agency(b.seller).active;
+ if(role==="member"){
+  const account=memberAccount();
+  return account!=null&&b.account===account;
+ }
+ return sellerId()===b.seller&&agency(b.seller).active;
 }
 function referenceCode(){
  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -509,7 +521,7 @@ function auditAlert(){
  return role==="admin"&&bookingLab.alert?`<p class="error" role="alert">Journal plein · Une action nécessitant une trace a été refusée.</p>`:"";
 }
 function canReview(){
- return role==="admin"&&model.settings.registryFresh&&helloReply().ok?.admin===true;
+ return role==="admin"&&model.settings.registryFresh&&freshHello()?.admin===true;
 }
 function claimList(){
  const heading=pageHeading("Réclamations","Seuls les dossiers ouverts par un pèlerin sont consultables. Chaque consultation est journalisée.");
@@ -638,10 +650,12 @@ function ticketCard(b){
 function bookingInbox(){
  const member=role==="member",seller=agency(sellerId());
  if(!model.settings.registryFresh||(!member&&!seller?.active))return pageHeading("Réservations","Accès indisponible.");
- const all=bookingLab.rows.filter(mayRead),options=new Map(all.map(b=>[b.offer,b.offerTitle]));
+ const account=member?memberAccount():null;
+ if(member&&account==null)return pageHeading("Réservations","Accès indisponible.");
+ const all=bookingLab.rows.filter(member?b=>b.account===account:mayRead),options=new Map(all.map(b=>[b.offer,b.offerTitle]));
  const rows=all.filter(b=>(!inboxStatus||b.status===inboxStatus)&&(!inboxOffer||b.offer===+inboxOffer));
  const label=member?"Mes réservations":"Réservations";
- return pageHeading(label,member?`${openCount(memberAccount())} sur ${bookingLab.openLimit} demandes ouvertes · Vos PDF sont dans chaque dossier.`:seller.name+" · Vérifiez le paiement directement avant la vente.",member?btn("Voir les offres","tab","catalog"):actionButton("methods","Moyens de paiement"))+
+ return pageHeading(label,member?`${openCount(account)} sur ${bookingLab.openLimit} demandes ouvertes · Vos PDF sont dans chaque dossier.`:seller.name+" · Vérifiez le paiement directement avant la vente.",member?btn("Voir les offres","tab","catalog"):actionButton("methods","Moyens de paiement"))+
   `<div class="filters"><label class="field">État<select id="bookingState"><option value="">Tous les états</option>${Object.entries(bookingLabels).map(([key,label])=>`<option value="${key}" ${key===inboxStatus?"selected":""}>${label}</option>`).join("")}</select></label>
   <label class="field">Offre<select id="bookingOffer"><option value="">Toutes les offres</option>${Array.from(options,([id,name])=>`<option value="${id}" ${String(id)===inboxOffer?"selected":""}>${esc(name)}</option>`).join("")}</select></label></div>
   <div class="grid">${rows.length?rows.map(ticketCard).join(""):'<p class="empty">Aucune réservation à afficher.</p>'}</div>`;
