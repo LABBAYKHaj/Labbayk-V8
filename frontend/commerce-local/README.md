@@ -19,7 +19,7 @@ Le compilateur vérifie la page verrouillée, les interfaces générées, le Can
 
 ## Essai depuis la passerelle locale PocketIC
 
-Préparer une seule instance de test, avec progression automatique du temps, horloge proche de celle du navigateur et passerelle HTTP en boucle locale. Réserver deux identifiants de canister locaux, puis exécuter la commande suivante après avoir défini les trois variables avec les valeurs de cette instance.
+Préparer une seule instance de test, avec progression automatique du temps, horloge proche de celle du navigateur et passerelle HTTP en boucle locale. Dans le banc, créer les deux canisters locaux vides avant de lancer le serveur ci-dessous avec leurs identifiants et le port de la passerelle. Attendre la lecture des identifiants publics à l’étape 1 avant d’initialiser les deux modules à l’étape 2.
 
 ```sh
 node frontend/commerce-local/serveur.mjs "$PORT_PASSERELLE" "$ID_R4" "$ID_COMMERCE" 4381

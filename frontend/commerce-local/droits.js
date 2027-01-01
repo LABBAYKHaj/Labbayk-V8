@@ -37,3 +37,8 @@ export function lifetime(info,account,admin,start,now=Date.now()){
   if(expiry<=now)throw failure('registry');
   return expiry;
 }
+export function rightsSignature(account,admin,browseOpen,members,provider){
+  // Comme recognized dans Commerce, seul le visiteur dépend de la visite libre.
+  const visitor=account===null && !admin;
+  return JSON.stringify([account,admin,visitor?browseOpen:null,members,provider],(_,x)=>typeof x==='bigint'?x.toString():x);
+}

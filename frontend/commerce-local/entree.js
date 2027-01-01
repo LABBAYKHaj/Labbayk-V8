@@ -1,5 +1,5 @@
 import {localId,onChange,session,acquire,commerce,read,enabled} from './session.js';
-import {allowed,adminCalls,publicCalls,lifetime,failure} from './droits.js';
+import {allowed,adminCalls,publicCalls,lifetime,failure,rightsSignature} from './droits.js';
 import {vault} from '../src/vault.js';
 import {offres} from './offres.js';
 import {reservations} from './reservations.js';
@@ -81,7 +81,7 @@ async function rights(s){
     }
   }
   const until=lifetime(info,account,admin,start);
-  const signature=JSON.stringify([account,admin,info.browseOpen,members,provider],(_,x)=>typeof x==='bigint'?x.toString():x);
+  const signature=rightsSignature(account,admin,info.browseOpen,members,provider);
   return {account,admin,members,provider,until,signature};
 }
 function menu(ui,page,args,rights){
