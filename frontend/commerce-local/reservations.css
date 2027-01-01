@@ -1,0 +1,5 @@
+#commerce [data-preview] img,#commerce #photoProof img{max-width:100%;max-height:55vh;object-fit:contain;border-radius:12px}
+#commerce details[data-resa] summary{font-weight:700;cursor:pointer;padding-block:.35rem}
+#commerce details[data-resa] form{padding-top:.85rem}
+#commerce [data-resa=cancel] summary{color:#952c20}
+#commerce #reservationCode{font-variant-numeric:tabular-nums;letter-spacing:.03em}
