@@ -171,6 +171,12 @@ with sync_playwright() as driver:
     role("agency")
     click("Réservations")
     click("Moyens de paiement")
+    methods = get('[name=methods]')
+    methods.fill("𐍈" * 501)
+    check("Modalités au-delà de 500 signes refusées", not methods.evaluate("el => el.checkValidity()"))
+    methods.fill("𐍈" * 500)
+    check("Modalités de 500 signes acceptées sans troncature",
+          methods.input_value() == "𐍈" * 500 and methods.evaluate("el => el.checkValidity()"))
     get('[name=methods]').fill("Modification à refuser")
     click("Enregistrer les modalités")
     check("Aucun changement des modalités sans trace",
@@ -384,6 +390,27 @@ with sync_playwright() as driver:
     check("L’agence repère la ligne à vérifier", "hôtels retirés" in get("#bookingDetail").inner_text())
     click("Fermer")
 
+    page.reload()
+    # Valider les trois opérations sans modifier le dossier lors du refus.
+    role("member")
+    start()
+    confirm()
+    for label, name, limit, submit, prop in [
+        ("J’ai payé", "ref", 80, "Enregistrer la déclaration", "paymentRef"),
+        ("Ouvrir une réclamation", "reason", 1000, "Envoyer la réclamation", "claim.text"),
+        ("Annuler la réservation", "reason", 300, "Confirmer l’annulation", "cancelReason"),
+    ]:
+        click(label)
+        control = get(f'#changeBooking [name="{name}"]')
+        version = js("bookingLab.rows[0].version")
+        value = "𐍈" * limit
+        control.fill(value + "ع")
+        click(submit)
+        check(f"{label} refuse un signe en trop sans modifier la version",
+              js("bookingLab.rows[0].version") == version and not control.evaluate("el => el.checkValidity()"))
+        control.fill(value)
+        click(submit)
+        check(f"{label} conserve les {limit} signes", js("bookingLab.rows[0]." + prop) == value)
     page.reload()
     check("Aucune conservation au rechargement", js("bookingLab.rows.length===0"))
     check("Aucune erreur JavaScript", not errors)

@@ -7,7 +7,7 @@ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const dom=new Map();
 const doc={
  getElementById(id){if(!dom.has(id))dom.set(id,{innerHTML:'',textContent:'',showModal(){},close(){}});return dom.get(id)},
- addEventListener(type,fn){if(type==="visibilitychange")this.onVisibility=fn; if(type==="submit"||type==="change")this[type]=fn}
+ addEventListener(type,fn){if(type==="visibilitychange")this.onVisibility=fn; if(type==="submit"||type==="change"||type==="input")this[type]=fn}
 };
 const context=vm.createContext({document:doc,console,performance:{timeOrigin:0,now:()=>0}});
 vm.runInContext(script,context);
@@ -254,5 +254,49 @@ test('Réservation Unicode, limites du nom, du contact et de la note sans tronca
  assert.equal(saved.contact,"𐍈".repeat(40));
  assert.equal(saved.note,"𐍈".repeat(500));
  assert.equal(evaluate("createBooking(form).booking"),saved);
+});
+
+// Les motifs partagent le nom « reason » mais pas le même plafond.
+function checkInput(id,op,name,limit){
+ const field={form:{id,dataset:{op}},name,value:"𐍈".repeat(limit)+"ع",setCustomValidity(msg){this.error=msg}};
+ doc.input({target:field});
+ assert.ok(field.error,name);
+ field.value="𐍈".repeat(limit);
+ doc.input({target:field});
+ assert.equal(field.error,"");
+}
+for(const [op,name,limit,key] of [
+ ["declare","ref",80,"paymentRef"],["claim","reason",1000,"claim"],["cancel","reason",300,"cancelReason"]
+]){
+ test("Réservation "+op+" : limite Unicode et refus sans changement de version",()=>{
+  const b=run('role="member";({...sample,status:"reserved",claim:null,version:1})');
+  const value="𐍈".repeat(limit);
+  const change=run("changeBooking");
+  assert.ok(change(b,1,op,{[name]:value+"ع"}));
+  assert.equal(b.version,1);
+  assert.equal(b.status,"reserved");
+  assert.equal(change(b,1,op,{[name]:value}),"");
+  assert.equal(b.version,2);
+  assert.equal(op==="claim"?b.claim.text:b[key],value);
+  checkInput("changeBooking",op,name,limit);
+ });
+}
+for(const [id,name,limit] of [
+ ["hotelForm","name",100],["blockForm","reason",300],["offerForm","title",120],
+ ["offerForm","about",4000],["offerForm","optionLabel",120],["methodsForm","methods",500]
+]){
+ test(id+" : limite Unicode de "+name,()=>checkInput(id,"",name,limit));
+}
+test("Modalités trop longues : aucune trace ni consommation du quota",()=>{
+ run('role="agency";time+=86400000;bookingLab.full=false');
+ const state='[bookingLab.audit.length,bookingLab.methodVersion[1],bookingLab.payment[1],bookingLab.paymentDays.get(1)?.used]';
+ const before=run(state);
+ run('submitPayment("𐍈".repeat(501))');
+ assert.deepEqual(run(state),before);
+ run('submitPayment("𐍈".repeat(500))');
+ assert.equal(run("bookingLab.payment[1]"),"𐍈".repeat(500));
+});
+test("Aucune limite UTF-16 résiduelle sur les textes libres",()=>{
+ assert.doesNotMatch(script.replace('required maxlength="40" placeholder="LBK-…"',''),/maxlength\s*=/i);
 });
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');

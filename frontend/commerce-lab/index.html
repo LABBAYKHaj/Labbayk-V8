@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-269HF0HiR4uuwr9CM4RklWDmDyLf6sxBaq9jwaJ1KwQ='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-NsCYKXJD1syjVDq/TqKraXxqSzdjgXoh7t+sz+9l4AU='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -278,12 +278,12 @@ function hotels(){const a=agency(sellerId());if(!a.active)return pageHeading("Me
 function admin(){const list=model.offers.filter(o=>(adminFilter==="Tous"||o.status===adminFilter)&&(adminSeller==="Tous"||o.seller===Number(adminSeller)));return pageHeading("Contrôle des offres","Surveillez les publications et les agréments.")+'<div class="filters"><label class="field">État<select id="adminFilter"><option>Tous</option>'+Object.entries(statusText).map(([key,label])=>'<option value="'+key+'" '+(adminFilter===key?"selected":"")+'>'+label+'</option>').join("")+'</select></label><label class="field">Agence<select id="adminSeller"><option>Tous</option>'+model.agencies.map(a=>'<option value="'+a.id+'" '+(String(a.id)===adminSeller?"selected":"")+'>'+esc(a.name)+'</option>').join("")+'</select></label></div><div class="grid">'+(list.length?list.map(o=>'<article class="card"><div class="row">'+tag(o.kind)+tag(statusText[o.status],o.status==="blocked"?"red":"")+'</div><h3>'+esc(o.title)+'</h3><p>'+esc(agency(o.seller).name)+'</p>'+(o.reason?'<p class="note">'+esc(o.reason)+'</p>':"")+'<div class="row">'+(o.status==="blocked"?btn("Débloquer","unblock",o.id):btn("Bloquer","block",o.id,"danger"))+'</div></article>').join(""):'<p class="empty">Aucune offre.</p>')+'</div><div class="top agencySection"><h2>Agences</h2></div><div class="grid">'+model.agencies.map(a=>'<article class="card"><div class="row"><h3>'+esc(a.name)+'</h3>'+tag(a.active?"Active":"Suspendue",a.active?"":"red")+'</div><p>'+(a.approved?"Agréée Hajj":"Non agréée Hajj")+'</p><div class="row">'+(a.id===2?"":btn(a.approved?"Retirer agrément":"Agréer Hajj","approve",a.id))+btn(a.active?"Suspendre":"Réactiver","agencyStatus",a.id)+'</div></article>').join("")+'</div>'}
 function settings(){return pageHeading("Réglages du catalogue","Simulation des réglages du propriétaire.")+'<div class="card"><label class="row">Visite libre<input id="browse" type="checkbox" '+(model.settings.browse?"checked":"")+'></label><label class="row">Afficher les prix aux visiteurs<input id="prices" type="checkbox" '+(model.settings.prices?"checked":"")+'></label><label class="row">Assistant ouvert aux visiteurs<input id="assistant" type="checkbox" '+(model.settings.assistant?"checked":"")+'></label><label class="row">Simuler le registre disponible<input id="registryFresh" type="checkbox" '+(model.settings.registryFresh?"checked":"")+'></label><label class="field">Demandes ouvertes par compte<input type="number" id="openLimit" required min="1" max="100" value="'+bookingLab.openLimit+'"></label><label class="field">Voyageurs par réservation<input type="number" id="partyLimit" required min="1" max="50" value="'+bookingLab.partyLimit+'"></label>'+auditSettings()+'<p>Les réponses et la durée de reconnaissance de 60 secondes sont simulées dans cet écran.</p></div>'}
 const field=(label,name,opts="")=>'<label class="field">'+label+'<input name="'+name+'" '+opts+'></label>';
-function newHotel(){dialog("Ajouter un hôtel",'<form id="hotelForm">'+field("Nom fictif","name","required maxlength=100")+'<label class="field">Ville<select name="city"><option>La Mecque</option><option>Médine</option></select></label>'+field("Distance déclarée (m)","dist","type=number min=0 max=100000 required")+'<p class="note">GPS et photos seront reliés plus tard. Ne saisissez aucune donnée réelle.</p><button class="primary" type="submit">Ajouter</button></form>')}
-function newOffer(){const a=agency(sellerId());dialog("Créer une offre",'<form id="offerForm">'+field("Intitulé fictif","title","required maxlength=120")+'<label class="field">Description<textarea name="about" maxlength="4000"></textarea></label>'+field("Nom de l’option","optionLabel","maxlength=120")+field("Acompte facultatif (FCFA)","depositXaf","type=number min=1 max=1000000000 step=1")+'<div class="formgrid"><label class="field">Voyage<select id="newKind" name="kind"><option>Omra</option>'+(a.approved?'<option>Hajj</option>':"")+'</select></label><label class="field">Rubrique<select id="rubric" name="rubric">'+["Forfait",...rubrics].map(r=>'<option>'+r+'</option>').join("")+'</select></label></div><label class="field" id="tierField" hidden>Catégorie<select name="tier"><option>Ordinaire</option><option>VIP</option></select></label><div class="formgrid">'+field("Départ","departure","type=date min=2026-01-01 max=2100-12-31")+field("Retour","returnDate","type=date min=2026-01-01 max=2100-12-31")+'</div><div id="hotelFields"></div><div id="rateFields"></div><p class="note">Ce brouillon contient une seule option. Les types de chambre partagent les mêmes places par hôtel.</p><div id="formError" class="error" role="alert"></div><button class="primary" type="submit">Créer le brouillon</button></form>');offerFields()}
+function newHotel(){dialog("Ajouter un hôtel",'<form id="hotelForm">'+field("Nom fictif","name","required")+'<label class="field">Ville<select name="city"><option>La Mecque</option><option>Médine</option></select></label>'+field("Distance déclarée (m)","dist","type=number min=0 max=100000 required")+'<p class="note">GPS et photos seront reliés plus tard. Ne saisissez aucune donnée réelle.</p><button class="primary" type="submit">Ajouter</button></form>')}
+function newOffer(){const a=agency(sellerId());dialog("Créer une offre",'<form id="offerForm">'+field("Intitulé fictif","title","required")+'<label class="field">Description<textarea name="about"></textarea></label>'+field("Nom de l’option","optionLabel")+field("Acompte facultatif (FCFA)","depositXaf","type=number min=1 max=1000000000 step=1")+'<div class="formgrid"><label class="field">Voyage<select id="newKind" name="kind"><option>Omra</option>'+(a.approved?'<option>Hajj</option>':"")+'</select></label><label class="field">Rubrique<select id="rubric" name="rubric">'+["Forfait",...rubrics].map(r=>'<option>'+r+'</option>').join("")+'</select></label></div><label class="field" id="tierField" hidden>Catégorie<select name="tier"><option>Ordinaire</option><option>VIP</option></select></label><div class="formgrid">'+field("Départ","departure","type=date min=2026-01-01 max=2100-12-31")+field("Retour","returnDate","type=date min=2026-01-01 max=2100-12-31")+'</div><div id="hotelFields"></div><div id="rateFields"></div><p class="note">Ce brouillon contient une seule option. Les types de chambre partagent les mêmes places par hôtel.</p><div id="formError" class="error" role="alert"></div><button class="primary" type="submit">Créer le brouillon</button></form>');offerFields()}
 function offerFields(){const f=$("offerForm"),hajj=f.kind.value==="Hajj";$("tierField").hidden=!hajj;if(hajj)f.rubric.value="Forfait";f.rubric.disabled=hajj;const roomAllowed=hajj||["Forfait","Hébergement"].includes(f.rubric.value);const sel=(name,city)=>'<label class="field">'+city+'<select name="'+name+'"><option value="">Sans hôtel</option>'+model.hotels.filter(h=>h.seller===sellerId()&&(!hajj||h.city===city)).map(h=>'<option value="'+h.id+'">'+esc(h.name)+' · '+esc(h.city)+'</option>').join("")+'</select></label>'; $("hotelFields").innerHTML=roomAllowed?'<div class="formgrid">'+sel("hotelOne",hajj?"La Mecque":"Hôtel facultatif")+(hajj?sel("hotelTwo","Médine"):"")+'</div>':"";rateFields()}
 function rateFields(){const f=$("offerForm");const room=!(!f.hotelOne||!f.hotelOne.value)||f.kind.value==="Hajj";const tiers=f.kind.value==="Omra"&&room?[2,3,4,5,6,7,8]:[null];$("rateFields").innerHTML='<div class="rate"><h3>Tarif par personne · FCFA</h3>'+tiers.map((beds,i)=>'<details '+(i===0?"open":"")+'><summary>'+ (beds?beds+" lits":"Prix unique")+'</summary><div class="formgrid">'+rubrics.map((r,j)=>field(r,"r"+i+"_"+j,"type=number min=0 max=1000000000 step=1 value=0")).join("")+'</div></details>').join("")+'</div>';f.dataset.beds=JSON.stringify(tiers)}
 function stock(o){dialog("Places · "+o.title,'<form id="stockForm" data-id="'+o.id+'"><p>Une quantité indépendante par hôtel de cette offre. Les chambres partagent les mêmes places.</p>'+Object.entries(o.places).map(([id,n])=>'<div class="stock"><label>'+esc(hotel(Number(id)).name)+'<input aria-label="Places '+esc(hotel(Number(id)).name)+'" name="h'+id+'" type="number" min="0" max="1000000" step="1" value="'+n+'" required></label></div>').join("")+'<button class="primary" type="submit">Enregistrer les places</button></form>')}
-function block(o){dialog("Bloquer l’offre",'<form id="blockForm" data-id="'+o.id+'"><label class="field">Motif écrit<textarea name="reason" required maxlength="300"></textarea></label><button class="primary" type="submit">Confirmer le blocage</button></form>')}
+function block(o){dialog("Bloquer l’offre",'<form id="blockForm" data-id="'+o.id+'"><label class="field">Motif écrit<textarea name="reason" required></textarea></label><button class="primary" type="submit">Confirmer le blocage</button></form>')}
 function update(msg){closeDialog();render();say(msg)}
 $("close").onclick=closeDialog;
 $("role").onchange=e=>{closeDialog();inboxStatus="";inboxOffer="";session=null;role=e.target.value;page="catalog";kind="Tous";search="";say("");render()};
@@ -296,7 +296,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("button[data-acti
   say(transitions[action][3]+(o.status==="published"&&isFull(o)?" L’offre apparaît comme « Complet ».":""));
  }
 }if(role==="admin"){if(action==="block"&&o)block(o);if(action==="unblock"&&o){o.version=offerVersion(o)+1n;o.status="draft";delete o.reason;render();say("Offre débloquée, remise en brouillon dans le LAB.")}if(action==="approve"&&agency(id)&&id!==2){agency(id).approved=!agency(id).approved;render()}if(action==="agencyStatus"&&agency(id)){agency(id).active=!agency(id).active;render()}}});
-document.addEventListener("submit",e=>{e.preventDefault();const f=e.target,d=new FormData(f),a=agency(sellerId());if(f.id==="hotelForm"&&a?.active){if(!String(d.get("name")).trim()){f.querySelector("[name=name]").setCustomValidity("Indiquez un nom.");f.reportValidity();f.querySelector("[name=name]").setCustomValidity("");return}model.hotels.push({id:Math.max(...model.hotels.map(h=>h.id))+1,seller:a.id,name:String(d.get("name")).trim(),city:d.get("city"),dist:Number(d.get("dist"))});update("Hôtel ajouté dans le LAB.");return}if(f.id==="offerForm"&&a?.active){const k=d.get("kind"),rubric=k==="Hajj"?"Forfait":d.get("rubric"),hotels=[d.get("hotelOne"),d.get("hotelTwo")].filter(Boolean).map(Number);let error="";if(k==="Hajj"&&(!a.approved||hotels.length!==2))error="Le Hajj exige un agrément et une paire d’hôtels.";if(rubric==="Hébergement"&&!hotels.length)error="Sélectionnez un hôtel pour l’hébergement.";const departure=d.get("departure"),returnDate=d.get("returnDate");if(rubric==="Forfait"&&(!departure||!returnDate))error="Les deux dates sont obligatoires pour un forfait.";if(departure&&returnDate&&departure>=returnDate)error="Le retour doit suivre le départ.";if(!String(d.get("title")).trim())error="Indiquez un titre.";const rates=JSON.parse(f.dataset.beds).map((beds,i)=>({beds,amounts:rubrics.map((_,j)=>Number(d.get("r"+i+"_"+j)))})).filter(r=>total(r)>0);const depositXaf=d.get("depositXaf")?Number(d.get("depositXaf")):null;
+document.addEventListener("submit",e=>{e.preventDefault();const f=e.target,d=new FormData(f),a=agency(sellerId());
+if(["hotelForm","offerForm","blockForm"].includes(f.id)){
+ for(const [name,value] of d.entries()){
+  const error=textLengthError(f.id,name,value);
+  if(error){const input=f.elements.namedItem(name);input.setCustomValidity(error);input.reportValidity();return}
+ }
+}
+if(f.id==="hotelForm"&&a?.active){if(!String(d.get("name")).trim()){f.querySelector("[name=name]").setCustomValidity("Indiquez un nom.");f.reportValidity();f.querySelector("[name=name]").setCustomValidity("");return}model.hotels.push({id:Math.max(...model.hotels.map(h=>h.id))+1,seller:a.id,name:String(d.get("name")).trim(),city:d.get("city"),dist:Number(d.get("dist"))});update("Hôtel ajouté dans le LAB.");return}if(f.id==="offerForm"&&a?.active){const k=d.get("kind"),rubric=k==="Hajj"?"Forfait":d.get("rubric"),hotels=[d.get("hotelOne"),d.get("hotelTwo")].filter(Boolean).map(Number);let error="";if(k==="Hajj"&&(!a.approved||hotels.length!==2))error="Le Hajj exige un agrément et une paire d’hôtels.";if(rubric==="Hébergement"&&!hotels.length)error="Sélectionnez un hôtel pour l’hébergement.";const departure=d.get("departure"),returnDate=d.get("returnDate");if(rubric==="Forfait"&&(!departure||!returnDate))error="Les deux dates sont obligatoires pour un forfait.";if(departure&&returnDate&&departure>=returnDate)error="Le retour doit suivre le départ.";if(!String(d.get("title")).trim())error="Indiquez un titre.";const rates=JSON.parse(f.dataset.beds).map((beds,i)=>({beds,amounts:rubrics.map((_,j)=>Number(d.get("r"+i+"_"+j)))})).filter(r=>total(r)>0);const depositXaf=d.get("depositXaf")?Number(d.get("depositXaf")):null;
 if(rates.some(r=>total(r)>1000000000))error="Le tarif dépasse le plafond autorisé.";
 if(depositXaf!=null&&rates.some(r=>depositXaf>total(r)))error="L’acompte dépasse le tarif le plus bas.";
 if(!rates.length)error="Renseignez au moins un tarif.";if(rubric!=="Forfait"&&rates.some(r=>r.amounts.some((n,i)=>n>0&&rubrics[i]!==rubric)))error="Un prix hors de la rubrique choisie est présent.";if(error){$("formError").textContent=error;return}model.offers.push({id:Math.max(...model.offers.map(o=>o.id))+1,seller:a.id,kind:k,rubric,tier:k==="Hajj"?d.get("tier"):null,title:String(d.get("title")).trim(),about:String(d.get("about")).trim(),depositXaf,departure,returnDate,status:"draft",options:[{id:1,optionLabel:String(d.get("optionLabel")).trim(),hotels,rates}],places:Object.fromEntries(hotels.map(id=>[id,0]))});update(hotels.length?"Brouillon créé. Les places commencent à zéro.":"Brouillon créé.");return}if(f.id==="stockForm"&&a?.active){const o=offer(Number(f.dataset.id));if(o?.seller!==a.id)return;if(o.status==="blocked"){update("Offre bloquée. Les places restent inchangées.");return}for(const id of Object.keys(o.places))o.places[id]=Number(d.get("h"+id));update("Places enregistrées. Aucun débit de réservation effectué.");return}if(f.id==="blockForm"&&role==="admin"){const o=offer(Number(f.dataset.id)),reason=String(d.get("reason")).trim();if(!o||!reason)return;o.version=offerVersion(o)+1n;o.status="blocked";o.reason=reason;update("Offre bloquée dans le LAB.")}});
@@ -336,10 +343,26 @@ function offerChoice(id,option,version){
 }
 // Comme Text.size() dans Commerce, compter les points de code Unicode.
 // maxlength compte les unités UTF-16 et peut donc couper un nom valide.
-function bookingLengthError(name,value){
- const max=/^name\d+$/.test(name)?80:name==="contact"?40:name==="note"?500:0;
- if(!max||value.length<=max)return "";
- const label=name==="contact"?"Téléphone":name==="note"?"Note":"Nom du voyageur "+(Number(name.slice(4))+1);
+// Conserver les plafonds actuels du LAB, y compris pour l’hôtel et le blocage.
+const textLimits={
+ bookForm:{contact:[40,"Téléphone"],note:[500,"Note"]},
+ declare:{ref:[80,"Référence"]},
+ cancel:{reason:[300,"Motif d’annulation"]},
+ claim:{reason:[1000,"Réclamation"]},
+ hotelForm:{name:[100,"Nom de l’hôtel"]},
+ blockForm:{reason:[300,"Motif de blocage"]},
+ offerForm:{title:[120,"Intitulé"],about:[4000,"Description"],optionLabel:[120,"Nom de l’option"]},
+ methodsForm:{methods:[500,"Modalités"]}
+};
+function textRule(scope,name){
+ return scope==="bookForm"&&/^name\d+$/.test(name)
+  ?[80,"Nom du voyageur "+(Number(name.slice(4))+1)]
+  :textLimits[scope]?.[name];
+}
+function textLengthError(scope,name,value){
+ const rule=textRule(scope,name);
+ if(!Array.isArray(rule)||!value||value.length<=rule[0])return "";
+ const [max,label]=rule;
  let count=0;
  for(const ch of value){
   if(++count>max)return label+" · "+max+" caractères au maximum.";
@@ -351,7 +374,7 @@ function createBooking(f){
  const account=memberAccount(),d=new FormData(f);
  if(!account)return {error:"Compte indisponible."};
  for(const [name,value] of d.entries()){
-  const error=bookingLengthError(name,value);
+  const error=textLengthError("bookForm",name,value);
   if(error)return {error};
  }
  const key=String(account)+"/"+f.dataset.request;
@@ -406,6 +429,9 @@ function linePeriod(o,id){
 function changeBooking(b,expected,action,data={}){
  if(!mayRead(b)||b.version!==expected||(b.status==="cancelled"&&action!=="claim"))return staleText;
  const o=offer(b.offer),n=b.travelers.length;
+ const field=action==="declare"?"ref":"reason";
+ const lengthError=textLengthError(action,field,data[field]);
+ if(lengthError)return lengthError;
  if(action==="cancel"){
   const reason=data.reason?.trim();
   if(!reason)return "Écrivez le motif de l’annulation.";
@@ -438,7 +464,7 @@ function changeBooking(b,expected,action,data={}){
  }else if(action==="claim"&&role==="member"){
   const text=data.reason?.trim();
   if(b.claim)return "Une réclamation est déjà ouverte.";
-  if(!text||text.length>1000)return "Décrivez le problème, en 1 000 caractères au plus.";
+  if(!text)return "Décrivez le problème, en 1 000 caractères au plus.";
   b.claim={at:bookingTime(),text};
  }else if(action==="remove"&&role==="member"&&b.proof){
   b.proof=null;
@@ -465,7 +491,7 @@ function openClaimForm(b){
   <div class="trip"><small>${b.code}</small><h3>${esc(b.offerTitle)}</h3></div>
   <p>En ouvrant cette réclamation, vous permettez au propriétaire de Labbayk de consulter cette réservation, votre contact et la preuve éventuelle pour vous répondre.</p>
   <p class="note">Simulation locale. Écrivez uniquement des informations fictives.</p>
-  <label class="field">Décrivez le problème<textarea name="reason" rows="4" maxlength="1000" required></textarea></label>
+  <label class="field">Décrivez le problème<textarea name="reason" rows="4" required></textarea></label>
   ${noticeBox}<button class="primary">Envoyer la réclamation</button>${actionButton("detail","Retour au dossier",b)}</form>`);
  $("dialog").scrollTop=0;
 }
@@ -673,7 +699,7 @@ function editBooking(b,action){
  const submits={cancel:"Confirmer l’annulation",sell:"Confirmer « Vendu »",declare:"Enregistrer la déclaration",remove:"Confirmer le retrait"};
  let html="";
  if(action==="cancel")html=`<p>${b.status==="sold"&&b.hotels.length?"Les places seront rendues aux hôtels débités restés dans l’offre sans interruption. ":""}Aucun remboursement automatique. Pour changer la demande, faites une nouvelle réservation.</p>
-  <label class="field">Motif de l’annulation<textarea name="reason" required maxlength="300"></textarea></label>`;
+  <label class="field">Motif de l’annulation<textarea name="reason" required></textarea></label>`;
  if(action==="sell")html=`<p>Vérifiez le montant réellement reçu. La déclaration du pèlerin reste facultative.</p>
   <div class="summary"><span>${countLabel(b.travelers.length)}</span><strong>${fmt(b.totalXaf)}</strong></div>
   ${b.depositXaf?`<p>${depositText(b)}</p>`:""}
@@ -683,7 +709,7 @@ function editBooking(b,action){
   <p>${b.hotels.length?`La vente retire ${b.travelers.length} place(s) dans chaque hôtel de cette option.`:"Prestation sans compteur de places."}</p>`;
  if(action==="remove")html='<p>La déclaration de paiement restera dans le dossier.</p>';
  if(action==="declare")html=`<p>Cette déclaration facultative ne réserve aucune place. Seule l’agence confirme la vente.</p>
-  ${field("Référence fictive (facultatif)","ref",`value="${esc(b.paymentRef)}" maxlength="80"`)}
+  ${field("Référence fictive (facultatif)","ref",`value="${esc(b.paymentRef)}"`)}
   <label class="field">${b.proof?"Remplacer la photo":"Photo fictive (facultatif)"}<input type="file" id="receipt" accept="image/jpeg,image/png,image/webp"></label>
   <small>Une seule image réduite sur cet appareil. N’utilisez aucun justificatif réel.</small>
   <div id="preview" aria-live="polite">${b.proof?"Photo actuelle conservée si vous ne choisissez rien.":""}</div>`;
@@ -739,7 +765,10 @@ function currentRow(data){
 }
 document.addEventListener("input",e=>{
  const el=e.target;
- if(el.form?.id==="bookForm"&&el.name)el.setCustomValidity(bookingLengthError(el.name,el.value));
+ const scope=el.form?.id==="changeBooking"?el.form.dataset.op:el.form?.id;
+ if(el.name&&Array.isArray(textRule(scope,el.name))){
+  el.setCustomValidity(textLengthError(scope,el.name,el.value));
+ }
  if(el.name!=="paid"||!$("balance"))return;
  $("balance").textContent=el.value!==""&&el.validity.valid?"Reste à payer · "+fmt(+el.max-Number(el.value)):"";
 });
@@ -781,7 +810,7 @@ document.addEventListener("click",e=>{
   return dialog("Moyens de paiement",`<form id="methodsForm" data-seller="${sellerId()}" data-version="${bookingLab.methodVersion[sellerId()]}">
    <p>${esc(agency(sellerId()).name)} · Ces indications apparaîtront sur les nouvelles réservations. Les anciens bons restent inchangés.</p>
    <p>Plafond quotidien de l’agence · ${bookingLab.paymentLimit}. Renouvellement à minuit UTC.</p>
-   <label class="field">Modalités fictives de l’agence<textarea name="methods" maxlength="500">${esc(bookingLab.payment[sellerId()])}</textarea></label>
+   <label class="field">Modalités fictives de l’agence<textarea name="methods">${esc(bookingLab.payment[sellerId()])}</textarea></label>
    <button class="primary">Enregistrer les modalités</button></form>`);
  }
  const b=currentRow(el.dataset);
@@ -809,6 +838,8 @@ document.addEventListener("submit",e=>{
   const previous=bookingLab.paymentDays.get(seller);
   const used=previous?.day===day?previous.used:0;
   if(used>=bookingLab.paymentLimit)return update("Plafond quotidien atteint. Les modalités restent inchangées.");
+  const lengthError=textLengthError(f.id,"methods",f.elements.methods.value);
+  if(lengthError)return say(lengthError);
   const payment=f.elements.methods.value.trim();
   if(!recordRead("Modalités de paiement modifiées",seller))return update(auditError);
   bookingLab.methodVersion[seller]++;
