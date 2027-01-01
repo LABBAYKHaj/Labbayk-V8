@@ -17,5 +17,7 @@
   "backend/ref/Commerce-lot2.wasm": "d3dde551978fcf6b6f34caadc4d5a361e70cee3ce80d48766b4d236371ab40d1",
   "contrat/Commerce-lot1.did": "99ad1d44a764f8dd8bc3ccfe530b232ca6d3aa699df8c82b0759b01e744c0270",
   "contrat/Commerce-lot2.did": "53bc0ef0bee1f9f571b0b0535ce8925d41184d11bf34f80f66210f101bc4f8e4",
-  "contrat/Commerce-lot3a.did": "83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a"
+  "contrat/Commerce-lot3a.did": "83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a",
+  "contrat/Commerce-lot3b.did": "eff3bb8a2f664b626fbfb8e2901ac33134bdb9e884b8be217361adb77de51c13",
+  "contrat/Commerce-lot3b.vues.json": "dfcc8a720ee07290e7bf334361b320396d986a8b74f25df8965ef37ac252bbba"
 }
