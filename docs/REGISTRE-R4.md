@@ -18,9 +18,9 @@ Aucune signature existante. Le contrat gagne quatre méthodes (89 au lieu de 85)
 
 ## Preuves, en local
 
-- `node essais/registre-r4.cjs` : 37 contrôles réussis (clé retirée, administrateur remplacé, reprise en cours et clé de récupération sous visite fermée compris), dont la mise à jour du module en ligne (`0bcd259a…`) vers R4 avec données exportées identiques, les 12 réglages conservés (y compris un réglage changé avant), la vitrine restée ouverte, un code émis avant encore valable.
+- `node essais/registre-r4.cjs` : 39 contrôles réussis (clé retirée, administrateur remplacé, reprise en cours et clé de récupération sous visite fermée compris), dont la mise à jour du module en ligne (`0bcd259a…`) vers R4 avec données exportées identiques, les 12 réglages conservés (y compris un réglage changé avant), la vitrine restée ouverte, un code émis avant encore valable.
 - `node essais/registre-r4.cjs --avant` : écarts attendus sur la référence R3.
-- `node essais/registre-r4-fautif.cjs` : neuf fautes introduites une à une dans une copie du registre, compilée à part (lectures ouvertes à tous, lectures servies pendant une reprise, clé de récupération prise pour une clé d'appareil, administrateur proposé reconnu trop tôt, état lu sans la suspension, plafond retiré, visite fermée non appliquée, visite fermée ouverte à une clé de récupération, séquence laissée dans une réponse refusée). La suite doit sortir en erreur sur les contrôles attendus : les neuf sont détectées. Aucune copie fautive n'est conservée.
+- `node essais/registre-r4-fautif.cjs` : onze fautes introduites (dont, pour `accountsExist`, un compte inexistant déclaré existant et le plafond retiré) une à une dans une copie du registre, compilée à part (lectures ouvertes à tous, lectures servies pendant une reprise, clé de récupération prise pour une clé d'appareil, administrateur proposé reconnu trop tôt, état lu sans la suspension, plafond retiré, visite fermée non appliquée, visite fermée ouverte à une clé de récupération, séquence laissée dans une réponse refusée). La suite doit sortir en erreur sur les contrôles attendus : les onze sont détectées. Aucune copie fautive n'est conservée.
 - Suites existantes inchangées ; cinq contrôles adaptés au passage à 13 réglages. Les essais de la mise à jour R3 pointent maintenant sur la référence R3 conservée dans `backend/ref`.
 
 ## Limites

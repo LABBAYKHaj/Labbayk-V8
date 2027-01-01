@@ -227,7 +227,7 @@ Le détail et les mots du propriétaire sont dans l'annexe, A7 à A12. En résum
 |---|---|---|
 | Tranche 1 | Clôturée par le propriétaire le 31 décembre 2026 à 00 h 32 | |
 | Périmètre de la version | Huit éléments de gestion pour l'agence ; Hajj réservé aux agences agréées ; Omra pour toute agence active ; prestataires agréés (visa, hébergement, billet) ; aucun argent par Labbayk | Précise la tranche 2 et la tranche 3 |
-| Accès | Chacun regarde ; il faut être inscrit pour réserver, écrire, noter et utiliser l'assistant. Réglage « Visite libre » du propriétaire | Complète A6 |
+| Accès | Chacun regarde et peut utiliser l'assistant (A13, 17 h 25) ; il faut être inscrit pour réserver, écrire et noter. Réglage « Visite libre » du propriétaire | Complète A6 |
 | Inscription | Numéro de téléphone et code par SMS ou WhatsApp, simulé au pilote ; possible à tout moment, et proposée dans le parcours de la première réservation | Précise A5 ; la confirmation par agence est fermée par réglage |
 | Réservation | Trois états : Réservé, Vendu, Annulé. Un nombre de places par hôtel d'une offre, réglé par l'agence. Bon de réservation puis confirmation, en PDF. « J'ai payé » et photo de preuve facultatifs | L'essai de la dernière place se fait désormais au moment de « Vendu » : deux demandes « Réservé » peuvent coexister, une seule vente réussit |
 | Messagerie | Un inscrit écrit à une agence avant de réserver, et à un prestataire. Aucun message direct entre pèlerins. Audio réservé aux agences et prestataires | Modifie D3 sur un point : le fil avec l'agence s'ouvre avant la réservation |

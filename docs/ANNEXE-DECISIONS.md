@@ -161,7 +161,7 @@ Trois niveaux : **non confirmé** (inscription libre) ; **confirmé** (par une a
 
 1. **Tout reste faisable et optionnel.** Les possibilités discutées (messages avant réservation, code WhatsApp, niveaux de confirmation, médias, limites) sont des options que le propriétaire active, désactive ou ajuste. Aucune n'est figée dans le code.
 2. **Le visiteur libre voit le maximum d'informations** (sauf si le propriétaire ferme la visite libre : A10), sans inscription : offres, agences, achats groupés, règles par pays, pages d'information.
-3. **Le visiteur libre peut utiliser l'assistant.** *Remplacé le 31 décembre 2026 (A8) : l'assistant est réservé aux inscrits ; le réglage existant le ferme aux visiteurs.*
+3. **Le visiteur libre peut utiliser l'assistant.** *Réservé aux inscrits le 31 décembre 2026 à 05 h 20 (A8), puis **rétabli pour tous le même jour à 17 h 25 (A13)** : cette règle est de nouveau en vigueur.*
 4. **L'assistant a les outils nécessaires** pour guider les nouveaux venus, les aider à s'inscrire, puis aider les inscrits à faire le reste.
 5. **Simplicité pour l'usager** : c'est la règle qui l'emporte en cas de doute.
 6. **Souplesse des ajustements** : le propriétaire règle la plateforme sans nouvelle version.
@@ -249,6 +249,15 @@ Remplace la retenue de 2 heures décidée à 13 h 11 le même jour, ainsi que le
 
 **Principe** : toute règle doit pouvoir être ajustée après développement ; ce qui est un chiffre ou un interrupteur est construit comme réglage du propriétaire.
 
+## A13 — Assistant ouvert à tous (31 décembre 2026, 17 h 25)
+
+Mots du propriétaire : « Assistant ia pour tout le monde ». Cette décision remplace, sur ce seul point, celle de 05 h 20 (A8) qui réservait l'assistant aux inscrits.
+
+- Le visiteur sans compte peut utiliser l'assistant, comme le prévoyait A6. Le réglage `assistant.visitor` reste à 1 ; rien à changer sur le réseau d'essai.
+- Le reste d'A8 ne change pas : il faut être inscrit pour réserver, écrire et noter.
+- Garde-fous conservés : l'assistant du visiteur ne lit que des informations publiques ; son usage reste plafonné par le réglage `assistant.visitorDaily` (20 par jour au départ) ; le propriétaire peut le refermer par le réglage.
+- **Décidé à 17 h 50** : quand la visite libre est fermée (A10), l'assistant d'un visiteur sans compte explique la plateforme et guide vers l'inscription, sans montrer d'agence ni d'offre.
+
 ## A14 — Objectif « plus tard » : programme d'innovation du Hajj, édition 2028 (31 décembre 2026, 21 h 18)
 
 Le propriétaire a signalé le programme « Innovation et entrepreneuriat » du ministère saoudien du Hajj et de la Omra pour le Hajj 1448 (2027), et a répondu « Oui » à son inscription dans la liste « plus tard ». **Aucune candidature à l'édition 2027** ; rien n'est construit pour cela.
@@ -260,6 +269,14 @@ Le propriétaire a signalé le programme « Innovation et entrepreneuriat » du 
 **Ce que cela oriente, sans rien autoriser** : l'étape « passage à l'échelle » après le pilote vise une preuve de charge à 50 000 utilisateurs au moins ; la question d'un partenaire ou d'une société en Arabie saoudite relève d'un conseil juridique local, à la charge du propriétaire. Les conditions de l'édition 2028 seront à relire quand elles paraîtront.
 
 Sources : Saudi Gazette, Gulf News, Aaj English TV, The Islamic Information, articles des 29 et 30 décembre 2026.
+
+## A15 — Journal plein, profil du prestataire, plafond des moyens de paiement (31 décembre 2026 et 1er janvier 2027)
+
+1. **Journal plein** (31 décembre, 23 h 57) : une action qui exige une trace est refusée tant que la trace ne peut pas être écrite. Les retraits de sûreté (retirer ou bloquer une offre, retirer un agrément, désactiver un hôtel ou un prestataire) passent toujours.
+2. **Profil public d'un prestataire** (31 décembre, 22 h 57, reconfirmé à 23 h 45) : seulement s'il est actif et a au moins une offre publiée.
+3. **Plafond des changements des moyens de paiement** (1er janvier, 01 h 40, « Oui d'accord ») : 5 par vendeur et par jour au départ, réglable par le propriétaire de 1 à 100. Le jour est compté en temps universel : le compteur repart à 01 h à Bangui.
+
+**Limite connue** : le budget de traces des moyens de paiement (20 000 lignes) est commun à tous les vendeurs et ne se renouvelle pas. Une fois plein, plus aucun vendeur, même nouveau, ne peut changer ses moyens de paiement ; les retraits restent possibles. L'archivage, qui rendrait de la capacité, est à étudier au lot 3 ; il n'est pas autorisé par cette annexe.
 
 ## Points encore ouverts, mineurs
 

@@ -24,4 +24,4 @@ function generate(name){
  const service=defs.get(name); if(service?.name!=="ServT")throw Error("missing service "+name);
  fs.writeFileSync(path.join(__dirname,name,"build",name+".idl.cjs"),"// Genere depuis "+name+".did ; ne pas modifier.\nexports.idlFactory = ({IDL}) => "+expr(service)+";\n");
  return [...service.args].length}
-for(const n of ["Entreprise","Temoin"])console.log("interface JS",n,generate(n),"methodes");
+for(const n of ["Entreprise","Temoin","Commerce"])console.log("interface JS",n,generate(n),"methodes");

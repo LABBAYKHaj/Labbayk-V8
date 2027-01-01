@@ -66,6 +66,19 @@ Révision limitée, dans une demande de fusion à part, relue par ChatGPT, avec 
 - Les droits de client et le droit de noter s'ouvrent à l'état « Vendu ».
 - Les moyens de paiement du bon sont tenus par l'agence seule.
 
+## Règles décidées par le propriétaire le 31 décembre 2026 à 17 h 16
+
+- **Déblocage d'une offre** : une offre débloquée par le propriétaire repasse en **brouillon**. L'agence corrige, puis republie elle-même.
+- **Agrément Hajj retiré** : les offres Hajj déjà publiées de l'agence **disparaissent aussitôt du catalogue**. Les réservations déjà vendues ne sont pas touchées. Si l'agrément est rendu, les offres réapparaissent sans nouvelle publication, sauf si elles ont été suspendues ou bloquées entre-temps.
+
+## Précisions d'essai demandées par ChatGPT au gel du contrat
+
+- Forfait Omra : le détail par rubrique est obligatoire pour chaque prix, et sa somme égale le prix.
+- `settings()` ne rend que les réglages de Commerce ; elle n'est pas soumise à l'expiration de 60 secondes et ne contient aucune donnée du registre.
+- Une offre n'est pas complète tant qu'elle garde une option sans compteur.
+- `setPaymentInfo` : chef de l'agence ou prestataire pour ses propres offres, revérifié après l'attente ; la valeur n'entre dans aucun journal.
+- Essais entre canisters réels : service enregistré, inconnu, retiré.
+
 ## Essais prévus pour le lot 1
 
 Une agence ne lit ni ne modifie rien d'une autre ; droit retiré pendant une écriture ; registre injoignable ; rejeu avec la même clé, même contenu puis contenu différent ; version dépassée ; places : paire à 10 et 3, modification du descriptif sans effet sur les places ; offre Hajj sans agrément ; prestataire hors rubrique ; prix masqués ; visite fermée ; relecture du registre en échec ; plafonds ; mise à jour avec données conservées ; revue de sécurité du service avant la clôture.
