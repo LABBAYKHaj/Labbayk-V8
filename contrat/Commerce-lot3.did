@@ -1,0 +1,1155 @@
+type Version = nat;
+type Verification = 
+ record {
+   code: text;
+   offerTitle: opt text;
+   sellerName: opt text;
+   soldAt: opt Time;
+   status: ReservationStatus;
+   travelers: nat;
+ };
+type TravelerId = nat;
+type Traveler = 
+ record {
+   gender: Gender;
+   name: text;
+ };
+type TrackStatus = 
+ record {
+   events: nat;
+   eventsMax: nat;
+   openClaims: nat;
+   openSellerCases: nat;
+   payments: nat;
+   reviewReports: nat;
+   reviews: nat;
+   rooms: nat;
+   unlogged: nat;
+ };
+type TrackResult_9 = 
+ variant {
+   err: TrackError;
+   ok: nat;
+ };
+type TrackResult_8 = 
+ variant {
+   err: TrackError;
+   ok;
+ };
+type TrackResult_7 = 
+ variant {
+   err: TrackError;
+   ok: Page_6;
+ };
+type TrackResult_6 = 
+ variant {
+   err: TrackError;
+   ok: Page_5;
+ };
+type TrackResult_5 = 
+ variant {
+   err: TrackError;
+   ok: File;
+ };
+type TrackResult_4 = 
+ variant {
+   err: TrackError;
+   ok: opt Rating;
+ };
+type TrackResult_3 = 
+ variant {
+   err: TrackError;
+   ok: Page;
+ };
+type TrackResult_2 = 
+ variant {
+   err: TrackError;
+   ok: TrackStatus;
+ };
+type TrackResult_19 = 
+ variant {
+   err: TrackError;
+   ok: PaymentId;
+ };
+type TrackResult_18 = 
+ variant {
+   err: TrackError;
+   ok: Ledger;
+ };
+type TrackResult_17 = 
+ variant {
+   err: TrackError;
+   ok: Page_12;
+ };
+type TrackResult_16 = 
+ variant {
+   err: TrackError;
+   ok: RoomId;
+ };
+type TrackResult_15 = 
+ variant {
+   err: TrackError;
+   ok: Dashboard;
+ };
+type TrackResult_14 = 
+ variant {
+   err: TrackError;
+   ok: Page_11;
+ };
+type TrackResult_13 = 
+ variant {
+   err: TrackError;
+   ok: Plan;
+ };
+type TrackResult_12 = 
+ variant {
+   err: TrackError;
+   ok: Page_10;
+ };
+type TrackResult_11 = 
+ variant {
+   err: TrackError;
+   ok: CaseId;
+ };
+type TrackResult_10 = 
+ variant {
+   err: TrackError;
+   ok: Page_7;
+ };
+type TrackResult_1 = 
+ variant {
+   err: TrackError;
+   ok: Version;
+ };
+type TrackResult = 
+ variant {
+   err: TrackError;
+   ok: ReceiptCheck;
+ };
+type TrackError = 
+ variant {
+   bedTaken;
+   browseClosed;
+   conflict;
+   forbidden;
+   hajjNotApproved;
+   invalid: text;
+   limit;
+   mixedRoom;
+   notFound;
+   notOperational;
+   notSold;
+   overpaid: nat;
+   registry;
+   roomType;
+   stale;
+   suspended;
+   tooLate;
+   unauthenticated;
+   unavailable;
+ };
+type Time = int;
+type Tier = 
+ variant {
+   ordinary;
+   vip;
+ };
+type StepStatus = 
+ record {
+   at: Time;
+   done: bool;
+   note: text;
+   step: ItemId;
+ };
+type StepDefInput = 
+ record {
+   id: opt ItemId;
+   required: bool;
+   title: text;
+ };
+type StepDef = 
+ record {
+   id: ItemId;
+   required: bool;
+   title: text;
+ };
+type Status = 
+ record {
+   browseOpen: bool;
+   events: nat;
+   eventsMax: nat;
+   hotels: nat;
+   offers: nat;
+   photoBytes: nat;
+   pricesShown: bool;
+   providers: nat;
+   registryFailures: nat;
+   registryFresh: bool;
+   registrySeenAt: Time;
+   unlogged: nat;
+ };
+type Snapshot = 
+ record {
+   departure: opt Day;
+   depositTotalXaf: opt nat;
+   depositXaf: opt nat;
+   hotelNames: vec text;
+   kind: Kind;
+   offerTitle: text;
+   optionLabel: text;
+   paymentInfo: text;
+   return: opt Day;
+   rubric: Rubric;
+   sellerName: text;
+   tier: opt Tier;
+   totalXaf: nat;
+   unitPriceXaf: nat;
+ };
+type Setting = 
+ record {
+   default: nat;
+   key: text;
+   max: nat;
+   min: nat;
+   value: nat;
+   version: Version;
+ };
+type SellerSheet = 
+ record {
+   hajjVersion: Version;
+   paymentInfo: text;
+   profile: SellerProfile;
+   version: Version;
+ };
+type SellerProfile = 
+ record {
+   active: bool;
+   hajjApproved: bool;
+   name: text;
+   rubrics: vec Rubric;
+   seller: Seller;
+ };
+type SellerCase = 
+ record {
+   at: Time;
+   closedAt: opt Time;
+   code: text;
+   conclusion: opt text;
+   id: CaseId;
+   reservation: ReservationId;
+   seller: Seller;
+   status: ReservationStatus;
+   "text": text;
+ };
+type Seller = 
+ variant {
+   agency: AgencyId;
+   provider: AccountId;
+ };
+type Rubric = 
+ variant {
+   lodging;
+   package;
+   ticket;
+   transport;
+   visa;
+ };
+type RoomPrice = 
+ record {
+   beds: opt nat8;
+   breakdown: vec BreakdownLine;
+   priceXaf: nat;
+ };
+type RoomInput = 
+ record {
+   beds: nat8;
+   hotel: HotelId;
+   name: text;
+ };
+type RoomId = nat;
+type Room = 
+ record {
+   beds: nat8;
+   hotel: HotelId;
+   id: RoomId;
+   name: text;
+   occupants: vec Occupant;
+   offer: OfferId;
+   published: bool;
+   updatedAt: Time;
+   version: Version;
+ };
+type ReviewReport = 
+ record {
+   lastAt: Time;
+   lastReason: text;
+   reports: nat;
+   review: Review;
+ };
+type ReviewInput = 
+ record {
+   comment: text;
+   displayName: text;
+   rating: nat8;
+ };
+type ReviewId = nat;
+type ReviewFilter = 
+ record {
+   offer: opt OfferId;
+   seller: opt Seller;
+ };
+type Review = 
+ record {
+   at: Time;
+   comment: text;
+   displayName: text;
+   editableUntil: Time;
+   editedAt: opt Time;
+   hidden: bool;
+   id: ReviewId;
+   offer: OfferId;
+   offerTitle: text;
+   rating: nat8;
+   reply: opt Reply;
+   reservation: ReservationId;
+   seller: Seller;
+   version: Version;
+ };
+type Result_9 = 
+ variant {
+   err: Error;
+   ok: PublicOffer;
+ };
+type Result_8 = 
+ variant {
+   err: Error;
+   ok: Page_8;
+ };
+type Result_7 = 
+ variant {
+   err: Error;
+   ok: record {
+         data: blob;
+         mime: text;
+       };
+ };
+type Result_6 = 
+ variant {
+   err: Error;
+   ok: Page_4;
+ };
+type Result_5 = 
+ variant {
+   err: Error;
+   ok: Page_3;
+ };
+type Result_4 = 
+ variant {
+   err: Error;
+   ok: Page_2;
+ };
+type Result_3 = 
+ variant {
+   err: Error;
+   ok: SellerProfile;
+ };
+type Result_2 = 
+ variant {
+   err: Error;
+   ok: SellerSheet;
+ };
+type Result_15 = 
+ variant {
+   err: Error;
+   ok: HotelId;
+ };
+type Result_14 = 
+ variant {
+   err: Error;
+   ok: OfferId;
+ };
+type Result_13 = 
+ variant {
+   err: Error;
+   ok: Hello;
+ };
+type Result_11 = 
+ variant {
+   err: Error;
+   ok: Page_9;
+ };
+type Result_10 = 
+ variant {
+   err: Error;
+   ok: Hotel;
+ };
+type Result_1 = 
+ variant {
+   err: Error;
+   ok: Status;
+ };
+type Result = 
+ variant {
+   err: Error;
+   ok: Version;
+ };
+type ReserveInput = 
+ record {
+   beds: opt nat8;
+   contact: text;
+   couples: nat8;
+   note: text;
+   offer: OfferId;
+   offerVersion: Version;
+   option: OptionId;
+   travelers: vec Traveler;
+ };
+type ReservationStatus = 
+ variant {
+   cancelled;
+   "reserved";
+   sold;
+ };
+type ReservationId = nat;
+type ReservationFilter = 
+ record {
+   offer: opt OfferId;
+   status: opt ReservationStatus;
+ };
+type Reservation = 
+ record {
+   account: AccountId;
+   beds: opt nat8;
+   cancelReason: opt text;
+   cancelledAt: opt Time;
+   cancelledBySeller: opt bool;
+   claim: opt Claim;
+   code: text;
+   contact: text;
+   couples: nat8;
+   createdAt: Time;
+   declaredPaidAt: opt Time;
+   hasProof: bool;
+   hotels: vec HotelId;
+   id: ReservationId;
+   note: text;
+   offer: OfferId;
+   option: OptionId;
+   paidXaf: opt nat;
+   paymentRef: opt text;
+   placeAlertAt: opt Time;
+   placesCheckAt: opt Time;
+   seller: Seller;
+   snapshot: Snapshot;
+   soldAt: opt Time;
+   status: ReservationStatus;
+   travelers: vec Traveler;
+   updatedAt: Time;
+   version: Version;
+ };
+type Reply = 
+ record {
+   at: Time;
+   "text": text;
+ };
+type ReceiptCheck = 
+ record {
+   paidOn: Day;
+   receipt: text;
+   reversed: bool;
+ };
+type Rating = 
+ record {
+   average100: nat;
+   count: nat;
+ };
+type PublicReview = 
+ record {
+   at: Time;
+   comment: text;
+   displayName: text;
+   editedAt: opt Time;
+   id: ReviewId;
+   offer: OfferId;
+   offerTitle: text;
+   rating: nat8;
+   reply: opt Reply;
+   seller: Seller;
+ };
+type PublicOption = 
+ record {
+   available: opt nat;
+   bedsMax: opt nat8;
+   full: bool;
+   hotels: vec HotelId;
+   id: OptionId;
+   optionLabel: text;
+   prices: opt vec RoomPrice;
+ };
+type PublicOffer = 
+ record {
+   about: text;
+   departure: opt Day;
+   depositXaf: opt nat;
+   full: bool;
+   id: OfferId;
+   kind: Kind;
+   options: vec PublicOption;
+   pricesShown: bool;
+   return: opt Day;
+   rubric: Rubric;
+   seller: Seller;
+   sellerName: text;
+   tier: opt Tier;
+   title: text;
+   updatedAt: Time;
+   version: Version;
+ };
+type Provider = 
+ record {
+   account: AccountId;
+   active: bool;
+   name: text;
+   rubrics: vec Rubric;
+   version: Version;
+ };
+type Proof = 
+ record {
+   data: blob;
+   mime: text;
+ };
+type Progress = 
+ record {
+   bedsAssigned: nat;
+   bedsTotal: nat;
+   docsTotal: nat;
+   docsValidated: nat;
+   paymentComplete: bool;
+   ready: bool;
+   stepsDone: nat;
+   stepsRequired: nat;
+ };
+type PlanInput = 
+ record {
+   docs: vec DocDefInput;
+   steps: vec StepDefInput;
+ };
+type Plan = 
+ record {
+   docs: vec DocDef;
+   fromModel: bool;
+   steps: vec StepDef;
+   version: Version;
+ };
+type PaymentMethod = 
+ variant {
+   bankTransfer;
+   cash;
+   mobileMoney;
+   other;
+ };
+type PaymentInput = 
+ record {
+   amountXaf: nat;
+   method: PaymentMethod;
+   note: text;
+   paidOn: Day;
+ };
+type PaymentId = nat;
+type Payment = 
+ record {
+   amountXaf: nat;
+   at: Time;
+   atSale: bool;
+   id: PaymentId;
+   method: PaymentMethod;
+   note: text;
+   paidOn: Day;
+   receipt: text;
+   reservation: ReservationId;
+   reverseReason: opt text;
+   reversedAt: opt Time;
+ };
+type Page_9 = 
+ record {
+   anchor: nat;
+   items: vec Provider;
+   total: nat;
+ };
+type Page_8 = 
+ record {
+   anchor: nat;
+   items: vec PublicOffer;
+   total: nat;
+ };
+type Page_7 = 
+ record {
+   anchor: nat;
+   items: vec PublicReview;
+   total: nat;
+ };
+type Page_6 = 
+ record {
+   anchor: nat;
+   items: vec ReviewReport;
+   total: nat;
+ };
+type Page_5 = 
+ record {
+   anchor: nat;
+   items: vec SellerCase;
+   total: nat;
+ };
+type Page_4 = 
+ record {
+   anchor: nat;
+   items: vec Hotel;
+   total: nat;
+ };
+type Page_3 = 
+ record {
+   anchor: nat;
+   items: vec Offer;
+   total: nat;
+ };
+type Page_2 = 
+ record {
+   anchor: nat;
+   items: vec OfferBrief;
+   total: nat;
+ };
+type Page_13 = 
+ record {
+   anchor: nat;
+   items: vec ClaimBrief;
+   total: nat;
+ };
+type Page_12 = 
+ record {
+   anchor: nat;
+   items: vec ClosedClaim;
+   total: nat;
+ };
+type Page_11 = 
+ record {
+   anchor: nat;
+   items: vec BoxItem;
+   total: nat;
+ };
+type Page_10 = 
+ record {
+   anchor: nat;
+   items: vec Room;
+   total: nat;
+ };
+type Page_1 = 
+ record {
+   anchor: nat;
+   items: vec Reservation;
+   total: nat;
+ };
+type Page = 
+ record {
+   anchor: nat;
+   items: vec OptionStock;
+   total: nat;
+ };
+type OptionStock = 
+ record {
+   available: opt nat;
+   full: bool;
+   offer: OfferId;
+   offerTitle: text;
+   option: OptionId;
+   optionLabel: text;
+ };
+type OptionInput = 
+ record {
+   bedsMax: opt nat8;
+   hotels: vec HotelId;
+   id: opt OptionId;
+   optionLabel: text;
+   prices: vec RoomPrice;
+ };
+type OptionId = nat;
+type Option = 
+ record {
+   bedsMax: opt nat8;
+   hotels: vec HotelId;
+   id: OptionId;
+   optionLabel: text;
+   prices: vec RoomPrice;
+ };
+type OfferStatus = 
+ variant {
+   blocked;
+   draft;
+   published;
+   suspended;
+ };
+type OfferInput = 
+ record {
+   about: text;
+   departure: opt Day;
+   depositXaf: opt nat;
+   kind: Kind;
+   options: vec OptionInput;
+   return: opt Day;
+   rubric: Rubric;
+   tier: opt Tier;
+   title: text;
+ };
+type OfferId = nat;
+type OfferFilter = 
+ record {
+   city: opt City;
+   kind: opt Kind;
+   rubric: opt Rubric;
+   seller: opt Seller;
+ };
+type OfferBrief = 
+ record {
+   id: OfferId;
+   status: OfferStatus;
+   title: text;
+   version: Version;
+ };
+type Offer = 
+ record {
+   about: text;
+   blockedReason: opt text;
+   createdAt: Time;
+   departure: opt Day;
+   depositXaf: opt nat;
+   id: OfferId;
+   kind: Kind;
+   options: vec Option;
+   places: vec HotelPlaces;
+   return: opt Day;
+   rubric: Rubric;
+   seller: Seller;
+   status: OfferStatus;
+   tier: opt Tier;
+   title: text;
+   updatedAt: Time;
+   version: Version;
+ };
+type Occupant = 
+ record {
+   bed: nat8;
+   code: text;
+   gender: Gender;
+   name: text;
+   reservation: ReservationId;
+   traveler: TravelerId;
+ };
+type Ledger = 
+ record {
+   dueXaf: nat;
+   paidXaf: nat;
+   payments: vec Payment;
+   reservation: ReservationId;
+   totalXaf: nat;
+   version: Version;
+ };
+type Kind = 
+ variant {
+   hajj;
+   omra;
+ };
+type ItemId = nat;
+type HotelPlaces = 
+ record {
+   hotel: HotelId;
+   places: nat;
+   updatedAt: Time;
+   version: Version;
+ };
+type HotelInput = 
+ record {
+   about: text;
+   city: City;
+   declaredDistanceM: opt nat;
+   gps: opt Gps;
+   name: text;
+ };
+type HotelId = nat;
+type Hotel = 
+ record {
+   about: text;
+   active: bool;
+   city: City;
+   distanceComputed: bool;
+   distanceM: opt nat;
+   gps: opt Gps;
+   id: HotelId;
+   name: text;
+   photos: nat;
+   seller: Seller;
+   updatedAt: Time;
+   version: Version;
+ };
+type Hello = 
+ record {
+   account: opt AccountId;
+   admin: bool;
+   browseOpen: bool;
+   validUntil: Time;
+ };
+type Gps = 
+ record {
+   latE6: int;
+   lonE6: int;
+ };
+type Gender = 
+ variant {
+   man;
+   woman;
+ };
+type FileVersions = 
+ record {
+   couples: Version;
+   docs: Version;
+   payments: Version;
+   steps: Version;
+ };
+type File = 
+ record {
+   allowed: Allowed;
+   beds: vec Bed;
+   closedClaims: vec ClosedClaim;
+   code: text;
+   couples: vec Couple;
+   docs: vec DocStatus;
+   docsShown: bool;
+   ledger: Ledger;
+   plan: Plan;
+   progress: Progress;
+   reservation: ReservationId;
+   review: opt Review;
+   sellerCases: vec SellerCase;
+   status: ReservationStatus;
+   steps: vec StepStatus;
+   versions: FileVersions;
+ };
+type Error = 
+ variant {
+   browseClosed;
+   conflict;
+   forbidden;
+   hajjNotApproved;
+   invalid: text;
+   limit;
+   notFound;
+   notOperational;
+   registry;
+   stale;
+   suspended;
+   unauthenticated;
+   unavailable;
+ };
+type DocStatus = 
+ record {
+   at: Time;
+   doc: ItemId;
+   reason: text;
+   state: DocState;
+   traveler: TravelerId;
+ };
+type DocState = 
+ variant {
+   missing;
+   received;
+   redo;
+   validated;
+ };
+type DocDefInput = 
+ record {
+   id: opt ItemId;
+   title: text;
+ };
+type DocDef = 
+ record {
+   id: ItemId;
+   title: text;
+ };
+type Day = nat32;
+type Dashboard = 
+ record {
+   activeSales: nat;
+   at: Time;
+   cancelledRequests: nat;
+   cancelledSales: nat;
+   departuresSoon: nat;
+   dueXaf: nat;
+   incompleteFiles: nat;
+   openRequests: nat;
+   placeAlertLastAt: opt Time;
+   placeAlerts: nat;
+   placesCheckLastAt: opt Time;
+   placesChecks: nat;
+   readyFiles: nat;
+   receivedXaf: nat;
+   soonDays: nat;
+   travelersSold: nat;
+ };
+type Couple = 
+ record {
+   a: TravelerId;
+   b: TravelerId;
+ };
+type Commerce = 
+ service {
+   addHotelPhoto: (hotel: HotelId, expected: Version, mime: text, data:
+    blob) -> (Result);
+   addPayment: (reservation: ReservationId, key: text, expected: Version,
+    input: PaymentInput) -> (TrackResult_19);
+   adminOffers: (filter: AdminOfferFilter, offset: nat, limit: nat) ->
+    (Result_5);
+   assignBed: (room: RoomId, expected: Version, reservation: ReservationId,
+    traveler: TravelerId, bed: nat8) -> (TrackResult_1);
+   blockOffer: (offer: OfferId, expected: Version, reason: text) -> (Result);
+   cancelReservation: (reservation: ReservationId, expected: Version, reason:
+    text) -> (BookingResult_1);
+   claimLedger: (reservation: ReservationId) -> (TrackResult_18);
+   claimReservation: (reservation: ReservationId) -> (BookingResult_5);
+   claims: (offset: nat, limit: nat) -> (BookingResult_6);
+   closeClaim: (reservation: ReservationId, expected: Version, conclusion:
+    text) -> (TrackResult_1);
+   closeSellerCase: (id: CaseId, conclusion: text) -> (TrackResult_8);
+   closedClaims: (offset: nat, limit: nat) -> (TrackResult_17);
+   createHotel: (seller: Seller, key: text, input: HotelInput) -> (Result_15);
+   createOffer: (seller: Seller, key: text, input: OfferInput) -> (Result_14);
+   createRoom: (offer: OfferId, key: text, input: RoomInput) ->
+    (TrackResult_16);
+   dashboard: (seller: Seller) -> (TrackResult_15);
+   declarePaid: (reservation: ReservationId, expected: Version, paymentRef:
+    opt text) -> (BookingResult_1);
+   hello: () -> (Result_13);
+   hotelPhoto: (hotel: HotelId, index: nat) -> (Result_7) query;
+   markSold: (reservation: ReservationId, expected: Version, paidXaf: 
+    nat) -> (BookingResult_1);
+   myBox: (offset: nat, limit: nat) -> (TrackResult_14);
+   myFile: (reservation: ReservationId) -> (TrackResult_5);
+   myReservation: (reservation: ReservationId) -> (BookingResult_5);
+   myReservations: (offset: nat, limit: nat) -> (BookingResult_2);
+   offerPlan: (offer: OfferId) -> (TrackResult_13);
+   offerRating: (offer: OfferId) -> (TrackResult_4) query;
+   offerRooms: (offer: OfferId, hotel: HotelId, offset: nat, limit: nat) ->
+    (TrackResult_12);
+   openClaim: (reservation: ReservationId, expected: Version, "text":
+    text) -> (BookingResult_1);
+   openSellerCase: (reservation: ReservationId, key: text, "text": text) ->
+    (TrackResult_11);
+   planModel: () -> (Plan) query;
+   postReview: (reservation: ReservationId, expected: Version, input:
+    ReviewInput) -> (TrackResult_1);
+   proof: (reservation: ReservationId) -> (BookingResult_4);
+   providers: (offset: nat, limit: nat) -> (Result_11);
+   publicHotel: (hotel: HotelId) -> (Result_10) query;
+   publicOffer: (offer: OfferId) -> (Result_9) query;
+   publicOffers: (filter: OfferFilter, offset: nat, limit: nat) ->
+    (Result_8) query;
+   publicReviews: (filter: ReviewFilter, offset: nat, limit: nat) ->
+    (TrackResult_10) query;
+   publishOffer: (offer: OfferId, expected: Version) -> (Result);
+   publishRooms: (offer: OfferId, hotel: HotelId, published: bool) ->
+    (TrackResult_9);
+   removeHotelPhoto: (hotel: HotelId, expected: Version, index: nat) ->
+    (Result);
+   removeProof: (reservation: ReservationId, expected: Version) ->
+    (BookingResult_1);
+   removeRoom: (room: RoomId, expected: Version) -> (TrackResult_8);
+   replyReview: (review: ReviewId, expected: Version, "text": text) ->
+    (TrackResult_1);
+   reportReview: (review: ReviewId, reason: text) -> (TrackResult_8);
+   reserve: (key: text, input: ReserveInput) -> (BookingResult_3);
+   resumeOffer: (offer: OfferId, expected: Version) -> (Result);
+   reversePayment: (reservation: ReservationId, payment: PaymentId, expected:
+    Version, reason: text) -> (TrackResult_1);
+   reviewReports: (offset: nat, limit: nat) -> (TrackResult_7);
+   sellerCases: (offset: nat, limit: nat) -> (TrackResult_6);
+   sellerFile: (reservation: ReservationId) -> (TrackResult_5);
+   sellerHotelPhoto: (hotel: HotelId, index: nat) -> (Result_7);
+   sellerHotels: (seller: Seller, offset: nat, limit: nat) -> (Result_6);
+   sellerOffers: (seller: Seller, offset: nat, limit: nat) -> (Result_5);
+   sellerOffersBrief: (seller: Seller, offset: nat, limit: nat) -> (Result_4);
+   sellerProfile: (seller: Seller) -> (Result_3) query;
+   sellerRating: (seller: Seller) -> (TrackResult_4) query;
+   sellerReservations: (seller: Seller, filter: ReservationFilter, offset:
+    nat, limit: nat) -> (BookingResult_2);
+   sellerSheet: (seller: Seller) -> (Result_2);
+   sellerStock: (seller: Seller, offset: nat, limit: nat) -> (TrackResult_3);
+   setCouples: (reservation: ReservationId, expected: Version, couples:
+    vec Couple) -> (TrackResult_1);
+   setDocState: (reservation: ReservationId, expected: Version, traveler:
+    TravelerId, doc: ItemId, state: DocState, reason: text) ->
+    (TrackResult_1);
+   setHajjApproved: (agency: AgencyId, expected: Version, approved: bool) ->
+    (Result);
+   setHotelActive: (hotel: HotelId, expected: Version, active: bool) ->
+    (Result);
+   setOfferPlan: (offer: OfferId, expected: Version, input: PlanInput) ->
+    (TrackResult_1);
+   setPaymentInfo: (seller: Seller, expected: Version, paymentInfo: text) ->
+    (Result);
+   setPlaces: (offer: OfferId, hotel: HotelId, expected: Version, places:
+    nat) -> (Result);
+   setPlanModel: (expected: Version, input: PlanInput) -> (TrackResult_1);
+   setProof: (reservation: ReservationId, expected: Version, mime: text,
+    data: blob) -> (BookingResult_1);
+   setProvider: (account: AccountId, expected: Version, name: text, rubrics:
+    vec Rubric, active: bool) -> (Result);
+   setReviewHidden: (review: ReviewId, expected: Version, hidden: bool,
+    reason: text) -> (TrackResult_1);
+   setSetting: (key: text, expected: Version, value: nat) -> (Result);
+   setStep: (reservation: ReservationId, expected: Version, step: ItemId,
+    done: bool, note: text) -> (TrackResult_1);
+   settings: () -> (vec Setting) query;
+   status: () -> (Result_1);
+   suspendOffer: (offer: OfferId, expected: Version) -> (Result);
+   trackStatus: () -> (TrackResult_2);
+   unassignBed: (room: RoomId, expected: Version, reservation: ReservationId,
+    traveler: TravelerId) -> (TrackResult_1);
+   unblockOffer: (offer: OfferId, expected: Version) -> (Result);
+   updateHotel: (hotel: HotelId, expected: Version, input: HotelInput) ->
+    (Result);
+   updateOffer: (offer: OfferId, expected: Version, input: OfferInput) ->
+    (Result);
+   updateRoom: (room: RoomId, expected: Version, name: text, beds: nat8) ->
+    (TrackResult_1);
+   verifyReceipt: (receipt: text) -> (TrackResult) query;
+   verifyReservation: (code: text) -> (BookingResult) query;
+ };
+type ClosedClaim = 
+ record {
+   closedAt: Time;
+   code: text;
+   conclusion: text;
+   id: CaseId;
+   openedAt: Time;
+   reservation: ReservationId;
+   seller: Seller;
+   "text": text;
+ };
+type ClaimBrief = 
+ record {
+   at: Time;
+   code: text;
+   reservation: ReservationId;
+   seller: Seller;
+ };
+type Claim = 
+ record {
+   at: Time;
+   "text": text;
+ };
+type City = 
+ variant {
+   madinah;
+   makkah;
+ };
+type CaseId = nat;
+type BreakdownLine = 
+ record {
+   amountXaf: nat;
+   rubric: Rubric;
+ };
+type BoxKind = 
+ variant {
+   confirmation;
+   receipt: PaymentId;
+   voucher;
+ };
+type BoxItem = 
+ record {
+   at: Time;
+   kind: BoxKind;
+   number: text;
+   reservation: ReservationId;
+   void: bool;
+ };
+type BookingResult_6 = 
+ variant {
+   err: BookingError;
+   ok: Page_13;
+ };
+type BookingResult_5 = 
+ variant {
+   err: BookingError;
+   ok: Reservation;
+ };
+type BookingResult_4 = 
+ variant {
+   err: BookingError;
+   ok: Proof;
+ };
+type BookingResult_3 = 
+ variant {
+   err: BookingError;
+   ok: ReservationId;
+ };
+type BookingResult_2 = 
+ variant {
+   err: BookingError;
+   ok: Page_1;
+ };
+type BookingResult_1 = 
+ variant {
+   err: BookingError;
+   ok: Version;
+ };
+type BookingResult = 
+ variant {
+   err: BookingError;
+   ok: Verification;
+ };
+type BookingError = 
+ variant {
+   browseClosed;
+   conflict;
+   forbidden;
+   full;
+   hajjNotApproved;
+   invalid: text;
+   limit;
+   notFound;
+   notOperational;
+   registry;
+   stale;
+   suspended;
+   unauthenticated;
+   unavailable;
+ };
+type Bed = 
+ record {
+   bed: nat8;
+   changedAt: Time;
+   hotel: HotelId;
+   published: bool;
+   room: RoomId;
+   roomName: text;
+   traveler: TravelerId;
+ };
+type Allowed = 
+ record {
+   addPayment: bool;
+   assignBed: bool;
+   claimUntil: opt Time;
+   openClaim: bool;
+   openSellerCase: bool;
+   postReview: bool;
+   replyReview: bool;
+   reviewUntil: opt Time;
+   setCouples: bool;
+   setDocState: bool;
+   setStep: bool;
+ };
+type AgencyId = nat;
+type AdminOfferFilter = 
+ record {
+   seller: opt Seller;
+   status: opt OfferStatus;
+ };
+type AccountId = nat;
+service : (registry: principal) -> Commerce
