@@ -79,14 +79,18 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
 
   const r1=ok(await C(p1.key).reserve('k1',dem(1)));ok(await C(p1.key).setProof(r1,1n,'image/jpeg',jpg));ok(await C(p1.key).openClaim(r1,2n,'Reclamation fictive'));
   test('J-1','Journal non plein : le proprietaire lit le dossier et la preuve, chaque lecture laisse une trace',[code(await C(admin).claimReservation(r1)),code(await C(admin).proof(r1))].join(','),'ok,ok');
+  {const e0=ok(await C(admin).status()).events;const L=await C(admin).claims(0n,10n);
+   test('J-1b','Journal non plein : la liste des reclamations est servie au proprietaire, avec une trace',[code(L),L.ok&&L.ok.total,ok(await C(admin).status()).events-e0].join(','),'ok,1,1')}
   let s0=ok(await C(admin).status());let v=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM).version,n=0;
   while(ok(await C(admin).status()).unlogged===0n&&n<400){ok(await C(salesA.key).setPlaces(o1,hM,v,10n));v++;n++}
   const s1=ok(await C(admin).status());
   test('J-2','Le journal est plein : des evenements ne sont plus consignes, et le proprietaire le voit',[s1.events===s1.eventsMax,s1.unlogged>0n].join(','),'true,true');
   test('J-3','Journal plein : la lecture d un dossier de reclamation par le proprietaire est REFUSEE, pas servie sans trace',code(await C(admin).claimReservation(r1)),'unavailable');
   test('J-4','Journal plein : la lecture de la preuve par le proprietaire est refusee aussi',code(await C(admin).proof(r1)),'unavailable');
+  test('J-4b','Journal plein : la LISTE des reclamations est refusee aussi au proprietaire, elle n est pas servie sans trace',code(await C(admin).claims(0n,10n)),'unavailable');
   test('J-5','Le pelerin et le vendeur, qui n ont pas besoin de trace pour leur propre dossier, lisent toujours',[code(await C(p1.key).proof(r1)),code(await C(salesA.key).proof(r1)),code(await C(p1.key).myReservation(r1))].join(','),'ok,ok,ok');
   test('J-6','Aucune trace de lecture n a ete ajoutee apres le refus : le journal n a pas grandi',ok(await C(admin).status()).events,s1.events);
+  test('J-7','Alerte du proprietaire sans place libre au journal : chacun des trois refus est compte dans « unlogged » de status',ok(await C(admin).status()).unlogged-s1.unlogged,3);
  }finally{if(pic)await pic.tearDown();await server.stop();fsJ.rmSync(tmpJ,{recursive:true,force:true})}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

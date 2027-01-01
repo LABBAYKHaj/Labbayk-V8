@@ -809,6 +809,8 @@ persistent actor class Commerce(registry : Principal) {
   public shared ({caller}) func claims(offset : Nat, limit : Nat) : async BookingResult<Page<ClaimBrief>> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let all = Array.filterMap<Reservation, ClaimBrief>(Iter.toArray(Map.values(reservations)), func(r : Reservation) : ?ClaimBrief { switch (r.claim) { case (?c) ?{reservation = r.id; code = r.code; seller = r.seller; at = c.at}; case null null } });
+    // La liste aussi est une lecture du proprietaire qui exige une trace (note du contrat du lot 2) : trace d'abord, sinon refus.
+    if (not logMust(caller, "claims.readByAdmin", 0)) return #err(#unavailable);
     #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
   public shared ({caller}) func claimReservation(reservation : ReservationId) : async BookingResult<Reservation> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
@@ -819,7 +821,7 @@ persistent actor class Commerce(registry : Principal) {
     if (code.size() > 32) return #err(#invalid("code"));
     let ?id = Map.get(codeIndex, Text.compare, code) else return #err(#notFound); let ?r = Map.get(reservations, Nat.compare, id) else return #err(#notFound);
     // Decision du proprietaire (1er janvier 2027, 00 h 26) : visite libre fermee, une personne sans compte ne recoit que l'etat et le nombre de voyageurs.
-    // Sans observation du registre de moins de 60 secondes, la visite est tenue pour fermee.
+    // Sans observation du registre de moins de 60 secondes, la visite est tenue pour fermee. La reponse reduite ne porte pas non plus l'heure de la vente.
     let full : Bool = recognized(caller) or (switch (freshSnap()) { case (?sn) sn.browseOpen; case null false });
-    #ok({code = r.code; status = r.status; travelers = r.travelers.size(); soldAt = r.soldAt; sellerName = if (full) ?r.snapshot.sellerName else null; offerTitle = if (full) ?r.snapshot.offerTitle else null}) };
+    #ok({code = r.code; status = r.status; travelers = r.travelers.size(); soldAt = if (full) r.soldAt else null; sellerName = if (full) ?r.snapshot.sellerName else null; offerTitle = if (full) ?r.snapshot.offerTitle else null}) };
 };

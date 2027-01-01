@@ -138,8 +138,16 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   {const cd=(await res(p1.key,rv)).code;ok(await e.setSetting('public.browse',0n));await settle(21_000);
    const a=ok(await anonyme.verifyReservation(cd)),b=ok(await C(P(99)).verifyReservation(cd));ok(await C(p2.key).hello());const c=ok(await C(p2.key).verifyReservation(cd));
    test('L-38b','Visite libre FERMEE : sans compte, reponse reduite — etat et nombre de voyageurs, ni agence ni offre ; un inscrit reconnu recoit la reponse complete',[Object.keys(a.status)[0],a.travelers,a.sellerName.length,a.offerTitle.length,b.sellerName.length,c.sellerName[0],c.offerTitle[0]].join(' | '),'sold | 3 | 0 | 0 | 0 | Agence Alpha | Visa Essai');
+   test('L-38b2','Reponse reduite d une vente datee : l heure de vente n est rendue ni a l anonyme ni a une identite sans compte ; l inscrit reconnu la recoit',[a.soldAt.length,b.soldAt.length,b.offerTitle.length,Object.keys(b.status)[0],b.travelers,c.soldAt.length].join(' | '),'0 | 0 | 0 | sold | 3 | 1');
    ok(await e.setSetting('public.browse',1n));await settle(21_000);
-   test('L-38c','Visite rouverte : la reponse complete revient pour tous',ok(await anonyme.verifyReservation(cd)).sellerName[0],'Agence Alpha')}
+   {const o=ok(await anonyme.verifyReservation(cd)),i=ok(await C(P(99)).verifyReservation(cd));
+   test('L-38c','Visite rouverte : la reponse complete revient pour tous, heure de vente comprise',[o.sellerName[0],o.soldAt.length,i.sellerName[0],i.soldAt.length].join(' | '),'Agence Alpha | 1 | Agence Alpha | 1')}
+   // Observation du registre expiree (registre arrete plus de 60 secondes) : la visite est tenue pour fermee, meme si elle etait ouverte.
+   await pic.stopCanister({canisterId:reg,sender:owner});await settle(61_000);
+   {const o=await anonyme.verifyReservation(cd),i=await C(P(99)).verifyReservation(cd);
+   test('L-38d','Observation du registre expiree : anonyme et identite sans compte recoivent la reponse reduite, sans agence, offre ni heure de vente',[o,i].map(x=>x.ok?[Object.keys(x.ok.status)[0],x.ok.travelers,x.ok.sellerName.length,x.ok.offerTitle.length,x.ok.soldAt.length].join(' '):code(x)).join(' | '),'sold 3 0 0 0 | sold 3 0 0 0')}
+   await pic.startCanister({canisterId:reg,sender:owner});await settle(21_000);
+   test('L-38e','Registre revenu : la reponse complete revient',ok(await anonyme.verifyReservation(cd)).soldAt.length,1)}
   // ----- Reclamation : ouverte par le pelerin ; le proprietaire ne lit que les dossiers ouverts -----
   const cv=(await res(p1.key,rv)).version;
   test('L-39','Sans reclamation : le proprietaire ne lit ni la reservation ni la preuve ; la liste des reclamations est vide',[code(await C(admin).claimReservation(r1)),code(await C(admin).proof(r1)),ok(await C(admin).claims(0n,10n)).total].join(','),'forbidden,forbidden,0');
@@ -149,6 +157,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    test('L-39c2','Le vendeur voit qu une reclamation existe et sa date, PAS son texte ; le pelerin relit son texte',[vu.claim.length,vu.claim[0].at>0n,JSON.stringify(vu.claim[0].text),(await res(p1.key,r1)).claim[0].text].join(' | '),'1 | true | "" | Remboursement non recu (fictif)')}
   {const L=ok(await C(admin).claims(0n,10n));const R1=await C(admin).claimReservation(r1);
    test('L-39d','Le proprietaire voit le dossier, lit cette reservation avec son contact et sa preuve',[L.total,L.items[0].reservation===r1,code(R1),R1.ok&&R1.ok.contact,R1.ok&&R1.ok.claim[0].text,code(await C(admin).proof(r1))].join(' | '),'1 | true | ok | +236 70 00 00 02 | Remboursement non recu (fictif) | ok')}
+  {const ev=async()=>ok(await C(admin).status()).events;const e0=await ev();ok(await C(admin).claims(0n,10n));const e1=await ev();ok(await C(admin).claimReservation(r1));const e2=await ev();ok(await C(admin).proof(r1));const e3=await ev();
+   const refus=[code(await C(chiefA.key).claims(0n,10n)),code(await C(admin).claimReservation(rv))];
+   test('L-39g','Chaque lecture du proprietaire laisse exactement une trace : la liste des reclamations, le dossier, la preuve ; une lecture refusee n en laisse aucune',[e1-e0,e2-e1,e3-e2,refus.join('+'),(await ev())-e3].join(' | '),'1 | 1 | 1 | forbidden+forbidden | 0')}
   test('L-39e','Il ne lit toujours pas une AUTRE reservation, sans reclamation ; un chef d agence ne lit aucun dossier',[code(await C(admin).claimReservation(rv)),code(await C(admin).proof(rv)),code(await C(chiefA.key).claimReservation(r1)),code(await C(chiefA.key).claims(0n,10n))].join(','),'forbidden,forbidden,forbidden,forbidden');
   test('L-39f','La reservation sans reclamation n a pas change',(await res(p1.key,rv)).version,cv);
   // ----- Hotels de l'option modifies par le vendeur : on ne debite et on ne rend que les hotels du bon -----
@@ -169,7 +180,21 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    // Cas demande par ChatGPT : vente sur A, A retire, A remis et regle a neuf par le vendeur, PUIS annulation.
    const x3=ok(await C(p2.key).reserve('c3',await d(1)));ok(await C(salesA.key).markSold(x3,1n,0n));const apresVente=await line(hM);await swap(hLibre);await swap(hM);const regle=await line(hM);
    const an=code(await C(salesA.key).cancelReservation(x3,2n,'fictif'));const vuV=ok(await C(salesA.key).sellerReservations(sA,{status:[{cancelled:null}],offer:[o2]},0n,50n)).items.find(z=>z.id===x3);
-   test('L-50','Hotel retire puis remis et regle a neuf AVANT l annulation : le nombre regle par le vendeur ne bouge pas ; signal « places a verifier » vu du vendeur',[apresVente,regle,an,await line(hM),vuV.placesCheckAt.length].join(','),'8,9,ok,9,1')}
+   test('L-50','Hotel retire puis remis et regle a neuf AVANT l annulation : le nombre regle par le vendeur ne bouge pas ; signal « places a verifier » vu du vendeur',[apresVente,regle,an,await line(hM),vuV.placesCheckAt.length].join(','),'8,9,ok,9,1');
+   // Paire mixte, demandee par ChatGPT : vente de 1 sur A et B ; A retire puis remis et regle a 9 ; B reste cite en continu ; annulation.
+   const offP={kind:{omra:null},rubric:{lodging:null},tier:[],title:'Sejour Paire Mixte',about:'fictif',departure:[],return:[],depositXaf:[],options:[opt('Deux hotels',[hM,hD],[prix(null,250_000n)])]};
+   const o3=ok(await C(salesA.key).createOffer(sA,'mixte',offP));ok(await C(salesA.key).setPlaces(o3,hM,1n,5n));ok(await C(salesA.key).setPlaces(o3,hD,1n,5n));ok(await C(salesA.key).publishOffer(o3,1n));await settle(21_000);
+   const of3=async()=>mine(chiefA.key,sA,o3);const l3=async()=>{const O=await of3();return [hM,hD].map(h=>{const l=O.places.find(x=>x.hotel===h);return l?l.places:'absent'}).join('/')};
+   const x4=ok(await C(p2.key).reserve('m1',{offer:o3,option:1n,offerVersion:(await of3()).version,beds:[],travelers:trav(1),couples:0,contact:'+236 70 00 00 05',note:''}));
+   ok(await C(salesA.key).markSold(x4,1n,0n));const vendu=await l3();
+   ok(await C(salesA.key).updateOffer(o3,(await of3()).version,{...offP,options:[opt('Deux hotels',[hD],[prix(null,250_000n)],1n)]}));const sansA=await l3();
+   ok(await C(salesA.key).updateOffer(o3,(await of3()).version,{...offP,options:[opt('Deux hotels',[hM,hD],[prix(null,250_000n)],1n)]}));const remis=await l3();
+   ok(await C(salesA.key).setPlaces(o3,hM,(await of3()).places.find(x=>x.hotel===hM).version,9n));const regle3=await l3();
+   const an4=code(await C(p2.key).cancelReservation(x4,2n,'fictif'));const apres4=await l3();
+   const vu4=ok(await C(salesA.key).sellerReservations(sA,{status:[{cancelled:null}],offer:[o3]},0n,50n)).items.find(z=>z.id===x4);
+   const encore=[code(await C(salesA.key).cancelReservation(x4,3n,'encore')),code(await C(p2.key).cancelReservation(x4,3n,'encore'))].join('+');
+   test('L-51','Paire mixte : A retire puis remis et regle a 9, B cite en continu, puis annulation — A reste a 9, B recupere exactement une place, signal « places a verifier » vu du vendeur',[vendu,sansA,remis,regle3,an4,apres4,vu4.placesCheckAt.length].join(' | '),'4/4 | absent/4 | 0/4 | 9/4 | ok | 9/5 | 1');
+   test('L-52','Paire mixte : un second essai d annulation est refuse et ne change aucun compteur',[encore,await l3()].join(' | '),'invalid+invalid | 9/5')}
   // ----- Cle retiree du compte, registre arrete, mise a jour -----
   ok(await R(pq.key).issueDeviceCode().then(async c=>{ok(await R(P(101+100)).redeem(ok(c).code));return R(P(201)).removeKey(pq.key)}));
   test('L-40','Appareil retire du compte au registre : il ne lit plus les reservations ; le nouvel appareil les retrouve',[code(await C(pq.key).myReservations(0n,10n)),ok(await C(P(201)).myReservations(0n,10n)).total].join(','),'forbidden,5');

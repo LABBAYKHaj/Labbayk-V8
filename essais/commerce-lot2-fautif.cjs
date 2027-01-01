@@ -12,6 +12,8 @@ const FAUTES=[
  [E,'une vente annulee recreditee sur une ligne remise a neuf par le vendeur','if (genOf(o.id, d.0) == d.1 and Array.any(','if (Array.any(',['L-50']],
  [E,'le texte de la reclamation rendu au vendeur','({r with claim = ?{at = c.at; text = ""}})','r',['L-39c2']],
  [E,'la verification complete servie a un inconnu quand la visite est fermee','let full : Bool = recognized(caller) or (switch (freshSnap()) { case (?sn) sn.browseOpen; case null false });','let full : Bool = true;',['L-38b']],
+ [E,'l heure de vente rendue dans la verification reduite','soldAt = if (full) r.soldAt else null;','soldAt = r.soldAt;',['L-38b2','L-38d']],
+ [E,'la liste des reclamations lue par le proprietaire sans laisser de trace','if (not logMust(caller, "claims.readByAdmin", 0)) return #err(#unavailable);','',['L-39g']],
  [E,'le signal de place double a chaque repetition','if (r.placeAlertAt == null) { ignore putRes(','if (true) { ignore putRes(',['L-23b']],
  [E,'une demande acceptee sur une offre modifiee depuis l affichage','if (o.version != input.offerVersion) return #err(#stale);','',['L-29b']],
  [E,'le proprietaire lit une reservation sans reclamation','let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.claim == null) return #err(#forbidden);\n    if (not logMust(caller, "reservation.readByAdmin", reservation))','let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);\n    if (not logMust(caller, "reservation.readByAdmin", reservation))',['L-39']],
@@ -38,6 +40,7 @@ const FAUTES=[
  [W,'« Vendu » qui retire les places hotel par hotel et s arrete au premier manque','if (not enough(o, hs, n)) {','if (not enough(o, [hs[0]], n)) {',['W-5']],
  [JL,'le dossier de reclamation servi au proprietaire sans trace quand le journal est plein','if (not logMust(caller, "reservation.readByAdmin", reservation)) return #err(#unavailable); #ok(r) };','ignore logMust(caller, "reservation.readByAdmin", reservation); #ok(r) };',['J-3']],
  [JL,'la preuve servie au proprietaire sans trace quand le journal est plein','if (not logMust(caller, "proof.readByAdmin", reservation)) return #err(#unavailable) }','ignore logMust(caller, "proof.readByAdmin", reservation) }',['J-4']],
+ [JL,'la liste des reclamations servie au proprietaire sans trace quand le journal est plein','if (not logMust(caller, "claims.readByAdmin", 0)) return #err(#unavailable);','ignore logMust(caller, "claims.readByAdmin", 0);',['J-4b']],
 ];
 // Les copies fautives sont compilees en parallele ; les suites sont rejouees l'une apres l'autre (un seul serveur PocketIC a la fois).
 // Une suite peut aussi s'arreter sur une preparation impossible (code 2) : la faute est detectee si les controles attendus sont tombes avant.
