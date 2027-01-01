@@ -1,0 +1,11 @@
+# LABBAYK V8 — reseau d'essai : service Commerce, lots 1 et 2 de la tranche 2. UN canister, a CREER une seule fois,
+# sur le sous-reseau du registre, avec les memes controleurs que lui. L'argument est le registre d'essai :
+# Commerce ne connait aucun autre registre, et il ne sert rien tant que le proprietaire ne l'a pas enregistre (setService).
+canisters:
+  - name: commerce
+    build:
+      steps:
+        - type: pre-built
+          path: wasm/Commerce-lots-1-2.wasm
+          sha256: d3dde551978fcf6b6f34caadc4d5a361e70cee3ce80d48766b4d236371ab40d1
+    init_args: '(principal "ewgf4-nqaaa-aaaau-ahnba-cai")'
