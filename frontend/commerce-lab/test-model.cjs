@@ -358,4 +358,72 @@ test("Une échéance absente, plus courte ou trop éloignée ne prolonge aucun d
  assert.equal(read("reply(60000,120000);canReview()"),false);
  assert.equal(read("reply(60000,120000);refreshSession()"),false);
 });
+
+// Les droits doivent encore être valides quand un écran déjà ouvert redevient visible.
+// Horloge, DOM, identité et données fictives propres à chaque scénario.
+function viewContext(actor,tab){
+ let ms=0,timer=null;
+ const elements=new Map();
+ const document={
+  getElementById(id){
+   if(!elements.has(id))elements.set(id,{innerHTML:"",textContent:"",showModal(){this.open=true},close(){this.open=false}});
+   return elements.get(id);
+  },
+  addEventListener(type,fn){if(type==="visibilitychange")this.visibility=fn}
+ };
+ const ctx=vm.createContext({document,console,performance:{timeOrigin:0,now:()=>ms},
+  setTimeout(fn,delay){timer={fn,delay};return 1},clearTimeout(){timer=null}});
+ const read=source=>vm.runInContext(source,ctx);
+ read(script);
+ read(`role=${JSON.stringify(actor)};page=${JSON.stringify(tab)};
+  const sample={code:"LBK-FICTIF",status:"reserved",version:1,seller:1,account:1n,
+    travelers:[{name:"Fictif"}],totalXaf:100,createdAt:"2027-01-01",hotelNames:[],
+    sellerName:"Fictif",offerTitle:"Titre fictif",claim:{text:"Fictif",at:"2027-01-01"},proof:"photo-fictive"};
+  bookingLab.rows.push(sample);render()`);
+ return {read,resume(){read("document.hidden=true;document.visibility()");ms+=61000;read("document.hidden=false;document.visibility()")},
+  fire(){assert.ok(timer);const {fn,delay}=timer;timer=null;ms+=delay;fn();return delay}};
+}
+test("Au retour, un autre compte ne voit ni l’ancien dossier ni la liste",()=>{
+ const {read,resume}=viewContext("member","bookings");
+ read('showDetails(sample)');
+ assert.match(read('$("dialogBody").innerHTML'),/LBK-FICTIF/);
+ assert.match(read('$("view").innerHTML'),/LBK-FICTIF/);
+ read('helloReply=()=>({ok:{account:[2n],admin:false,validUntil:nowNs()+60000000000n}})');
+ resume();
+ assert.equal(read('$("dialogBody").innerHTML'),"");
+ assert.doesNotMatch(read('$("view").innerHTML'),/LBK-FICTIF/);
+ assert.match(read('$("view").innerHTML'),/Accès indisponible/);
+});
+test("À échéance, une preuve ouverte disparaît sans nouvelle lecture journalisée",()=>{
+ const {read,fire}=viewContext("admin","claims");
+ read('reviewClaim(sample.code,true)');
+ assert.match(read('$("dialogBody").innerHTML'),/photo-fictive/);
+ assert.equal(read("bookingLab.audit.length"),2);
+ read('helloReply=()=>({err:variant("registry")})');
+ assert.equal(fire(),60000);
+ assert.equal(read('$("dialog").open'),false);
+ assert.equal(read('$("dialogBody").innerHTML'),"");
+ assert.doesNotMatch(read('$("view").innerHTML'),/LBK-FICTIF/);
+ assert.equal(read("bookingLab.audit.length"),2);
+});
+test("Retour autorisé sans nouvelle trace, puis perte du droit à l’échéance courte",()=>{
+ const {read,resume,fire}=viewContext("admin","claims");
+ read('reviewClaim(sample.code,true);helloReply=()=>({ok:{account:[],admin:true,validUntil:nowNs()+5000000000n}})');
+ resume();
+ assert.match(read('$("dialogBody").innerHTML'),/photo-fictive/);
+ read('helloReply=()=>({ok:{account:[1n],admin:false,validUntil:nowNs()+60000000000n}})');
+ assert.equal(fire(),5000);
+ assert.equal(read('$("dialogBody").innerHTML'),"");
+ assert.equal(read("bookingLab.audit.length"),2);
+});
+test("Le formulaire du catalogue survit au renouvellement valide, pas au refus",()=>{
+ const {read,resume}=viewContext("member","catalog");
+ read('dialog("Réserver","Tarif fictif")');
+ resume();
+ assert.equal(read('$("dialogBody").innerHTML'),"Tarif fictif");
+ read('model.settings.registryFresh=false');
+ resume();
+ assert.equal(read('$("dialogBody").innerHTML'),"");
+ assert.doesNotMatch(read('$("view").innerHTML'),/FCFA/);
+});
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');

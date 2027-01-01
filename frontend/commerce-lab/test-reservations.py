@@ -169,7 +169,16 @@ with sync_playwright() as driver:
     check("Trace distincte pour la preuve sans contenu privé dans le journal",
           get("#dialogBody img").count()==1 and js("""bookingLab.audit.at(-1).kind==='Preuve consultée'&&
                !/PRIVE-X|000-FAUX|data:image|REF-ESSAI/.test(JSON.stringify(bookingLab.audit))"""))
-    click("Fermer")
+    traces=js("bookingLab.audit.length")
+    js("document.dispatchEvent(new Event('visibilitychange'))")
+    check("Droit reconfirmé sans recharger la preuve ni débiter le journal",
+          get("#dialogBody img").count()==1 and js("bookingLab.audit.length")==traces)
+    js("""helloReply=()=>({err:variant("registry")});
+          document.dispatchEvent(new Event('visibilitychange'))""")
+    check("Au retour sans droit vérifiable, preuve et liste fermées sans clic",
+          not get("dialog[open]").count() and not get("#dialogBody img").count()
+          and not get("[data-book=review]").count() and js("bookingLab.audit.length")==traces)
+    js("helloReply=window.normalHello;render()")
     click("Consulter la réclamation")
     traces=js("bookingLab.audit.length")
     js("helloReply=()=>({ok:{account:[],admin:true,browseOpen:true,validUntil:nowNs()}})")

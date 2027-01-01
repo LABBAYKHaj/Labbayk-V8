@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-eTv9hf6dIqnMowpNc505YteC2qK13ODmZNoY8MWHtFk='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-jD4DvlChsCEy4FqTXwFxP2hG0HGjIv5TaSlw6F3sV6o='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -73,7 +73,7 @@ function dialog(title,html){$("dialogTitle").textContent=title;$("dialogBody").i
 function closeDialog(){$("dialog").close();$("dialogBody").innerHTML=""}
 $("dialog").oncancel=()=>{$("dialogBody").innerHTML=""};
 function tabs(){const allowed=role==="admin"?[["catalog","Catalogue"],["admin","Contrôle"],["claims","Réclamations"],["settings","Réglages"]]:sellerId()?[["catalog","Catalogue"],["offers","Mes offres"],["hotels","Mes hôtels"]]:[["catalog","Catalogue"]];if(role==="member"||sellerId())allowed.push(["bookings",role==="member"?"Mes réservations":"Réservations"]);allowed.push(["verify","Vérifier"]);if(role!=="visitor"||model.settings.assistant)allowed.push(["help","Assistance IA"]);$("nav").innerHTML=allowed.map(([key,label])=>btn(label,"tab",key,key===page?"active":"")).join("")}
-let lastCatalog="",replacingView=false;
+let lastCatalog="",replacingView=false,privateView=null;
 function replaceView(html){
  // Un champ de recherche actif peut déclencher « change » pendant son retrait.
  // Ce changement de DOM ne doit jamais déclencher une deuxième lecture.
@@ -82,6 +82,7 @@ function replaceView(html){
 }
 function render(){
  stopRefresh();
+ privateView=null;
  tabs();
  lastCatalog=page==="catalog"?catalog():"";
  const view=page==="claims"&&role==="admin"?claimList():page==="bookings"?bookingInbox():page==="verify"?verifyPage():page==="catalog"?lastCatalog:page==="help"?help():page==="offers"?offers():page==="hotels"?hotels():page==="admin"?admin():settings();
@@ -89,13 +90,16 @@ function render(){
 }
 function renewCatalog(){
  if(page!=="catalog"||role==="visitor")return;
+ const previous=session;
  session=null;
  const view=catalog();
+ if(!session||session.account!==previous?.account)closeDialog();
  // Une simple reconfirmation de l'identité préserve la saisie et les détails ouverts.
  if(view!==lastCatalog){lastCatalog=view;replaceView(view)}
 }
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden)stopRefresh();
+ else if(privateView)renewPrivate(privateView);
  else renewCatalog();
 });
 function tag(s,cls=""){return '<span class="tag '+cls+'">'+esc(s)+'</span>'}
@@ -132,7 +136,7 @@ function stopRefresh(){
 function freshHello(){
  const limit=nowNs()+60000000000n;
  const info=helloReply()?.ok;
- if(typeof info?.validUntil!=="bigint")return null;
+ if(typeof info?.validUntil!=="bigint"||!Array.isArray(info.account))return null;
  const validUntil=info.validUntil<limit?info.validUntil:limit;
  return validUntil>nowNs()?{...info,validUntil}:null;
 }
@@ -140,8 +144,31 @@ function refreshSession(){
  session=null;
  const info=freshHello();
  if(!info||(!info.account.length&&!info.admin))return false;
- session={actor:role,until:info.validUntil};
+ session={actor:role,account:info.account[0],until:info.validUntil};
  return true;
+}
+// Vérifier le droit sans relire le dossier, la liste ni la photo.
+function watchPrivate(info){
+ stopRefresh();
+ const current=privateView={actor:role,tab:page,account:info.account[0]};
+ if(!document.hidden&&typeof setTimeout==="function"){
+  const delay=Math.max(1,Math.ceil(Number(info.validUntil-nowNs())/1e6));
+  wakeup=setTimeout(()=>renewPrivate(current),delay);
+ }
+}
+function renewPrivate(current){
+ if(privateView!==current||page!==current.tab||role!==current.actor||document.hidden)return;
+ const info=model.settings.registryFresh?freshHello():null;
+ if(info&&(role==="admin"?info.admin===true:info.account[0]===current.account)){
+  watchPrivate(info);
+  return;
+ }
+ stopRefresh();
+ privateView=null;
+ session=null;
+ closeDialog();
+ say("");
+ replaceView(auditAlert()+pageHeading(page==="claims"?"Réclamations":"Réservations","Accès indisponible."));
 }
 function scheduleRefresh(){
  stopRefresh();
@@ -520,13 +547,17 @@ function recordRead(kind,subject){
 function auditAlert(){
  return role==="admin"&&bookingLab.alert?`<p class="error" role="alert">Journal plein · Une action nécessitant une trace a été refusée.</p>`:"";
 }
-function canReview(){
- return role==="admin"&&model.settings.registryFresh&&freshHello()?.admin===true;
+function reviewIdentity(){
+ const info=role==="admin"&&model.settings.registryFresh?freshHello():null;
+ return info?.admin===true?info:null;
 }
+function canReview(){return reviewIdentity()!==null}
 function claimList(){
  const heading=pageHeading("Réclamations","Seuls les dossiers ouverts par un pèlerin sont consultables. Chaque consultation est journalisée.");
- if(!canReview())return heading+'<p class="empty">Accès indisponible.</p>';
+ const info=reviewIdentity();
+ if(!info)return heading+'<p class="empty">Accès indisponible.</p>';
  if(!recordRead("Liste des réclamations",null))return heading+'<p class="note">Liste indisponible. Aucune donnée affichée.</p>';
+ watchPrivate(info);
  const briefs=bookingLab.rows.filter(b=>b.claim).map(b=>({code:b.code,at:b.claim.at,seller:b.seller}));
  return heading+`<div class="grid">${briefs.length?briefs.map(c=>`<article class="card ticket">
   <div class="row">${tag("Ouverte","warn")}<small>${bookingDate(c.at)}</small></div>
@@ -650,8 +681,10 @@ function ticketCard(b){
 function bookingInbox(){
  const member=role==="member",seller=agency(sellerId());
  if(!model.settings.registryFresh||(!member&&!seller?.active))return pageHeading("Réservations","Accès indisponible.");
- const account=member?memberAccount():null;
+ const info=member?freshHello():null;
+ const account=info?.account[0];
  if(member&&account==null)return pageHeading("Réservations","Accès indisponible.");
+ if(member)watchPrivate(info);
  const all=bookingLab.rows.filter(member?b=>b.account===account:mayRead),options=new Map(all.map(b=>[b.offer,b.offerTitle]));
  const rows=all.filter(b=>(!inboxStatus||b.status===inboxStatus)&&(!inboxOffer||b.offer===+inboxOffer));
  const label=member?"Mes réservations":"Réservations";
