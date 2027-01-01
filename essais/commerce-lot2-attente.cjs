@@ -131,6 +131,20 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
     ok(await A.setProvider(1n,0n,'Prestataire Factice',[{visa:null}],true));const sP={provider:1n},f={status:[],offer:[]};
     const [s1,cs1]=await tardif('holdNextAccount',[chef,'sellerReservations',[sP,f,0n,10n]],61_000);
     test('W-30','Prestataire, compte lu il y a 61 secondes : la liste de ses demandes n est pas rendue (registry) ; a temps, elle l est',[code(s1),cs1,code(await k.sellerReservations(sP,f,0n,10n))].join(','),'registry,ok,ok') }
+  // ----- 9. hello() : meme regle (contre-lecture de ChatGPT du 1er janvier, 06 h 45 UTC, point 3). Une reponse du registre arrivee 60 secondes
+  // ou plus apres le depart n'est ni retenue ni rendue ; une reponse lente ne remplace jamais une reconnaissance plus recente du meme appelant. -----
+  { const anonyme=C(Principal.anonymous());
+    const pas=async ms=>{for(let r=ms;r>0;r-=20_000){await pic.advanceTime(Math.min(r,20_000));for(let i=0;i<6;i++)await pic.tick()}};
+    const retenu=async p=>{await F.holdNextAccount();const fin=await envoi(p,'hello',[]);let n=0;
+     do{if(++n>50)throw new Error('hello n a jamais atteint le registre');await pic.tick()}while(!(await F.isHolding()));return fin};
+    const p1=await pelerin();const f1=await retenu(p1);await pas(61_000);const c1=code(await anonyme.publicOffer(o1));await F.release();
+    test('W-31','hello : le registre repond 61 secondes apres le depart, le catalogue est encore frais — refuse (registry), pas de reponse deja echue',[code(await f1()),c1].join(','),'registry,ok');
+    const p2=await pelerin();const f2=await retenu(p2);await pas(55_000);await F.release();const t2=await f2();const m2=await C(p2).hello();await pas(6_000);const n2=await C(p2).hello();
+    test('W-32','Temoin : a 55 secondes la reponse est acceptee et retenue jusqu a son echeance (meme echeance relue aussitot, nouvelle echeance 6 secondes plus tard)',[code(t2),m2.ok.validUntil===t2.ok.validUntil,n2.ok.validUntil>t2.ok.validUntil].join(','),'ok,true,true');
+    const p3=await pelerin();const f3=await retenu(p3);await pas(40_000);const b3=await C(p3).hello();await pas(21_000);const c3=code(await anonyme.publicOffer(o1));await F.release();const a3=await f3();const r3=await C(p3).hello();
+    test('W-33','Retour tardif (61 s) apres une reconnaissance plus recente du meme appelant : refuse (registry), et la reconnaissance recente n est pas ecrasee (meme echeance relue)',[code(a3),c3,code(b3),r3.ok.validUntil===b3.ok.validUntil].join(','),'registry,ok,ok,true');
+    const p4=await pelerin();const f4=await retenu(p4);await pas(20_000);const b4=await C(p4).hello();await F.release();const a4=await f4();const r4=await C(p4).hello();
+    test('W-34','Retour a temps (20 s) mais plus ancien qu une reconnaissance deja retenue : il est rendu avec sa propre echeance, plus courte, sans remplacer la plus recente',[code(a4),a4.ok.validUntil<b4.ok.validUntil,r4.ok.validUntil===b4.ok.validUntil].join(','),'ok,true,true') }
   console.log(`\nTOTAL ${pass+fail} — reussis ${pass}, echecs ${fail}`);process.exitCode=fail?1:0;
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exit(1)});

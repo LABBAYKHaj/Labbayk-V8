@@ -61,6 +61,9 @@ const FAUTES=[
  [W,'une lecture du prestataire servie sur un compte lu depuis plus de 60 secondes','let ra = await reg.accountOf(caller); if (late(t0)) { registryFailures += 1; return ?#registry };','let ra = await reg.accountOf(caller);',['W-30']],
  [W,'aucune limite de fraicheur sur les autorisations individuelles','func late(t0 : Time) : Bool { Time.now() - t0 >= FRESH_NS };','func late(t0 : Time) : Bool { false and Time.now() - t0 >= FRESH_NS };',['W-22','W-26','W-27','W-29','W-30']],
  [W,'une limite de fraicheur de 60 secondes non stricte, portee a 120','func late(t0 : Time) : Bool { Time.now() - t0 >= FRESH_NS };','func late(t0 : Time) : Bool { Time.now() - t0 >= 2 * FRESH_NS };',['W-22']],
+ // ----- Contre-lecture de ChatGPT du 1er janvier 2027, 06 h 45 UTC, point 3 : hello() -----
+ [W,'hello qui retient et rend une reponse du registre arrivee apres 60 secondes','      if (late(now)) return #err(#registry);   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue\n','',['W-31','W-33']],
+ [W,'hello dont une reponse lente remplace une reconnaissance plus recente','case (?cur) cur.until > k.until; case null false };','case (?cur) false and cur.until > k.until; case null false };',['W-34']],
  [JL,'une methode du service qui rend l auteur d une vente',['#updateOffer : Any}})','  // ----- Vendeur -----\n'],['#updateOffer : Any; #auteurVente : Any}})','  public query func auteurVente(id : Nat) : async ?Principal { actsOf(id).soldBy };\n  // ----- Vendeur -----\n'],['J-13c']],
 ];
 // Chaque ouvrier compile une copie fautive puis rejoue aussitot sa suite, avec son propre serveur PocketIC et ses propres dossiers

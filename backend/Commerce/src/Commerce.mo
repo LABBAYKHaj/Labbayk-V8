@@ -685,11 +685,15 @@ persistent actor class Commerce(registry : Principal) {
     try {
       let fa = reg.accountOf(caller); let fb = reg.isAdmin(caller); let fs = reg.settings();
       let ra = await fa; let rb = await fb; let ss = await fs;
+      if (late(now)) return #err(#registry);   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue
       let account : ?AccountId = switch ra { case (#ok a) a; case (#err e) return #err(mapErr(e)) };
       let admin : Bool = switch rb { case (#ok b) b; case (#err e) return #err(mapErr(e)) };
       let k : Known = {account; admin; browseOpen = flag(ss, "public.browse"); until = now + FRESH_NS};   // compte depuis le depart de l'appel
       // Seul un appelant reconnu (compte ou proprietaire) est retenu : des cles sans compte ne peuvent pas remplir la table.
-      if (account != null or admin) { if (Map.size(known) < KNOWN_MAX or Map.containsKey(known, Principal.compare, caller)) Map.add(known, Principal.compare, caller, k) };
+      // Une reponse lente ne remplace jamais une reconnaissance plus recente du meme appelant (appel parti plus tard, revenu plus tot).
+      let newer = switch (Map.get(known, Principal.compare, caller)) { case (?cur) cur.until > k.until; case null false };
+      if (not newer) {
+      if (account != null or admin) { if (Map.size(known) < KNOWN_MAX or Map.containsKey(known, Principal.compare, caller)) Map.add(known, Principal.compare, caller, k) } };
       #ok({account; admin; browseOpen = k.browseOpen; validUntil = k.until})
     } catch (_) { #err(#registry) } };
   // ======================= Lectures publiques rapides =======================

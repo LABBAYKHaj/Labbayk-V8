@@ -57,7 +57,9 @@ Technique seulement. **Contrat gelé inchangé** (`53bc0ef0…`, 46 méthodes). 
 
 **Précision sur R5.** Les 18 710 octets sont la plus grande demande **testée** (50 voyageurs, noms de 80 signes de 4 octets, contact de 40, note de 500, clé de 64, type de chambre absent, petits numéros), pas un maximum démontré : les trois nombres de la demande (offre, option, version) ont une longueur variable, un octet de plus par tranche de 7 bits, et le type de chambre présent ajoute un octet. La marge de 562 octets sous la borne de 19 272 couvre ces variations pour tout numéro réel.
 
-**Limites de preuve de R13.** Le retard est simulé en retenant la réponse du registre factice ; un tirage du numéro lent ne peut pas être simulé sous PocketIC, c'est donc le même contrôle, placé après le tirage, qui est éprouvé par la retenue de `accountOf`. Le refus sans tirage d'une clé sans compte est conservé (L-54, inchangé). `hello()` n'est pas modifiée : elle date déjà son résultat depuis le départ de l'appel.
+**Limites de preuve de R13.** Le retard est simulé en retenant la réponse du registre factice ; un tirage du numéro lent ne peut pas être simulé sous PocketIC, c'est donc le même contrôle, placé après le tirage, qui est éprouvé par la retenue de `accountOf`. Le refus sans tirage d'une clé sans compte est conservé (L-54, inchangé). `hello()` : voir ci-dessous.
+
+**Complément du 1er janvier, 08 h 08 : `hello()` (réserve faible de ChatGPT, contre-lecture de 06 h 45 UTC, lue puis prouvée).** `hello()` datait bien son résultat depuis le départ, mais ne regardait pas l'heure au retour du registre : une réponse arrivée après 60 secondes était rendue `ok` avec une échéance déjà passée, et inscrite dans la table des appelants reconnus, où elle pouvait remplacer une reconnaissance plus récente du même appelant. Aucune lecture sensible n'en dépendait (une entrée échue n'ouvre rien). Correction : après la dernière attente, une réponse arrivée 60 secondes ou plus après le départ donne `registry`, sans rien retenir ; et une réponse plus ancienne ne remplace jamais une reconnaissance plus récente. Contrôles W-31 à W-34 (W-31, W-33 et W-34 échouent sur `771f08e`) ; 2 fautes rejouées. Module : `8ce576f5…`. Contrat gelé inchangé. Limite : un appelant que le registre ne reconnaît plus n'est pas inscrit dans la table ; une réponse plus ancienne et favorable, revenue après ce refus, peut donc encore être retenue, au plus jusqu'à 60 secondes après son propre départ, ce qui est la limite d'A1.
 
 **Le seuil de 20 000 lectures (R8)** reste une hypothèse, sans renouvellement avant l'archivage, et n'est pas validé par le propriétaire.
 
@@ -102,7 +104,7 @@ U-2, U-3 et U-5 sont étendus depuis le 1er janvier, 04 h 08 : numéros, version
 État au 1er janvier 2027, 06 h 08, heure de Bangui.
 
 1. Revue croisée de ChatGPT : faite (02 h 41 UTC), contre-lecture à 04 h 43 UTC. **Avis encore réservé** à cette date.
-2. **Corrigés, à contre-vérifier par ChatGPT** : R5, R7, R8, partie interne de R2, R13.
+2. **Corrigés, à contre-vérifier par ChatGPT** : R5, R7, R8, partie interne de R2, R13 (levé par ChatGPT à 06 h 45 UTC pour W-22 à W-30), `hello()` (W-31 à W-34).
 3. **En attente d'une décision du propriétaire** (règles visibles ; leurs valeurs seront des réglages) : R1 (nombre de demandes créées par personne et par jour), partie visible de R2 (nombre d'appuis « J'ai payé » et de changements de photo par réservation ; vente refusée ou non quand sa trace est impossible), R3 (part de stockage des preuves par compte), R4 (preuve figée à « Vendu »), R6 (retour de places plafonné : touche à A12). Rien n'est codé pour ces cinq points.
 4. Après ces décisions : correction, chaque correction avec son essai qui échoue sur l'ancien code, puis revue refaite. Un constat moyen non corrigé à la clôture est porté au bilan comme réserve, sur décision du propriétaire.
 5. R9 à R12 : information.
