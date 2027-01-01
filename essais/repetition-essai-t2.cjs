@@ -113,25 +113,26 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const verif=async a=>(x=>'ok' in x?[Object.keys(x.ok.status)[0],x.ok.travelers,x.ok.soldAt.length,x.ok.sellerName.length,x.ok.offerTitle.length].join('/'):code(x))(await a.verifyReservation(code2));
   const nouvelHotel=(a,s,key)=>a.createHotel(s,key,hot('Hotel Essai '+key,'makkah',21_419_000n,39_826_206n));
   // ----- 8. Retrait d'un droit au registre : l'agence Alpha est suspendue, le temoin Beta reste actif -----
+  const versionO1=(await offre()).version;
   const avant13=[await catalogue(),code(await k.sellerOffers(sA,0n,10n)),code(await nouvelHotel(k,sA,'a1'))].join(',');
-  ok(await E.setHold(A,true,ok(await E.agency(A)).version));
-  const aussitot13=[code(await nouvelHotel(k,sA,'a2')),code(await k.sellerOffers(sA,0n,10n))].join(',');
-  await settle(60_000);
-  test('E-13','Agence Alpha suspendue au registre, agence temoin Beta active. Avant : catalogue = les deux offres, lecture et ecriture d Alpha acceptees. Aussitot la suspension : ecriture et lecture d Alpha refusees. A 60 secondes : le catalogue ne porte plus que l offre temoin, Alpha reste refusee, Beta ecrit toujours',
-   [avant13,aussitot13,await catalogue(),code(await nouvelHotel(k,sA,'a3')),code(await nouvelHotel(kb,sB,'b1'))].join(' | '),'Sejour Essai+Sejour Temoin,ok,ok | suspended,suspended | Sejour Temoin | suspended | ok');
+  ok(await E.setHold(A,true,ok(await E.agency(A)).version));const t13=Number(await pic.getTime());
+  const aussitot13=[code(await nouvelHotel(k,sA,'a2')),code(await k.sellerOffers(sA,0n,10n)),code(await k.sellerOffersBrief(sA,0n,10n))].join(',');
+  await settle(60_000);const ecoule13=Number(await pic.getTime())-t13;
+  test('E-13','Agence Alpha suspendue au registre, agence temoin Beta active. Avant : catalogue = les deux offres ; sellerOffers et createHotel d Alpha acceptes. Aussitot la suspension : createHotel et sellerOffers d Alpha refuses (suspended) ; la lecture de surete sellerOffersBrief reste acceptee. Constat apres une avance simulee de 60 s (temps ecoule depuis la suspension : '+ecoule13+' ms) : le catalogue ne porte plus que l offre temoin ; createHotel d Alpha toujours refuse ; le retrait de sa propre offre (suspendOffer) reste permis a Alpha ; Beta ecrit toujours',
+   [avant13,aussitot13,ecoule13>=60_000&&ecoule13<61_000,await catalogue(),code(await nouvelHotel(k,sA,'a3')),code(await k.suspendOffer(o1,versionO1)),code(await nouvelHotel(kb,sB,'b1'))].join(' | '),'Sejour Essai+Sejour Temoin,ok,ok | suspended,suspended,ok | true | Sejour Temoin | suspended | ok | ok');
   // ----- 9. Retrait du service, isole : l'agence temoin Beta est active et n'a rien perdu au registre -----
   const lecturePrivee=async()=>[code(await p.myReservation(r2)),code(await kb.sellerReservations(sB,{status:[],offer:[]},0n,10n)),code(await C(admin).status())].join('/');
   const ecriture=async key=>[code(await nouvelHotel(kb,sB,key)),code(await p.reserve('essai-'+key,{...d2,offerVersion:(await offreB().catch(()=>({version:0n}))).version}))].join('/');
   const autresPubliques=async()=>[code(await anonyme.publicOffer(o2)),code(await anonyme.publicHotel(hB)),code(await anonyme.hotelPhoto(hB,0n)),code(await anonyme.sellerProfile(sB)),code(await anonyme.hello())].join('/');
   const avant14=[await autresPubliques(),await catalogue(),await lecturePrivee(),await ecriture('b2'),await verif(anonyme),(await anonyme.settings()).length===nbReglages].join(',');
-  ok(await E.setService(com,false));
+  ok(await E.setService(com,false));const t14=Number(await pic.getTime());
   const aussitot14=[await lecturePrivee(),await ecriture('b3'),await catalogue(),await verif(anonyme),await autresPubliques()].join(',');
-  await settle(60_000);
+  await settle(60_000);const ecoule14=Number(await pic.getTime())-t14;
   test('E-14a','Temoin AVANT le retrait du service (agence Beta active) : catalogue servi ; lectures privees acceptees (pelerin, agence, proprietaire) ; ecritures acceptees (hotel, reservation) ; verification publique du numero connu complete (etat, 1 voyageur, heure de vente, vendeur, titre) ; reglages publics ; en tete, les autres lectures publiques (offre, hotel, photo absente, profil du vendeur, hello)',
    avant14,'ok/ok/notFound/ok/ok,Sejour Temoin,ok/ok/ok,ok/ok,sold/1/1/1/1,true');
-  test('E-14b','Service desenregistre par le proprietaire, AUSSITOT : lectures privees et ecritures deja refusees. Le catalogue, la verification complete et les autres lectures publiques sont ENCORE servis, sur la derniere observation du registre (moins de 60 secondes)',aussitot14,'forbidden/forbidden/forbidden,forbidden/forbidden,Sejour Temoin,sold/1/1/1/1,ok/ok/notFound/ok/ok');
-  test('E-14c','Service desenregistre, A 60 SECONDES : offre, hotel, photo, profil du vendeur et hello indisponibles ; catalogue indisponible ; lectures privees refusees ; ecritures refusees. Deux reponses publiques RESTENT : la verification d un numero connu, reduite a l etat et au nombre de voyageurs (ni heure de vente, ni vendeur, ni titre), pour un visiteur comme pour le pelerin ; et les reglages de Commerce (ses limites, aucune donnee). Retour arriere sans suppression',
-   [await autresPubliques(),await catalogue(),await lecturePrivee(),await ecriture('b4'),await verif(anonyme),await verif(p),(await anonyme.settings()).length===nbReglages].join(','),'unavailable/unavailable/unavailable/unavailable/unavailable,unavailable,forbidden/forbidden/forbidden,forbidden/forbidden,sold/1/0/0/0,sold/1/0/0/0,true');
+  test('E-14b','Service desenregistre par le proprietaire, AUSSITOT : lectures privees et ecritures deja refusees. Le catalogue, la verification complete et les autres lectures publiques sont ENCORE servis, sur la derniere observation du registre',aussitot14,'forbidden/forbidden/forbidden,forbidden/forbidden,Sejour Temoin,sold/1/1/1/1,ok/ok/notFound/ok/ok');
+  test('E-14c','Service desenregistre, constat apres une avance simulee de 60 s (temps ecoule depuis le retrait : '+ecoule14+' ms) : offre, hotel, photo, profil du vendeur et hello indisponibles ; catalogue indisponible ; lectures privees refusees ; ecritures refusees. Deux reponses publiques RESTENT : la verification d un numero connu, reduite a l etat et au nombre de voyageurs (ni heure de vente, ni vendeur, ni titre), pour un visiteur comme pour le pelerin ; et les reglages de Commerce (ses limites, aucune donnee). Retour arriere sans suppression',
+   [ecoule14>=60_000&&ecoule14<61_000,await autresPubliques(),await catalogue(),await lecturePrivee(),await ecriture('b4'),await verif(anonyme),await verif(p),(await anonyme.settings()).length===nbReglages].join(','),'true,unavailable/unavailable/unavailable/unavailable/unavailable,unavailable,forbidden/forbidden/forbidden,forbidden/forbidden,sold/1/0/0/0,sold/1/0/0/0,true');
   const b6=await solde(com),b7=await solde(reg);
   console.log('MESURE locale, NON transposable au reseau (PocketIC) — registre : mise a jour R4 '+T(b1-b2)+' ; Commerce : installation et premiere relecture '+T(b3-b4)+', parcours complet '+T(b4-b5)+', mise a jour et fin de sequence '+T(b5-b6)+' ; registre sur toute la sequence '+T(b1-b7));
  }finally{if(pic)await pic.tearDown();await server.stop()}

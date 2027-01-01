@@ -24,10 +24,10 @@ Contrôle : `node livraison/essai-t2/verifier.cjs` après `npm run build` (archi
 5. `setService(Commerce, true)` par le propriétaire, puis parcours : hôtels, offre, places, publication, inscription d'un pèlerin (inscription ouverte brièvement puis refermée), réservation, « J'ai payé », preuve, refus d'une autre agence, « Vendu », vérification publique, réclamation lue par le propriétaire : texte exact, date, preuve identique octet par octet à la pièce déposée, et exactement deux lignes de plus au journal pour ces deux lectures (E-5 à E-10).
 6. Mise à jour de Commerce en place : fiche et places identiques, preuve identique octet par octet, même nombre de lignes au journal (E-11). Annulation : places rendues une fois (E-12).
 7. Une seconde agence, active, sert de témoin : une offre publiée, une vente.
-8. Première agence suspendue au registre, témoin actif (E-13). Aussitôt : ses écritures et ses lectures d'agence sont refusées (`suspended`). À 60 secondes : le catalogue ne porte plus que l'offre de l'agence témoin, qui écrit toujours.
-9. `setService(Commerce, false)`, agence témoin toujours active : c'est le retour arrière sans suppression. Mesuré avant, aussitôt, puis à 60 secondes (E-14a, E-14b, E-14c).
+8. Première agence suspendue au registre, témoin actif (E-13). Deux appels sont vérifiés et refusés aussitôt (`suspended`) : `createHotel` et `sellerOffers`. **La suspension ne ferme pas tout** : le registre laisse à l'agence suspendue le retrait de ses offres, l'annulation, la lecture de sûreté et la réponse aux pèlerins. La répétition en vérifie deux : `sellerOffersBrief` reste accepté aussitôt, et `suspendOffer` (retirer sa propre offre) reste accepté après l'avance de 60 secondes. L'annulation sous suspension n'est pas rejouée ici. Constat après une avance simulée de 60 secondes (temps écoulé relevé : 60 000 ms) : le catalogue ne porte plus que l'offre de l'agence témoin, qui écrit toujours.
+9. `setService(Commerce, false)`, agence témoin toujours active : c'est le retour arrière sans suppression. Mesuré avant, aussitôt, puis après une avance simulée de 60 secondes, temps écoulé relevé depuis le retrait : 60 000 ms (E-14a, E-14b, E-14c).
 
-| | Avant le retrait | Aussitôt après | À 60 secondes |
+| | Avant le retrait | Aussitôt après | Après 60 s simulées |
 |---|---|---|---|
 | Lectures privées (pèlerin, agence, propriétaire) | acceptées | refusées (`forbidden`) | refusées |
 | Écritures (hôtel, réservation) | acceptées | refusées (`forbidden`) | refusées |
@@ -35,7 +35,7 @@ Contrôle : `node livraison/essai-t2/verifier.cjs` après `npm run build` (archi
 | Vérification d'un numéro connu | complète | **encore complète** | **réduite : état et nombre de voyageurs seulement** |
 | Réglages de Commerce (`settings`) | publics | publics | **publics** |
 
-**Ce que le retrait du service ne fait donc pas.** Il ne coupe pas tout. Pendant 60 secondes au plus, le catalogue et la vérification complète sont encore servis sur la dernière observation du registre. Ensuite, deux réponses publiques restent, et resteront tant que le canister existe : la vérification d'un numéro **connu**, réduite à l'état et au nombre de voyageurs, sans vendeur, sans titre et sans heure de vente, pour un visiteur comme pour le pèlerin ; et les réglages de Commerce, qui sont ses limites et ne portent aucune donnée. C'est le comportement du contrat gelé du lot 2 ; la répétition le constate, elle ne le change pas.
+**Ce que le retrait du service ne fait donc pas.** Il ne coupe pas tout. Aussitôt après le retrait, le catalogue et la vérification complète sont encore servis, sur la dernière observation du registre ; après l'avance de 60 secondes, ils ne le sont plus. La répétition constate ces deux instants, pas le moment exact de la bascule : la limite de 60 secondes est lue dans le code (une observation de 60 secondes ou plus ne vaut plus rien), elle n'est pas mesurée à la seconde près. Ensuite, deux réponses publiques restent, et resteront tant que le canister existe : la vérification d'un numéro **connu**, réduite à l'état et au nombre de voyageurs, sans vendeur, sans titre et sans heure de vente, pour un visiteur comme pour le pèlerin ; et les réglages de Commerce, qui sont ses limites et ne portent aucune donnée. C'est le comportement du contrat gelé du lot 2 ; la répétition le constate, elle ne le change pas.
 
 ## Ce que la répétition a appris
 
