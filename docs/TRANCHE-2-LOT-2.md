@@ -32,7 +32,7 @@ Rédigé par Claude le 31 décembre 2026, 23 h 10, heure de Bangui, en session d
 7. **Offre retirée, bloquée ou agrément Hajj retiré après la demande** : plus de nouvelle réservation ; les demandes existantes restent lisibles ; `markSold` est refusé tant que l'offre n'est pas de nouveau publiable. Les ventes déjà faites ne sont pas touchées (décision de 17 h 16).
 8. **Numéro de réservation** : au moins 12 signes tirés au hasard, alphabet sans caractères ambigus ; la vérification publique ne rend rien de personnel.
 9. **Photo de preuve** : une seule, même plafond de taille et mêmes types que les photos d'hôtel, comptée dans un plafond de stockage. Lisible par le pèlerin, le vendeur concerné, et le propriétaire avec journalisation.
-10. **Contact** : le numéro donné par le pèlerin est visible du vendeur concerné et de lui seul.
+10. **Contact** : le numéro donné par le pèlerin est visible de lui-même et du vendeur concerné. Une seule exception, décidée par le propriétaire le 31 décembre 2026 à 23 h 57 (voir plus bas) : quand le pèlerin a ouvert une réclamation, le propriétaire lit la réservation, donc ce contact, et chaque lecture est tracée. Sans réclamation, le propriétaire ne le lit pas.
 11. **Filtre d'entrée** étendu aux nouvelles écritures ; plafonds par compte pour éviter l'encombrement.
 
 ## Règles visibles décidées par le propriétaire le 31 décembre 2026 à 23 h 07 (« Oui a tout »)
