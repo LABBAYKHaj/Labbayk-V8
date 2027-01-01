@@ -62,8 +62,11 @@ const FAUTES=[
  [W,'aucune limite de fraicheur sur les autorisations individuelles','func late(t0 : Time) : Bool { Time.now() - t0 >= FRESH_NS };','func late(t0 : Time) : Bool { false and Time.now() - t0 >= FRESH_NS };',['W-22','W-26','W-27','W-29','W-30']],
  [W,'une limite de fraicheur de 60 secondes non stricte, portee a 120','func late(t0 : Time) : Bool { Time.now() - t0 >= FRESH_NS };','func late(t0 : Time) : Bool { Time.now() - t0 >= 2 * FRESH_NS };',['W-22']],
  // ----- Contre-lecture de ChatGPT du 1er janvier 2027, 06 h 45 UTC, point 3 : hello() -----
- [W,'hello qui retient et rend une reponse du registre arrivee apres 60 secondes','      if (late(now)) return #err(#registry);   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue\n','',['W-31','W-33']],
- [W,'hello dont une reponse lente remplace une reconnaissance plus recente','case (?cur) cur.until > k.until; case null false };','case (?cur) false and cur.until > k.until; case null false };',['W-34']],
+ [W,'hello qui retient et rend une reponse du registre arrivee apres 60 secondes','      if (late(now)) { leave(null); return #err(#registry) };   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue\n','',['W-31']],
+ [W,'hello qui rend et retient une reponse partie avant une reponse deja traitee','      if (stale) return #err(#registry);\n','',['W-34','W-35','W-36']],
+ [W,'hello : a depart egal ou anterieur, seule la date compte, pas le suivi des appels en vol','let stale = switch (Map.get(flights, Principal.compare, caller)) { case (?f) now < f.doneStart or (now == f.doneStart and positive and not f.donePositive); case null false };','let stale = false;',['W-35']],
+ [W,'un accord du registre deja echu accepte pour un vendeur','if (d.allowed) { if (d.validUntil > Time.now()) null else { registryFailures += 1; ?#registry } }','if (d.allowed) { null }',['W-39']],
+ [W,'un accord du registre echu classe comme un refus (forbidden)','else { registryFailures += 1; ?#registry } }','else { ?#forbidden } }',['W-39']],
  [JL,'une methode du service qui rend l auteur d une vente',['#updateOffer : Any}})','  // ----- Vendeur -----\n'],['#updateOffer : Any; #auteurVente : Any}})','  public query func auteurVente(id : Nat) : async ?Principal { actsOf(id).soldBy };\n  // ----- Vendeur -----\n'],['J-13c']],
  // ----- Six regles du proprietaire, 1er janvier 2027, 09 h 15 (annexe A16) -----
  [E,'R1 : aucun plafond de demandes creees par jour','if (made >= setting("reservations.perDay")) return #err(#limit);','',['L-73']],

@@ -200,6 +200,11 @@ persistent actor class Commerce(registry : Principal) {
   // Resultat de hello(), lie a l'appelant, avec sa propre duree.
   type Known = {account : ?AccountId; admin : Bool; browseOpen : Bool; until : Time};
   let known = Map.empty<Principal, Known>();
+  // Appels hello() EN VOL, par appelant : combien, et le depart de la derniere reponse deja traitee (et si elle reconnaissait l'appelant).
+  // Une reponse partie AVANT une reponse deja traitee du meme appelant est ecartee : elle ne peut ni retablir une reconnaissance que le registre
+  // vient de retirer, ni etre rendue. La ligne disparait quand le dernier appel en vol sort, quelle que soit la sortie : rien de durable sur les inconnus.
+  type Flight = {count : Nat; doneStart : Time; donePositive : Bool};
+  transient let flights = Map.empty<Principal, Flight>();
   // Journal : une ligne par evenement, rangee par numero d'ordre ; une ecriture n'en recopie aucune autre. Deux quotas SEPARES :
   // les evenements ordinaires (hotels, offres, places : frequents, a la main des vendeurs) ont le leur ; les evenements sensibles
   // (moyens de paiement, agrement Hajj, prestataire, blocage et deblocage, reglage) ont une reserve que les ordinaires ne peuvent pas entamer.
@@ -296,7 +301,8 @@ persistent actor class Commerce(registry : Principal) {
     try {
       switch s {
         case (#agency a) { switch (await reg.decide(a, caller, op)) {
-            case (#ok d) { if (d.allowed and d.validUntil > Time.now()) null else { switch (d.blockedBy) { case (?e) ?mapErr(e); case null ?#forbidden } } };
+            // Un accord favorable mais deja echu a l'arrivee n'est pas un refus : le droit n'est plus verifiable (registry). Un vrai refus garde son motif.
+            case (#ok d) { if (d.allowed) { if (d.validUntil > Time.now()) null else { registryFailures += 1; ?#registry } } else { switch (d.blockedBy) { case (?e) ?mapErr(e); case null ?#forbidden } } };
             case (#err e) ?mapErr(e) } };
         case (#provider p) { let t0 = Time.now(); let ra = await reg.accountOf(caller); if (late(t0)) { registryFailures += 1; return ?#registry };
           switch ra {
@@ -685,12 +691,27 @@ persistent actor class Commerce(registry : Principal) {
     let now = Time.now();
     if (anon(caller)) { let ?s = freshSnap() else return #err(#unavailable); return #ok({account = null; admin = false; browseOpen = s.browseOpen; validUntil = s.seenAt + FRESH_NS}) };
     switch (Map.get(known, Principal.compare, caller)) { case (?k) { if (k.until > now) return #ok({account = k.account; admin = k.admin; browseOpen = k.browseOpen; validUntil = k.until}) }; case null {} };
+    let f0 = Map.get(flights, Principal.compare, caller);
+    if (f0 == null and Map.size(flights) >= KNOWN_MAX) return #err(#unavailable);   // suivi borne
+    Map.add(flights, Principal.compare, caller, switch f0 { case (?f) ({f with count = f.count + 1}); case null ({count = 1; doneStart = -1; donePositive = false}) });
+    // Sortie de l'appel, sur TOUS les chemins. done = ?reconnu quand une reponse complete et a temps a ete obtenue ; elle devient la reference si elle est
+    // partie plus tard que la precedente (a depart egal, un refus l'emporte).
+    func leave(done : ?Bool) { let ?f = Map.get(flights, Principal.compare, caller) else return;
+      let g : Flight = switch done { case (?pos) { if (now > f.doneStart or (now == f.doneStart and not pos)) ({f with doneStart = now; donePositive = pos}) else f }; case null f };
+      if (g.count <= 1) { ignore Map.delete(flights, Principal.compare, caller) } else { Map.add(flights, Principal.compare, caller, {g with count = g.count - 1 : Nat}) } };
     try {
       let fa = reg.accountOf(caller); let fb = reg.isAdmin(caller); let fs = reg.settings();
       let ra = await fa; let rb = await fb; let ss = await fs;
-      if (late(now)) return #err(#registry);   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue
-      let account : ?AccountId = switch ra { case (#ok a) a; case (#err e) return #err(mapErr(e)) };
-      let admin : Bool = switch rb { case (#ok b) b; case (#err e) return #err(mapErr(e)) };
+      if (late(now)) { leave(null); return #err(#registry) };   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue
+      let account : ?AccountId = switch ra { case (#ok a) a; case (#err e) { leave(null); return #err(mapErr(e)) } };
+      let admin : Bool = switch rb { case (#ok b) b; case (#err e) { leave(null); return #err(mapErr(e)) } };
+      let positive = account != null or admin;
+      // Une reponse plus recente du meme appelant a deja ete traitee : celle-ci est perimee, meme arrivee dans les 60 secondes.
+      let stale = switch (Map.get(flights, Principal.compare, caller)) { case (?f) now < f.doneStart or (now == f.doneStart and positive and not f.donePositive); case null false };
+      leave(?positive);
+      if (stale) return #err(#registry);
+      // Le registre ne reconnait plus l'appelant : sa reconnaissance gardee est retiree aussitot (A1, A2 : tenir compte des retraits).
+      if (not positive) { ignore Map.delete(known, Principal.compare, caller) };
       let k : Known = {account; admin; browseOpen = flag(ss, "public.browse"); until = now + FRESH_NS};   // compte depuis le depart de l'appel
       // Seul un appelant reconnu (compte ou proprietaire) est retenu : des cles sans compte ne peuvent pas remplir la table.
       // Une reponse lente ne remplace jamais une reconnaissance plus recente du meme appelant (appel parti plus tard, revenu plus tot).
@@ -698,7 +719,7 @@ persistent actor class Commerce(registry : Principal) {
       if (not newer) {
       if (account != null or admin) { if (Map.size(known) < KNOWN_MAX or Map.containsKey(known, Principal.compare, caller)) Map.add(known, Principal.compare, caller, k) } };
       #ok({account; admin; browseOpen = k.browseOpen; validUntil = k.until})
-    } catch (_) { #err(#registry) } };
+    } catch (_) { leave(null); #err(#registry) } };
   // ======================= Lectures publiques rapides =======================
   public query ({caller}) func publicOffers(filter : OfferFilter, offset : Nat, limit : Nat) : async Result<Page<PublicOffer>> {
     let shown = switch (gate(caller)) { case (#err e) return #err(e); case (#ok v) v };

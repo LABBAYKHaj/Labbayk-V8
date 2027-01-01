@@ -130,3 +130,15 @@ Les cinq constats qui attendaient une règle visible sont corrigés. Contrat gel
 4. R8 (seuil de 20 000 lectures) et R9 à R12 sont inchangés.
 
 Rejoué sur cette révision : réservation 89, journal 29, ordres imposés 34, revue de sécurité 21 et bilan de mise à jour complet, **76 fautes introduites toutes détectées** (56 + 20).
+
+## Compléments techniques du 1er janvier 2027, après la contre-lecture de ChatGPT de 08 h 45 UTC, session directe
+
+| Point | Correction | Contrôles | Fautes |
+|---|---|---|---|
+| `hello()`, réponses différentes | Le service suit les appels `hello()` en vol, par appelant. Une réponse partie avant une réponse déjà traitée du même appelant est écartée (`registry`) : elle ne rétablit pas une reconnaissance que le registre vient de retirer et n'est pas rendue. À départ égal, un refus l'emporte. Une réponse récente « aucun compte » retire aussitôt la reconnaissance gardée. Le suivi disparaît quand le dernier appel en vol sort, sur tous les chemins ; rien n'est gardé sur les inconnus ; il est borné | W-34 (modifié : un retour à temps mais plus ancien est maintenant écarté), W-35 à W-38 | 2 |
+| Accord vendeur échu | Un accord favorable du registre dont l'échéance est atteinte à l'arrivée donne `registry` (« vérification indisponible ») et non `forbidden` ; un vrai refus garde son motif. Aucune écriture, aucune restitution | W-39, W-40 ; C-15f du lot 1 mis à jour | 2 |
+| Durée de la vérification GitHub | Les fautes du lot 2 sont rejouées en trois parts (rang modulo 3), chaque faute exactement une fois. **Décision prise par délégation** (propriétaire, 1er janvier, 01 h 50) : Claude et ChatGPT étaient d'accord par écrit sur le découpage ; sans lui le travail dépassait sa limite de 30 minutes | — | — |
+
+Limites : deux départs de même horodatage ne sont pas produits par l'essai (le cas est lu dans le code : un refus l'emporte). `registryFailures` compte les accords échus et les pannes, pas tous les refus de `hello()`. Le registre factice calcule maintenant la réponse de `accountOf` à l'arrivée de l'appel, avant de la retenir.
+
+Rejoué : réservation 89, journal 29, ordres imposés **40**, revue 21, lot 1 (75, attente 19, journal 23), **79 fautes du lot 2** dont les 5 touchées par ce complément.

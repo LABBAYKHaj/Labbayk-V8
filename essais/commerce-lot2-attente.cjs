@@ -9,7 +9,7 @@ const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,'Commerce/build/Commerce.wasm');
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
-const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),holdNextAccount:IDL.Func([],[],[]),holdNextAdmin:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[])});
+const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),holdNextAccount:IDL.Func([],[],[]),holdNextAdmin:IDL.Func([],[],[]),setState:IDL.Func([IDL.Variant({active:IDL.Null,closed:IDL.Null,expired:IDL.Null,pending:IDL.Null,suspended:IDL.Null})],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[]),setNoAccount:IDL.Func([IDL.Principal,IDL.Bool],[],[]),setValidFor:IDL.Func([IDL.Int],[],[])});
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
 const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
 const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
@@ -144,7 +144,25 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
     const p3=await pelerin();const f3=await retenu(p3);await pas(40_000);const b3=await C(p3).hello();await pas(21_000);const c3=code(await anonyme.publicOffer(o1));await F.release();const a3=await f3();const r3=await C(p3).hello();
     test('W-33','Retour tardif (61 s) apres une reconnaissance plus recente du meme appelant : refuse (registry), et la reconnaissance recente n est pas ecrasee (meme echeance relue)',[code(a3),c3,code(b3),r3.ok.validUntil===b3.ok.validUntil].join(','),'registry,ok,ok,true');
     const p4=await pelerin();const f4=await retenu(p4);await pas(20_000);const b4=await C(p4).hello();await F.release();const a4=await f4();const r4=await C(p4).hello();
-    test('W-34','Retour a temps (20 s) mais plus ancien qu une reconnaissance deja retenue : il est rendu avec sa propre echeance, plus courte, sans remplacer la plus recente',[code(a4),a4.ok.validUntil<b4.ok.validUntil,r4.ok.validUntil===b4.ok.validUntil].join(','),'ok,true,true') }
+    test('W-34','Retour a temps (20 s) mais parti AVANT une reponse deja traitee du meme appelant : il est ecarte (registry) ; la reconnaissance plus recente reste en place',[code(a4),r4.ok.validUntil===b4.ok.validUntil].join(','),'registry,true');
+    // Reponses DIFFERENTES (demande de ChatGPT, 08 h 45 UTC) : le registre retire le compte pendant qu'une reponse favorable, plus ancienne, attend.
+    const p5=await pelerin();const f5=await retenu(p5);await pas(5_000);await F.setNoAccount(p5,true);const b5=await C(p5).hello();await F.release();const a5=await f5();const r5=await C(p5).hello();
+    test('W-35','Le registre ne reconnait plus l appelant (reponse recente : aucun compte) ; la reponse favorable partie avant revient ensuite, dans les 60 secondes : ecartee (registry), elle ne retablit rien',
+     [code(b5),b5.ok.account.length,code(a5),r5.ok.account.length].join(','),'ok,0,registry,0');
+    const p6=await pelerin();await F.setNoAccount(p6,true);const f6=await retenu(p6);await pas(5_000);await F.setNoAccount(p6,false);const b6=await C(p6).hello();await F.release();const a6=await f6();const r6=await C(p6).hello();
+    test('W-36','Ordre inverse : la reponse ancienne dit « aucun compte », la recente reconnait l appelant : l ancienne est ecartee, la reconnaissance recente tient (meme echeance relue)',
+     [code(b6),b6.ok.account.length,code(a6),r6.ok.account.length,r6.ok.validUntil===b6.ok.validUntil].join(','),'ok,1,registry,1,true');
+    const p7=await pelerin();const b7=await C(p7).hello();await pas(61_000);await F.setNoAccount(p7,true);const c7=await C(p7).hello();await F.setNoAccount(p7,false);
+    test('W-37','Sans croisement : reconnu, puis le compte est retire ; a l echeance la nouvelle reponse (aucun compte) est rendue et rien n est garde',[b7.ok.account.length,code(c7),c7.ok.account.length].join(','),'1,ok,0');
+    const p8=await pelerin();const g1=await retenu(p8);const h8=await C(p8).hello();await F.release();const a8=await g1();const again=await C(p8).hello();
+    test('W-38','Le suivi des appels en vol ne garde rien : apres deux appels croises du meme appelant, un nouvel appel est servi normalement',[code(h8),code(a8),code(again)].join(','),'ok,registry,ok') }
+  // ----- Accord du registre pour un vendeur, deja echu a l'arrivee (demande de ChatGPT) : « verification indisponible » (registry), pas « interdit » -----
+  { await regler(20n,20n);const p=await pelerin(),id=await demande(p);const avant=await pl();
+    await F.setValidFor(0n);const z=code(await k.markSold(id,1n,0n));await F.setValidFor(-5_000_000_000n);const neg=code(await k.markSold(id,1n,0n)),lec=code(await k.sellerReservations({agency:1n},{status:[],offer:[]},0n,10n));await F.setValidFor(60_000_000_000n);
+    test('W-39','Accord favorable dont l echeance est l instant meme de la decision, puis depassee de 5 secondes : « Vendu » et la lecture du vendeur rendent registry ; rien n est vendu, places et version intactes',
+     [z,neg,lec,await pl()===avant,await vue(p,id)].join(','),'registry,registry,registry,true,reserved:v1:signal=non:verifier=non');
+    await F.setState({suspended:null});const ref=code(await k.markSold(id,1n,0n));await F.setState({active:null});
+    test('W-40','Un vrai refus garde son motif (agence suspendue : suspended) ; accord encore valide : la vente aboutit',[ref,code(await k.markSold(id,1n,0n))].join(','),'suspended,ok') }
   console.log(`\nTOTAL ${pass+fail} — reussis ${pass}, echecs ${fail}`);process.exitCode=fail?1:0;
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exit(1)});

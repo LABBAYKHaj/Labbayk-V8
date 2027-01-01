@@ -68,7 +68,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('C-15e','La meme cle chez deux vendeurs : deux hotels distincts',[code(memeCle[0]),code(memeCle[1]),memeCle[0].ok!==memeCle[1].ok].join(','),'ok,ok,true');
   // ----- Duree de la decision du registre -----
   ok(await e.setDecisionTtl(0n));
-  test('C-15f','Decision du registre de duree nulle : deja echue quand Commerce la recoit, donc refusee',code(await C(chiefA.key).createHotel(sA,'ttl0',hotel)),'forbidden');
+  test('C-15f','Decision du registre de duree nulle : deja echue quand Commerce la recoit, donc « verification indisponible » (registry), pas « interdit » : le droit n est plus verifiable',code(await C(chiefA.key).createHotel(sA,'ttl0',hotel)),'registry');
   ok(await e.setDecisionTtl(5_000_000_000n));
   // ----- Droit retire au registre : effet immediat dans Commerce -----
   ok(await R(chiefA.key).revokeMember(A,salesA.account,1n));
