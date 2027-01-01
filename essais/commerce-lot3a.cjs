@@ -201,9 +201,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   // ===== Couples : les autres paires restent modifiables =====
   {const r5=await vendre(p2,'r5',await dem('CINQ-COUPLES','HFHF',1n,[2],2),0n);const D5=ok(await logi.createRoom(o1,'d5',ch(hD,'Medine 22',2)));
    const a=code(await C(p2.key).setCouples(r5,0n,[{a:0n,b:1n},{a:2n,b:3n}]));ok(await put(logi,D5,r5,1n,1,hD));   // seule la femme du premier couple a un lit, a Medine seulement
+   const vus=(await MF(p2,r5)).beds.length;   // T5b : ce lit n'est pas publie, le pelerin ne le voit pas, et pourtant le refus ci-dessous le lui apprend
    const g=[code(await C(p2.key).setCouples(r5,1n,[{a:2n,b:3n}])),code(await C(p2.key).setCouples(r5,1n,[{a:0n,b:3n},{a:2n,b:1n}])),code(await C(p2.key).setCouples(r5,1n,[{a:0n,b:1n}])),code(await C(p2.key).setCouples(r5,2n,[{a:0n,b:1n},{a:3n,b:2n}]))];
    ok(await liberer(r5,1n,hD));const h=code(await C(p2.key).setCouples(r5,3n,[{a:2n,b:3n}]));
-   test('S-52b','Deux couples, un seul membre loge, dans un seul des deux hotels : sa paire ne se retire ni ne s echange ; l AUTRE paire se retire et se remet ; le lit libere, la premiere se retire',[a,...g,h].join(','),'ok,bedAssigned,bedAssigned,ok,ok,ok')}
+   test('S-52b','Deux couples, un seul membre loge, dans un seul des deux hotels : sa paire ne se retire ni ne s echange ; l AUTRE paire se retire et se remet ; le lit libere, la premiere se retire ; au moment du refus, le lit (non publie) est absent du dossier du pelerin',[a,...g,h,vus].join(','),'ok,bedAssigned,bedAssigned,ok,ok,ok,0')}
   // ===== Vente annulee =====
   {const x=ok(await C(p4.key).myReservation(r4));ok(await C(p4.key).cancelReservation(r4,x.version,'Voyage reporte (fictif)'));
    const f=await SF(chef,r4),m=await MF(p4,r4);const encore=(await lot()).items.flatMap(r=>r.occupants).filter(o=>o.reservation===r4).length;

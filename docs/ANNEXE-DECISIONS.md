@@ -324,13 +324,14 @@ Les règles 1 et 5 s'appliquent au lot 3a (suivi) ; les règles 2, 3 et 4 au lot
 - Les autres couples de la même réservation restent modifiables.
 - Construit comme interrupteur du propriétaire (`couples.lockOnBed`, à 1) dans le service du lot 3a. Essais attendus : refus avec un seul membre logé ; modification après la libération du dernier lit ; autre paire toujours modifiable.
 
-**Avancement du pèlerin avant publication des chambres (T5) : décision prise par délégation, 1er janvier 2027, 22 h 44.** Prise par Claude, session directe (ticket n° 37), au titre de la délégation technique (`docs/ORGANISATION.md`, 1er janvier, 01 h 50, point 2). Le propriétaire peut revenir dessus ; une objection de fond de ChatGPT renvoie la question au propriétaire.
+**Avancement du pèlerin avant publication des chambres (T5) : PROPOSITION EN ATTENTE de la décision écrite du propriétaire. Rien n'est décidé.** Réponse proposée par Claude, session directe (ticket n° 37, 1er janvier 2027, 22 h 44), au titre de la délégation technique. ChatGPT a répondu (demande n° 50, 23 h 38) que c'est une règle visible, qui change le compteur et le moment où le pèlerin voit « Prêt au départ », et qu'elle attend le propriétaire : la question lui est donc renvoyée. La correction est prête dans la demande n° 50 et n'est pas fusionnée ; tant que le propriétaire n'a pas répondu, `develop` garde l'ancien calcul.
 
 - Question : avant que l'agence publie les chambres, le pèlerin doit-il voir un compteur ou un « prêt » qui dépend des lits déjà attribués ?
-- Réponse : non. Tant qu'une chambre n'est pas publiée, son lit ne compte pas dans ce que reçoit le pèlerin : ni dans le compteur de lits, ni dans « prêt ». Après publication, le calcul est celui d'avant.
+- Réponse proposée : non. Tant qu'une chambre n'est pas publiée, son lit ne compte pas dans ce que reçoit le pèlerin : ni dans le compteur de lits, ni dans « prêt ». Après publication, le calcul est celui d'avant.
 - L'agence garde son propre compteur complet (dossier du vendeur, tableau de bord).
 - Signatures du contrat gelé du lot 3a inchangées.
-- Non couvert par cette décision : le refus `bedAssigned` du verrouillage des couples, qui reste celui décidé par le propriétaire ci-dessus.
+- Non couvert par cette proposition : le refus `bedAssigned` du verrouillage des couples, qui reste celui décidé par le propriétaire ci-dessus. Ce refus peut révéler au titulaire qu'un lit est attribué avant publication (prouvé, S-52b) ; le modifier est aussi une décision du propriétaire.
+- Écrans, si le propriétaire retient la proposition (suggestion de ChatGPT) : « Lits publiés » pour le pèlerin, « Lits attribués » pour le vendeur.
 
 ## Points encore ouverts, mineurs
 
