@@ -101,11 +101,16 @@ const compiler=n=>new Promise(res=>{const av=[].concat(FAUTES[n][2]),ap=[].conca
 const RELAIS="const r=require('node:child_process').spawnSync(process.execPath,process.argv.slice(1),{stdio:'inherit'});process.exit(r.status==null?3:r.status)";
 const rejouer=n=>new Promise(res=>{const d=path.join(tmp,String(n+1));
  cp.execFile(process.execPath,['-e',RELAIS,path.join(__dirname,FAUTES[n][0]),'--wasm='+path.join(d,'Commerce.wasm'),'--src='+path.join(d,'Commerce.mo')],{encoding:'utf8',maxBuffer:1<<26},(e,o)=>res({status:e?(typeof e.code==='number'?e.code:-1):0,stdout:o||''}))});
+// --part=i/N : ne rejouer que les fautes dont le rang (a partir de 0) vaut i-1 modulo N. Les N parts, ensemble, rejouent chaque faute
+// exactement une fois : c'est ce que fait la verification GitHub (trois travaux), pour rester loin de la limite de duree d'un travail.
+// Sans l'option, toutes les fautes sont rejouees. Les numeros affiches restent ceux de la liste complete.
+const part=(a=>{if(!a)return null;const m=/^--part=(\d+)\/(\d+)$/.exec(a);if(!m||+m[2]<1||+m[1]<1||+m[1]>+m[2]){console.error('option --part invalide : '+a);process.exit(3)}return [+m[1],+m[2]]})(process.argv.find(x=>x.startsWith('--part')));
+const choisies=FAUTES.map((_,n)=>n).filter(n=>!part||n%part[1]===part[0]-1);
 (async()=>{
  const debut=Date.now(),erreurs=new Array(FAUTES.length),rendus=new Array(FAUTES.length);let suivant=0;
- const ouvrier=async()=>{while(suivant<FAUTES.length){const n=suivant++;erreurs[n]=await compiler(n);if(!erreurs[n])rendus[n]=await rejouer(n)}};
+ const ouvrier=async()=>{while(suivant<choisies.length){const n=choisies[suivant++];erreurs[n]=await compiler(n);if(!erreurs[n])rendus[n]=await rejouer(n)}};
  await Promise.all(Array.from({length:Math.max(1,Math.min(4,os.cpus().length))},ouvrier));
- for(let n=0;n<FAUTES.length;n++){const [suite,nom,,,attendus]=FAUTES[n];const tete='faute '+(n+1)+' ('+suite.replace('.cjs','')+') — '+nom+' : ';
+ for(const n of choisies){const [suite,nom,,,attendus]=FAUTES[n];const tete='faute '+(n+1)+' ('+suite.replace('.cjs','')+') — '+nom+' : ';
   if(erreurs[n]){ko++;console.log('FAIL '+tete+erreurs[n]);continue}
   const r=rendus[n];
   const tombes=(r.stdout.match(/^FAIL (\S+)/gm)||[]).map(x=>x.slice(5));
@@ -113,5 +118,6 @@ const rejouer=n=>new Promise(res=>{const d=path.join(tmp,String(n+1));
   console.log((bon?'PASS ':'FAIL ')+tete+'code de sortie '+r.status+', controles tombes '+(tombes.join(', ')||'aucun')+' (attendus au moins '+attendus.join(', ')+')')}
  fs.rmSync(tmp,{recursive:true,force:true});
  console.log('Duree : '+Math.round((Date.now()-debut)/1000)+' s.');
- console.log(ko?ko+' faute(s) non detectee(s)':'Les '+FAUTES.length+' fautes introduites sont toutes detectees.');process.exitCode=ko?1:0;
+ if(part)console.log('Part '+part[0]+'/'+part[1]+' : '+choisies.length+' fautes rejouees sur '+FAUTES.length+' (numeros '+choisies.map(n=>n+1).join(', ')+').');
+ console.log(ko?ko+' faute(s) non detectee(s)':'Les '+choisies.length+' fautes introduites'+(part?' de cette part':'')+' sont toutes detectees.');process.exitCode=ko?1:0;
 })();
