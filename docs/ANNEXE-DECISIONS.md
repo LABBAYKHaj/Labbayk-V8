@@ -317,7 +317,12 @@ Les règles 1 et 5 s'appliquent au lot 3a (suivi) ; les règles 2, 3 et 4 au lot
 - **Gel du contrat du lot 3a** (16 h 19, demande n° 39) : accord écrit de ChatGPT à la révision exacte `1494a732ad08111d958a12ce9da13385b17ff53e`, `contrat/Commerce-lot3a.did`, 69 méthodes, SHA-256 `83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a`. Le gel n'est pas un accord de fusion. Le lot 3b reste à relire.
 - **Couples** (16 h 19, demande n° 39, réponse commune de ChatGPT et de Claude, en application d'A7) : le titulaire de la réservation désigne les couples mariés parmi ses voyageurs ; l'agence attribue les lits.
 
-**Proposé, non décidé : en attente du propriétaire.** Refuser de modifier un couple dès qu'un de ses deux membres a déjà un lit (précision de ChatGPT, 16 h 41 : A7 ne tranche pas ce point). Rien n'est mis en œuvre tant que le propriétaire n'a pas répondu.
+**Verrouillage des couples : décision directe du propriétaire, 1er janvier 2027, 19 h 17 (« Oui »).** Rapportée par Claude, session directe (ticket n° 37, 19 h 17) et confirmée par ChatGPT, à qui le propriétaire l'a dite directement (demande n° 43, 19 h 27). Elle remplace la mention « proposé, non décidé » de la version précédente de cette annexe.
+
+- Un couple ne se modifie plus tant qu'un de ses membres a un lit attribué : ajout, changement ou suppression de la paire sont refusés si l'un des deux a un lit dans un des hôtels (motif `bedAssigned` du contrat gelé du lot 3a).
+- Pour corriger le couple, l'agence retire d'abord tous les lits des deux membres ; la modification redevient alors possible.
+- Les autres couples de la même réservation restent modifiables.
+- Construit comme interrupteur du propriétaire (`couples.lockOnBed`, à 1) dans le service du lot 3a. Essais attendus : refus avec un seul membre logé ; modification après la libération du dernier lit ; autre paire toujours modifiable.
 
 ## Points encore ouverts, mineurs
 
