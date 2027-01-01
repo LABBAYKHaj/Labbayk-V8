@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-zQu2YnHmk1t0GLydjKDXYsKqYPLD3ZjymZF16NNkG6E='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-XFTvuELeciT6/XgnDZzV82uiXD37rmWyQ4RoJyOFo6A='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -301,7 +301,7 @@ if(rates.some(r=>total(r)>1000000000))error="Le tarif dépasse le plafond autori
 if(depositXaf!=null&&rates.some(r=>depositXaf>total(r)))error="L’acompte dépasse le tarif le plus bas.";
 if(!rates.length)error="Renseignez au moins un tarif.";if(rubric!=="Forfait"&&rates.some(r=>r.amounts.some((n,i)=>n>0&&rubrics[i]!==rubric)))error="Un prix hors de la rubrique choisie est présent.";if(error){$("formError").textContent=error;return}model.offers.push({id:Math.max(...model.offers.map(o=>o.id))+1,seller:a.id,kind:k,rubric,tier:k==="Hajj"?d.get("tier"):null,title:String(d.get("title")).trim(),about:String(d.get("about")).trim(),depositXaf,departure,returnDate,status:"draft",options:[{id:1,optionLabel:String(d.get("optionLabel")).trim(),hotels,rates}],places:Object.fromEntries(hotels.map(id=>[id,0]))});update(hotels.length?"Brouillon créé. Les places commencent à zéro.":"Brouillon créé.");return}if(f.id==="stockForm"&&a?.active){const o=offer(Number(f.dataset.id));if(o?.seller!==a.id)return;if(o.status==="blocked"){update("Offre bloquée. Les places restent inchangées.");return}for(const id of Object.keys(o.places))o.places[id]=Number(d.get("h"+id));update("Places enregistrées. Aucun débit de réservation effectué.");return}if(f.id==="blockForm"&&role==="admin"){const o=offer(Number(f.dataset.id)),reason=String(d.get("reason")).trim();if(!o||!reason)return;o.version=offerVersion(o)+1n;o.status="blocked";o.reason=reason;update("Offre bloquée dans le LAB.")}});
 // Lot 2. Simulation en mémoire, identités et réponses fictives, sans appel de service.
-const bookingLab={rows:[],keys:new Map(),audit:[],full:false,alert:false,methodVersion:{1:1,2:1},openLimit:5,partyLimit:10,maxPhoto:300000,
+const bookingLab={rows:[],keys:new Map(),audit:[],full:false,alert:false,methodVersion:{1:1,2:1},paymentLimit:5,paymentDays:new Map(),openLimit:5,partyLimit:10,maxPhoto:300000,
   payment:{1:"Au guichet de l’agence ou par virement fictif.",2:"Au comptoir de Labbayk Travel (essai)."}};
 const bookingLabels={reserved:"Réservé",sold:"Vendu",cancelled:"Annulé"};
 const warningText="Ce bon enregistre votre demande. Les places restent disponibles à la vente jusqu’à la confirmation de l’agence.";
@@ -513,8 +513,9 @@ function reviewClaim(code,proofOnly){
  $("dialog").scrollTop=0;
 }
 function auditSettings(){
- return `<h3>Journal d’essai</h3><label class="row">Simuler le journal plein<input id="journalFull" type="checkbox" ${bookingLab.full?"checked":""}></label>
- <p>Concerne la consultation des réclamations et les modifications des moyens de paiement. Les photos et les textes restent hors du journal.</p>
+ return `<label class="field">Changements des moyens de paiement par vendeur et par jour<input type="number" id="paymentLimit" required min="1" max="100" value="${bookingLab.paymentLimit}"></label>
+ <h3>Journal d’essai</h3><label class="row">Simuler le journal plein<input id="journalFull" type="checkbox" ${bookingLab.full?"checked":""}></label>
+ <p>Concerne les réclamations, les modifications des moyens de paiement et leur plafond quotidien. Les photos et les textes restent hors du journal.</p>
  <details><summary>Traces de la simulation (${bookingLab.audit.length})</summary>
  <ol>${bookingLab.audit.slice().reverse().map(a=>`<li>${bookingDate(a.at)} · ${esc(a.kind)}</li>`).join("")}</ol></details>`;
 }
@@ -736,6 +737,18 @@ document.addEventListener("change",e=>{
   if(!bookingLab.full)bookingLab.alert=false;
   render();say(bookingLab.full?"Simulation de journal plein activée.":"Simulation de journal plein désactivée.");
  }
+ if(role==="admin"&&input.id==="paymentLimit"){
+  const limit=Number(input.value);
+  if(!canReview()){input.value=bookingLab.paymentLimit;return say("Accès indisponible.")}
+  if(!Number.isInteger(limit)||limit<1||limit>100){
+   input.value=bookingLab.paymentLimit;return say("Choisissez un nombre entier de 1 à 100.");
+  }
+  if(!recordRead("Plafond des changements de paiement modifié",limit)){
+   input.value=bookingLab.paymentLimit;return update(auditError);
+  }
+  bookingLab.paymentLimit=limit;
+  return say("Plafond fictif enregistré.");
+ }
  if(role==="admin"&&["openLimit","partyLimit"].includes(input.id)){
   if(input.value&&input.validity.valid){bookingLab[input.id]=Number(input.value);say("Plafond fictif enregistré.")}
   else{input.value=bookingLab[input.id];say("Valeur invalide. Plafond précédent conservé.")}
@@ -750,6 +763,7 @@ document.addEventListener("click",e=>{
  if(action==="methods"&&model.settings.registryFresh&&agency(sellerId())?.active){
   return dialog("Moyens de paiement",`<form id="methodsForm" data-seller="${sellerId()}" data-version="${bookingLab.methodVersion[sellerId()]}">
    <p>${esc(agency(sellerId()).name)} · Ces indications apparaîtront sur les nouvelles réservations. Les anciens bons restent inchangés.</p>
+   <p>Plafond quotidien de l’agence · ${bookingLab.paymentLimit}. Renouvellement à minuit UTC.</p>
    <label class="field">Modalités fictives de l’agence<textarea name="methods" maxlength="500">${esc(bookingLab.payment[sellerId()])}</textarea></label>
    <button class="primary">Enregistrer les modalités</button></form>`);
  }
@@ -773,9 +787,16 @@ document.addEventListener("submit",e=>{
  if(f.id==="methodsForm"){
   if(!model.settings.registryFresh||!agency(sellerId())?.active||sellerId()!==+f.dataset.seller)return update("Accès indisponible.");
   if(+f.dataset.version!==bookingLab.methodVersion[sellerId()])return update("Modalités modifiées. Relisez-les.");
-  if(!recordRead("Modalités de paiement modifiées",sellerId()))return update(auditError);
-  bookingLab.methodVersion[sellerId()]++;
-  bookingLab.payment[sellerId()]=f.elements.methods.value.trim();
+  // Comme le service Commerce, compter les changements acceptés par vendeur et jour UTC.
+  const seller=sellerId(),day=nowNs()/86400000000000n;
+  const previous=bookingLab.paymentDays.get(seller);
+  const used=previous?.day===day?previous.used:0;
+  if(used>=bookingLab.paymentLimit)return update("Plafond quotidien atteint. Les modalités restent inchangées.");
+  const payment=f.elements.methods.value.trim();
+  if(!recordRead("Modalités de paiement modifiées",seller))return update(auditError);
+  bookingLab.methodVersion[seller]++;
+  bookingLab.payment[seller]=payment;
+  bookingLab.paymentDays.set(seller,{day,used:used+1});
   return update("Modalités enregistrées pour les prochains bons.");
  }
  if(f.id==="checkForm")return showVerified(f.elements.code.value);

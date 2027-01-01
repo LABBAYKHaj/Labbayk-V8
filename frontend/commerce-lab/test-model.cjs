@@ -7,7 +7,7 @@ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const dom=new Map();
 const doc={
  getElementById(id){if(!dom.has(id))dom.set(id,{innerHTML:'',textContent:'',showModal(){},close(){}});return dom.get(id)},
- addEventListener(type,fn){if(type==="visibilitychange")this.onVisibility=fn}
+ addEventListener(type,fn){if(type==="visibilitychange")this.onVisibility=fn; if(type==="submit"||type==="change")this[type]=fn}
 };
 const context=vm.createContext({document:doc,console,performance:{timeOrigin:0,now:()=>0}});
 vm.runInContext(script,context);
@@ -180,5 +180,40 @@ test('Nouveau débit après retour, simple réglage du stock et restitution norm
  assert.equal(run('stockOffer.places[1]'),7);assert.equal(run('stockOffer.places[2]'),3);
  assert.equal(run('nextSale.placesCheckAt'),null);
  assert.doesNotMatch(run('ticketCard(nextSale)'),/Places à vérifier/);
+});
+
+// Derniers gestionnaires enregistrés par le module de réservation, sur DOM fictif.
+run(`role="agency";model.settings.registryFresh=true;time=86399000;
+ const submitPayment=(value,version=bookingLab.methodVersion[sellerId()])=>{
+  document.submit({preventDefault(){},target:{id:"methodsForm",isConnected:true,
+   dataset:{seller:String(sellerId()),version:String(version)},elements:{methods:{value}}}});
+  return $("flash").textContent;
+ };
+ const setLimit=value=>document.change({target:{id:"paymentLimit",value:String(value),validity:{valid:value>=1&&value<=100}}});`);
+test('Paiement, cinq changements puis refus sans écriture ni alerte',()=>{
+ run('for(let i=1;i<=5;i++)submitPayment("Fictif "+i);const traceCount=bookingLab.audit.length');
+ assert.match(run('submitPayment("sixième")'),/Plafond/);
+ assert.ok(run('bookingLab.payment[1]==="Fictif 5"&&bookingLab.methodVersion[1]===6&&bookingLab.audit.length===traceCount&&!bookingLab.alert'));
+});
+test('Autre vendeur indépendant et réouverture à minuit UTC',()=>{
+ assert.match(run('role="travel";submitPayment("Autre")'),/enregistrées/);
+ assert.match(run('role="agency";time+=1000;submitPayment("Jour suivant")'),/enregistrées/);
+ assert.equal(run('bookingLab.payment[2]'),"Autre");
+});
+test('Plafond réglable par le propriétaire, sans effacer les changements du jour',()=>{
+ run('setLimit(1)');assert.equal(run('bookingLab.paymentLimit'),5);
+ run('role="admin";setLimit(100);setLimit(101)');assert.equal(run('bookingLab.paymentLimit'),100);
+ run('setLimit(1);setLimit(0)');assert.equal(run('bookingLab.paymentLimit'),1);
+ assert.match(run('role="agency";submitPayment("Trop")'),/Plafond/);
+ assert.match(run('role="admin";settings()'),/id="paymentLimit"[^>]*value="1"/);
+});
+test('Journal plein et version périmée ne consomment aucun changement',()=>{
+ run('time+=86400000;bookingLab.full=true;setLimit(7)');
+ assert.equal(run('bookingLab.paymentLimit'),1);
+ assert.match(run('role="agency";submitPayment("Refus")'),/Journal plein/);
+ assert.match(run('bookingLab.full=false;submitPayment("Périmé",1)'),/Relisez/);
+ assert.match(run('submitPayment("Fictif accepté")'),/enregistrées/);
+ assert.match(run('submitPayment("En trop")'),/Plafond/);
+ assert.doesNotMatch(run('JSON.stringify(bookingLab.audit)'),/Fictif accepté|Refus|Périmé/);
 });
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');
