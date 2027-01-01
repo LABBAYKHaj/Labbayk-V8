@@ -1427,11 +1427,13 @@ persistent actor class Commerce(registry : Principal) {
     changeSeq += 1; tlog(caller, "couples.set", r.id); #ok(bump(r.id, func(v : FileVersions) : FileVersions { {v with couples = v.couples + 1} }).couples) };
 
   // ----- Avancement, dossiers -----
-  func progressOf(r : Reservation, plan : PlanRow) : Progress {
+  // forPilgrim (T5, decision du proprietaire, choix A, 1er janvier 2027, annexe A18) : dans le dossier du pelerin, un lit ne compte que si sa chambre est publiee.
+  // Avant publication, ni le compteur ni « pret » ne dependent de ce que l'agence attribue ; le vendeur et le tableau de bord gardent le compte complet.
+  func progressOf(r : Reservation, plan : PlanRow, forPilgrim : Bool) : Progress {
     let n = r.travelers.size(); var validated = 0; var beds = 0; var t = 0;
     while (t < n) {
       for (d in plan.docs.vals()) { switch (Map.get(docRows, Text.compare, k3(r.id, t, d.id))) { case (?s) { if (s.state == #validated) validated += 1 }; case null {} } };
-      for (h in r.hotels.vals()) { if (placeOf(r.id, t, h).room != null) beds += 1 }; t += 1 };
+      for (h in r.hotels.vals()) { let p = placeOf(r.id, t, h); if (forPilgrim) { switch (spotOf(p)) { case (?s) { if (s.published) beds += 1 }; case null {} } } else if (p.room != null) beds += 1 }; t += 1 };
     var required = 0; var done = 0;
     for (s in plan.steps.vals()) { if (s.required) { required += 1; switch (Map.get(stepRows, Text.compare, k2(r.id, s.id))) { case (?x) { if (x.done) done += 1 }; case null {} } } };
     let paymentComplete = dueOf(r) == 0; let docsTotal = n * plan.docs.size(); let bedsTotal = n * r.hotels.size();
@@ -1474,7 +1476,7 @@ persistent actor class Commerce(registry : Principal) {
     var placements : [Placement] = []; var t = 0;
     while (t < r.travelers.size()) { for (h in r.hotels.vals()) { let p = placeOf(r.id, t, h); placements := Array.concat(placements, [{traveler = t; hotel = h; spot = spotOf(p); version = p.version; changedAt = p.changedAt}]) }; t += 1 };
     #ok({reservation = r.id; code = r.code; status = r.status; plan = planView(plan); ledger = ledgerOf(r);
-      docs = if canFiles ?docsOf(r, plan) else null; couples = couplesOf(r.id); placements; steps = stepsOf(r, plan); progress = progressOf(r, plan);
+      docs = if canFiles ?docsOf(r, plan) else null; couples = couplesOf(r.id); placements; steps = stepsOf(r, plan); progress = progressOf(r, plan, false);
       versions = versionsOf(r.id); allowed}) };
   // Dossier du pelerin : un type a part. Ni note interne, ni occupant, ni version de chambre ; son lit seulement quand la chambre est publiee.
   public shared ({caller}) func myFile(reservation : ReservationId) : async TrackResult<MyFile> {
@@ -1485,7 +1487,7 @@ persistent actor class Commerce(registry : Principal) {
         switch (spotOf(p), p.changedAt) { case (?s, ?at) { if (s.published) beds := Array.concat(beds, [{traveler = t; hotel = h; roomName = s.roomName; bed = s.bed; changedAt = at}]) }; case _ {} } }; t += 1 };
     #ok({reservation = r.id; code = r.code; status = r.status; plan = planView(plan); ledger = ledgerOf(r); docs = docsOf(r, plan); couples = couplesOf(r.id); beds;
       steps = Array.map<StepStatus, MyStep>(stepsOf(r, plan), func(s : StepStatus) : MyStep { {step = s.step; done = s.done; at = s.at} });
-      progress = progressOf(r, plan); couplesVersion = versionsOf(r.id).couples;
+      progress = progressOf(r, plan, true); couplesVersion = versionsOf(r.id).couples;
       allowed = {setCouples = switch (inactive(r)) { case (?b) ?b; case null { if (r.couples == 0) ?#limit else null } }}}) };
   // Boite du pelerin : bon, confirmation, recus de toutes ses reservations, avec numero et validite.
   public shared ({caller}) func myBox(offset : Nat, limit : Nat) : async TrackResult<Page<BoxItem>> {
@@ -1515,7 +1517,7 @@ persistent actor class Commerce(registry : Principal) {
         case (#reserved) openRequests += 1;
         case (#cancelled) { if (r.soldAt != null) cancelledSales += 1 else cancelledRequests += 1 };
         case (#sold) { activeSales += 1; travelersSold += r.travelers.size(); receivedXaf += paidOf(r); dueXaf += dueOf(r);
-          if (progressOf(r, planOf(r.offer)).ready) readyFiles += 1 else incompleteFiles += 1;
+          if (progressOf(r, planOf(r.offer), false).ready) readyFiles += 1 else incompleteFiles += 1;
           switch (r.snapshot.departure) { case (?d) { let left = civilDays(d) - today; if (left >= 0 and left <= soonDays) departuresSoon += 1 }; case null {} } } };
       switch (r.placeAlertAt) { case (?t) { placeAlerts += 1; placeAlertLastAt := later(placeAlertLastAt, t) }; case null {} };
       switch (r.placesCheckAt) { case (?t) { placesChecks += 1; placesCheckLastAt := later(placesCheckLastAt, t) }; case null {} } } };
