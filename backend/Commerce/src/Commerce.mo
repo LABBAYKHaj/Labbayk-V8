@@ -1452,7 +1452,10 @@ persistent actor class Commerce(registry : Principal) {
       case (#provider _) { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } };
       case (#agency a) { try {
           let f1 = reg.decide(a, caller, #readFiles); let f2 = reg.decide(a, caller, #decideRequest); let f3 = reg.decide(a, caller, #verifyDoc); let f4 = reg.decide(a, caller, #manageTasks); let f5 = reg.decide(a, caller, #readRequests);
-          let y1 = yes(await f1); let y2 = yes(await f2); let y3 = yes(await f3); let y4 = yes(await f4); let y5 = yes(await f5);
+          // Les cinq reponses sont d'abord toutes recues, PUIS jugees au meme instant, apres la derniere attente : un accord echu pendant
+          // l'attente des suivantes ne vaut plus rien (registry), le dossier n'est pas construit. (Constat eleve de ChatGPT, demande n° 44.)
+          let d1 = await f1; let d2 = await f2; let d3 = await f3; let d4 = await f4; let d5 = await f5;
+          let y1 = yes(d1); let y2 = yes(d2); let y3 = yes(d3); let y4 = yes(d4); let y5 = yes(d5);
           switch y5 { case (#no e) return #err(e); case (#registry) { registryFailures += 1; return #err(#registry) }; case (#yes) {} };   // le droit d'entree d'abord : sans lui, rien n'est appris
           if (y1 == #registry or y2 == #registry or y3 == #registry or y4 == #registry) { registryFailures += 1; return #err(#registry) };
           canFiles := y1 == #yes; canPay := y2 == #yes; canDoc := y3 == #yes; canTasks := y4 == #yes

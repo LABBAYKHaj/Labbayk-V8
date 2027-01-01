@@ -6,7 +6,7 @@ Rédigée par Claude le 1er janvier 2027 (passage automatique de 19 h 08, heure 
 
 Question posée à chaque méthode : comment la contourner, la bloquer, l'épuiser ou la tromper.
 
-**Résultat en une phrase** : aucun constat élevé ; un constat moyen trouvé pendant la revue est corrigé avec son essai ; il reste des faiblesses d'encombrement lent et deux points d'information.
+**Résultat en une phrase** : ma revue n'avait trouvé aucun constat élevé ; **ChatGPT en a trouvé un**, corrigé avec son essai (T0) ; un constat moyen est corrigé de même ; il reste des faiblesses d'encombrement lent et des points d'information.
 
 ## Ce qui est prouvé
 
@@ -29,16 +29,17 @@ Question posée à chaque méthode : comment la contourner, la bloquer, l'épuis
 
 | N° | Niveau | État | Constat | Suite |
 |---|---|---|---|---|
+| T0 | **Élevé** | **Prouvé, corrigé** (W3-3, W3-4, faute 53) | Trouvé par ChatGPT à la lecture (demande n° 44). `sellerFile` jugeait ses cinq accords du registre un par un, pendant les attentes : un accord de lire les dossiers échu avant l'arrivée de la dernière réponse servait encore, et les états des pièces étaient rendus sur un droit périmé | Corrigé : les cinq réponses sont reçues, puis jugées au même instant, après la dernière attente ; un accord échu donne `registry`, sans dossier. L'essai échoue sur l'ancien code. Égalité exacte avec l'échéance : lue (« > » strict), non réglable à la nanoseconde sous PocketIC |
 | T1 | **Moyen** | **Prouvé, corrigé** (S-38b, faute 43) | `publishRooms` acceptait n'importe quel numéro d'hôtel et créait à chaque fois une ligne de version : un membre avec `manageTasks` pouvait grossir l'état sans limite | Corrigé : seulement un hôtel de l'offre. L'essai échoue sur l'ancien code |
 | T2 | Faible | Lu | **Lignes orphelines.** Renouveler les lignes d'un plan donne de nouveaux numéros ; les états de pièces et de cases des anciens numéros ne sont plus rendus mais restent gardés. Créer puis retirer des chambres garde les clés de rejeu. Croissance lente : chaque ligne coûte un appel au service | À traiter avec la purge du journal (A15, non autorisée) ou par un plafond de renouvellements. Réserve au bilan |
 | T3 | Faible | Lu | **Parcours complets.** `createRoom`, `offerRooms`, `dashboard` et le plan d'une offre jamais vendue parcourent toutes les chambres ou toutes les réservations du service. Sans effet au pilote ; à indexer avant un grand volume | Réserve au bilan |
 | T4 | Faible | Lu | **Réserve de numéros de reçu.** Une rafale de versements plus rapide que les tirages reçoit `unavailable` jusqu'au tirage suivant ; rien n'est écrit et la même clé aboutit. Un membre avec le droit de noter peut provoquer ce refus passager pour les autres vendeurs | Acceptable au pilote ; plafond par vendeur et par minute si besoin |
-| T5 | Information | Lu | L'avancement rendu au pèlerin compte ses lits attribués même non publiés : un nombre, sur ses propres voyageurs, sans chambre ni occupant | À confirmer par ChatGPT |
+| T5 | Information | Lu | L'avancement rendu au pèlerin compte ses lits attribués même non publiés : un nombre, sur ses propres voyageurs, sans chambre ni occupant | **Question au propriétaire** (règle visible, relevée par ChatGPT) |
 | T6 | Information | Lu | Le service a un appel sortant de plus (tirage au hasard), seulement quand la réserve de numéros n'est pas pleine. Comme pour la relecture du registre, une mise à jour demandée pendant cet appel est refusée par le réseau : arrêter le service avant la mise à jour, ou la rejouer | À inscrire au guide de l'essai en ligne |
 | T7 | Information | Prouvé (S-42, S-43, S-45, S-52b) | Verrouillage des couples : décidé par le propriétaire le 1er janvier à 19 h 17 (ticket n° 37), pas encore inscrit à l'annexe. Construit comme interrupteur du propriétaire, à 1 | Inscrire à l'annexe avant la fusion |
 
 ## Non couvert par cette revue
 
-- Courses avec un registre qui retarde ses réponses (essais d'attente du lot 3a : à écrire).
+- Courses avec un registre qui retarde ses réponses : couvertes pour le dossier du vendeur, le versement, la contre-écriture et l'affectation d'un lit (W3-1 à W3-10) ; pas pour les autres écritures.
 - Coût en cycles des nouvelles méthodes, en particulier `sellerFile` (cinq décisions du registre demandées ensemble).
 - L'interface : revue de ChatGPT.

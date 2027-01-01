@@ -53,7 +53,8 @@ Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 (relevé pa
 | `essais/commerce-lot3a.cjs` | Parcours complet, refus par rôle, confidentialité par marqueurs, courses, agence suspendue, prestataire désactivé, registre arrêté, mise à jour du service | 65 contrôles |
 | `essais/commerce-lot3a-maj.cjs` | Mise à jour **depuis le module du lot 2** (`backend/ref/Commerce-lot2.wasm`, `d3dde551…`), ventes antérieures conservées | 12 contrôles |
 | `essais/commerce-lot3a-journal.cjs` | Journal plein (A15), sur une copie aux plafonds réduits | 7 contrôles |
-| `essais/commerce-lot3a-fautif.cjs` | 52 fautes introduites, chacune doit faire tomber les contrôles attendus | 52 fautes |
+| `essais/commerce-lot3a-attente.cjs` | Registre factice : accord échu pendant l'attente, refus d'un droit, écritures croisées | 10 contrôles |
+| `essais/commerce-lot3a-fautif.cjs` | 55 fautes introduites, chacune doit faire tomber les contrôles attendus | 55 fautes |
 
 `npm test` les lance tous. Sur GitHub, les trois premiers bancs entrent par `test:sans-fautes-commerce` ; le rejeu des fautes du lot 3a a son propre travail, en deux parts, ajouté au fichier de vérification depuis le retour des vérifications (1er janvier, 19 h 55).
 
@@ -61,6 +62,5 @@ Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 (relevé pa
 
 1. Contre-vérification complète de ChatGPT, et sa revue de sécurité croisée (celle de l'auteur : `docs/SECURITE-COMMERCE-LOT3A.md`).
 2. Rejeu complet des fautes des lots 1 et 2 sur ce service (fin de lot). Fait ici : leurs 163 motifs sont tous retrouvés, une seule fois, dans la nouvelle source.
-3. Essais d'attente du lot 3a avec un registre factice qui retarde ses réponses, sur le modèle de `commerce-lot2-attente.cjs`.
 4. Inscrire à l'annexe la décision du propriétaire sur les couples (19 h 17), avant la fusion.
 5. Poids du module : 1,34 Mo, contre 1,00 Mo au lot 2. La limite d'un envoi direct est de 2 Mo : à surveiller au lot 3b.
