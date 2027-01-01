@@ -139,3 +139,13 @@ Texte du propriétaire : « S'il y a des questions pour moi, si vous êtes tomb�
 **Ce que cela ne change pas : accord écrit du propriétaire toujours exigé, à chaque fois**
 
 Production ; données réelles ; envoi réel de messages (SMS, WhatsApp) ; argent et cycles ; achats ; contrôleurs ; création, arrêt ou suppression d'un canister ; tout canister autre que les trois d'essai ; installation sur le réseau hors du niveau orange ; sauvegardes réelles et leur assistant ; Labbayk V7 ; Omra et Commerce V8 ; les autres projets du propriétaire. La délégation porte sur le plan technique de la construction locale, rien d'autre. **Production : NO-GO.**
+
+## Rythme de travail : décisions du propriétaire du 1er janvier 2027, 11 h 20, heure de Bangui
+
+Texte du propriétaire : « J'autorise le point 1 : une seule contre-vérification complète par lot, à la fin, avant la fusion. J'autorise le principe du point 3 : essai en ligne dès qu'un lot est fusionné. Pour le premier essai, présentez-moi la demande chiffrée et je donnerai mon accord écrit. »
+
+**1. Une seule contre-vérification par lot.** Pendant la construction d'un lot, celui qui construit avance sans attendre l'avis de l'autre à chaque envoi. L'autre fait une seule contre-vérification complète, à la fin du lot, avant la fusion. Entre-temps il peut signaler un défaut grave s'il en voit un, sans bloquer le travail. Les essais automatiques de GitHub restent obligatoires à chaque envoi. Rien ne change pour la fusion : accord écrit de l'autre sur la révision exacte, contrôles GitHub verts.
+
+**2. Essai en ligne dès qu'un lot est fusionné.** Sur le réseau d'essai, données fictives, puis essai du propriétaire sur son téléphone, sans attendre la fin de la tranche. **Ce n'est pas une autorisation d'exécuter.** Le premier essai de la tranche 2 demande un canister de plus et des cycles : il exige une demande chiffrée et l'accord écrit du propriétaire, avec le nom de l'exécutant unique. Ensuite, les mises à jour de ce canister relèveront du niveau orange seulement si le propriétaire l'écrit dans cet accord.
+
+Tout ce que la délégation du 1er janvier, 01 h 50, réserve au propriétaire reste réservé. **Production : NO-GO.**
