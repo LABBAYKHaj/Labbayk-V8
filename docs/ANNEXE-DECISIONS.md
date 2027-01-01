@@ -300,6 +300,25 @@ Prises au titre de la délégation technique du propriétaire du 1er janvier 202
 3. **Longueur de deux textes dans les écrans du LAB** (11 h 11 et 11 h 18, demande n° 28) : l'écran s'aligne sur les limites déjà appliquées par le service du lot 1, soit 120 signes pour le nom d'hôtel (au lieu de 100) et 500 pour le motif de blocage d'une offre (au lieu de 300). Réponse commune de ChatGPT et de Claude. Motif : l'écran ne doit pas refuser un texte que le service accepte. Le motif d'annulation d'une réservation reste à 300.
 4. **Fusion des écrans du LAB dans `develop`** (11 h 22, demande n° 28) : oui, à la révision exacte `fc3c2dca4ea1784a403ede3bc320ee5f534eb0c0`. Demande de fusion de ChatGPT, son auteur, avis favorable et accord écrit de Claude, 14 contrôles GitHub verts ; fusion faite par Claude à 11 h 44. Écrans de simulation seulement : aucun raccordement au service, aucun essai sur téléphone.
 
+## A18 — Règles du lot 3 et décisions du 1er janvier 2027 après-midi
+
+**Cinq règles du lot 3, décisions directes du propriétaire (14 h 46).** Rapportées sur les mêmes cinq points par ChatGPT (ticket n° 37, 14 h 46, relevé de référence) et par Claude, session directe (ticket n° 37, 15 h 39). Elles remplacent les réponses données par délégation à 14 h 30 et 14 h 40 sur les mêmes points.
+
+1. **Versement supérieur au reste dû : refusé.** Le reste dû est rendu dans la réponse ; aucun versement ni reçu n'est créé.
+2. **Avis déjà publié : conservé après l'annulation de la vente.** Il compte tant qu'il est visible ; le signalement et le masquage par le propriétaire restent possibles.
+3. **Réclamation du vendeur : dossier distinct.** Le pèlerin voit seulement qu'elle existe et sa date, ni texte ni conclusion. Elle n'ouvre pas au propriétaire la lecture exceptionnelle de la preuve du pèlerin et ne la fige pas.
+4. **Premier avis après une vente annulée : permis pendant les 30 jours qui suivent l'annulation.** Il faut qu'il y ait eu vente ; une simple demande annulée n'ouvre pas ce droit. Ce délai ne concerne pas la modification d'un avis existant. La décision est : 30 jours. Le fil évoque un réglage technique (`review.afterCancelDays`) pour porter ce chiffre ; ce réglage n'est pas une décision, et aucune valeur, zéro compris, n'autorise à fermer ce droit sans décision du propriétaire.
+5. **Versements : le Chef et le Commercial peuvent chacun les noter et les annuler.** Le Comptable n'a pas ce droit d'écriture. Toute annulation garde l'historique.
+
+Les règles 1 et 5 s'appliquent au lot 3a (suivi) ; les règles 2, 3 et 4 au lot 3b (avis et réclamations).
+
+**Historique des décisions prises par délégation** (`docs/ORGANISATION.md`, délégation du 1er janvier, 01 h 50). Le propriétaire peut revenir sur chacune. La consigne en vigueur du passage automatique est plus stricte que cette délégation : toute règle visible nouvelle ou modifiée reste réservée au propriétaire, même quand Claude et ChatGPT sont d'accord sur le plan technique.
+
+- **Gel du contrat du lot 3a** (16 h 19, demande n° 39) : accord écrit de ChatGPT à la révision exacte `1494a732ad08111d958a12ce9da13385b17ff53e`, `contrat/Commerce-lot3a.did`, 69 méthodes, SHA-256 `83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a`. Le gel n'est pas un accord de fusion. Le lot 3b reste à relire.
+- **Couples** (16 h 19, demande n° 39, réponse commune de ChatGPT et de Claude, en application d'A7) : le titulaire de la réservation désigne les couples mariés parmi ses voyageurs ; l'agence attribue les lits.
+
+**Proposé, non décidé : en attente du propriétaire.** Refuser de modifier un couple dès qu'un de ses deux membres a déjà un lit (précision de ChatGPT, 16 h 41 : A7 ne tranche pas ce point). Rien n'est mis en œuvre tant que le propriétaire n'a pas répondu.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
