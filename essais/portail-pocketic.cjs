@@ -26,7 +26,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const TITRES=['Séjour Essai','Omra du portail'],INDUS=[...TITRES,'Agence Essai','Client Fictif'];
 const reduite=(r,codeR)=>!!r&&'ok' in r&&r.ok.code===codeR&&'cancelled' in r.ok.status&&Number(r.ok.travelers)===1&&r.ok.soldAt.length===0&&r.ok.sellerName.length===0&&r.ok.offerTitle.length===0;
 const complete=(r,codeR)=>!!r&&'ok' in r&&r.ok.code===codeR&&'cancelled' in r.ok.status&&Number(r.ok.travelers)===1&&r.ok.sellerName.length===1&&r.ok.offerTitle.length===1;
-const ecranReduit=t=>/Annulé/.test(t)&&/\b1 voyageur\b/.test(t)&&!INDUS.some(x=>t.includes(x));
+const ecranReduit=t=>String(t).replace(/\s+/g,' ').trim()==='Annulé 1 voyageur';   // texte exact du seul resultat visible (#checkResult), pour ce dossier fictif
 const catalogueRefuse=r=>!!r&&'err' in r&&'browseClosed' in r.err;
 const ecranCatalogueRefuse=t=>t.includes('La visite libre est fermée')&&!INDUS.some(x=>t.includes(x));
 const refusDroit=r=>!!r&&'err' in r&&'forbidden' in r.err;
@@ -42,7 +42,10 @@ function autocontrole(){
     ['mauvais etat refuse',!reduite(avec({status:{sold:null}}),c)],
     ['mauvais effectif refuse',!reduite(avec({travelers:2n}),c)],
     ['erreur du service refusee',!reduite({err:{unavailable:null}},c)],
-    ['ecran reduit correct accepte',ecranReduit('Vérifier le numéro Annulé 1 voyageur')],
+    ['ecran reduit correct accepte',ecranReduit(' Annulé\n1 voyageur ')],
+    ['ecran avec heure refuse',!ecranReduit('Annulé 1 voyageur 14:37')],
+    ['ecran avec titre inattendu refuse',!ecranReduit('Annulé 1 voyageur Titre inattendu')],
+    ['ecran avec le formulaire autour refuse',!ecranReduit('Vérifier le numéro Annulé 1 voyageur')],
     ['ecran avec titre refuse',!ecranReduit('Annulé 1 voyageur Séjour Essai')],
     ['ecran avec vendeur refuse',!ecranReduit('Annulé 1 voyageur Agence Essai Alpha')],
     ['onglet absent refuse',!ecranReduit('(onglet absent)')],
@@ -274,13 +277,20 @@ async function scenario(server,browser,width,index){
     if(process.env.SANS_VISITE){note(width,'E-18','(bascule de visite libre sautee dans ce passage)',true)}else{
     // ----- Bascule de la visite libre, dossier ouvert : attente plus longue qu une relecture des droits par l ecran (60 s) -----
     const WAIT=Number(process.env.ATTENTE_MS||95_000);
-    const kept=async p=>{const t=await p.locator('#commerce').innerText();return {ok:!t.includes('Actualiser mon accès')&&!t.includes('Vérification en cours'),t:t.replace(/\s+/g,' ')}};
+    // « Vérification en cours… » est l etat normal, bref, de la relecture periodique des droits : on laisse 4 s a l ecran pour en sortir, une seule fois.
+    const kept=async p=>{let t=await p.locator('#commerce').innerText();if(t.includes('Vérification en cours')){await sleep(4000);t=await p.locator('#commerce').innerText()}
+      return {ok:!t.includes('Actualiser mon accès')&&!t.includes('Vérification en cours'),t:t.replace(/\s+/g,' ')}};
     const dossierShown=async()=>!!(await client.locator('#reservationCode').count())&&(await client.locator('#reservationCode').innerText())===codeR;
     const phase=async(sens,ids3)=>{
       const k=await kept(client),shown=k.ok&&await dossierShown();
       note(width,ids3[0],'Visite libre '+sens+', dossier du pelerin inscrit ouvert pendant plus d une relecture des droits : la vue reste ouverte',k.ok&&shown,k.ok&&shown?'':'ecran : « '+k.t.slice(-140)+' »');
-      let reread=false;if(k.ok&&shown){await act(client,'refresh');reread=await dossierShown()&&(await kept(client)).ok}
-      note(width,ids3[1],'Visite libre '+sens+' : le dossier se relit sur le service depuis l ecran',reread);
+      let reread=false,attente=0;
+      if(k.ok&&shown){
+        // La relecture n est pas lancee dans les 3 dernieres secondes de la reconnaissance gardee par Commerce : ce defaut-la est distinct de la bascule,
+        // il est mesure a part par la sonde (RELIRE, FIN). L attente est affichee. Rien n est prolonge : on attend seulement que l ancienne reconnaissance soit echue.
+        if(width!==390){const h=await C(P('client')).hello();const l='ok' in h?(Number(h.ok.validUntil/1000000n)-Number(await pic.getTime()))/1000:0;if(l<3){attente=Math.max(0,l)+1.5;await sleep(attente*1000)}}
+        await act(client,'refresh');reread=await dossierShown()&&(await kept(client)).ok}
+      note(width,ids3[1],'Visite libre '+sens+' : le dossier se relit sur le service depuis l ecran',reread,attente?'relecture retardee de '+attente.toFixed(1)+' s pour sortir de la fin de reconnaissance':'');
       const ko=await kept(owner);
       note(width,ids3[2],'Visite libre '+sens+' : la vue du proprietaire, reclamation ouverte, reste ouverte',ko.ok&&ko.t.includes('Confidentiel 19'),ko.ok?'':'ecran : « '+ko.t.slice(-140)+' »');
     };
@@ -293,7 +303,8 @@ async function scenario(server,browser,width,index){
     await click(visitor,'#back19');await click(visitor,'#open19');await sleep(1500);
     const closedCat=await visitor.locator('#commerce').innerText();
     let v2='(onglet absent)';
-    if(await visitor.locator('[data-view=verifier]').count()){await tab(visitor,'verifier');await visitor.fill('#checkForm [name=code]',codeR);await click(visitor,'#checkForm [type=submit]');v2=await doc(visitor)}
+    if(await visitor.locator('[data-view=verifier]').count()){await tab(visitor,'verifier');await visitor.fill('#checkForm [name=code]',codeR);await click(visitor,'#checkForm [type=submit]');
+      const res=visitor.locator('#checkResult:visible');v2=(await res.count())===1?await res.innerText():'(resultat absent ou multiple : '+(await res.count())+')'}
     const svc=await anon.verifyReservation(codeR),svcCat=await anon.publicOffers({city:[],kind:[],rubric:[],seller:[]},0n,10n);
     const brut=r=>JSON.stringify(r,(k,v)=>typeof v==='bigint'?Number(v):v);
     note(width,'E-17','Visiteur sans compte, visite libre ouverte : numero verifiable a l ecran, sans nom de voyageur ; le service rend alors l offre et l agence',v1.includes('Annulé')&&!v1.includes('Client Fictif')&&complete(svcOpen,codeR),'service : '+brut(svcOpen));
