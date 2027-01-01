@@ -55,7 +55,7 @@ Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 (relevé pa
 | `essais/commerce-lot3a-journal.cjs` | Journal plein (A15), sur une copie aux plafonds réduits | 7 contrôles |
 | `essais/commerce-lot3a-fautif.cjs` | 52 fautes introduites, chacune doit faire tomber les contrôles attendus | 52 fautes |
 
-`npm test` les lance tous. Le fichier de vérification de GitHub n'est pas modifié (décision du propriétaire) : les trois premiers bancs y entrent par `test:sans-fautes-commerce` ; le rejeu des fautes du lot 3a devra y être ajouté au retour des vérifications.
+`npm test` les lance tous. Sur GitHub, les trois premiers bancs entrent par `test:sans-fautes-commerce` ; le rejeu des fautes du lot 3a a son propre travail, en deux parts, ajouté au fichier de vérification depuis le retour des vérifications (1er janvier, 19 h 55).
 
 ## Ce qui reste avant la clôture du lot
 
