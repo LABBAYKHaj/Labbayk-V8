@@ -41,7 +41,7 @@ Deux lignes changent dans le lot 2, sans toucher à ses signatures : « Vendu »
 
 ## Couples : décision du propriétaire, construite comme interrupteur
 
-Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 (relevé par Claude, session directe, au ticket n° 37, et confirmé par ChatGPT dans la demande n° 43) : **un couple ne se modifie plus tant qu'un de ses membres a un lit attribué ; l'agence retire d'abord le lit.** L'annexe A18 le dit encore « en attente » : **l'inscription à l'annexe est une condition de la fusion de ce lot.**
+Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 : **un couple ne se modifie plus tant qu'un de ses membres a un lit attribué ; l'agence retire d'abord le lit.** La décision est inscrite à l'annexe A18.
 
 - Réglage `couples.lockOnBed`, **à 1 au départ** : toute paire ajoutée, retirée ou changée dont un membre a un lit, dans l'un ou l'autre hôtel, est refusée (`bedAssigned`). Les autres paires restent modifiables. Prouvé : S-41b, S-42, S-45, S-52b.
 - À 0, si le propriétaire revient sur sa décision : seule la séparation des hommes et des femmes (A7) est gardée ; un changement est refusé s'il laissait un homme et une femme non mariés dans la même chambre (`mixedRoom`). Prouvé : S-43.
@@ -62,5 +62,4 @@ Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 (relevé pa
 
 1. Contre-vérification complète de ChatGPT, et sa revue de sécurité croisée (celle de l'auteur : `docs/SECURITE-COMMERCE-LOT3A.md`).
 2. Rejeu complet des fautes des lots 1 et 2 sur ce service (fin de lot). Fait ici : leurs 163 motifs sont tous retrouvés, une seule fois, dans la nouvelle source.
-4. Inscrire à l'annexe la décision du propriétaire sur les couples (19 h 17), avant la fusion.
 5. Poids du module : 1,34 Mo, contre 1,00 Mo au lot 2. La limite d'un envoi direct est de 2 Mo : à surveiller au lot 3b.
