@@ -20,6 +20,7 @@ persistent actor class RegistreFactice(admin : Principal) {
   var accounts : [(Principal, Nat)] = [];
   var existsMode : Nat = 0;   // lecture d'existence : 0 repond ; 1 rend l'erreur unavailable ; 2 rend forbidden (service non enregistre) ; 3 s'arrete (panne)
   // Retenue : la prochaine reponse de decide ou de accountsExist (une seule) n'est rendue qu'apres release(). L'essai impose ainsi l'ordre de deux ecritures.
+  var holdAcc : Bool = false;
   var hold : Bool = false; var holding : Bool = false; var released : Bool = false;
   func step() { switch next { case (?s) { state := s; seq += 1; next := null }; case null {} } };
   // ----- commandes de l'essai -----
@@ -46,7 +47,9 @@ persistent actor class RegistreFactice(admin : Principal) {
     step(); r };
   // Tout appelant a le compte 1, sauf ceux que l'essai a designes (lot 2 : un pelerin distinct du vendeur).
   public func setAccount(p : Principal, n : Nat) : async () { accounts := Array.concat(Array.filter<(Principal, Nat)>(accounts, func(x : (Principal, Nat)) : Bool { x.0 != p }), [(p, n)]) };
-  public func accountOf(p : Principal) : async RResult<?Nat> { switch (Array.find<(Principal, Nat)>(accounts, func(x : (Principal, Nat)) : Bool { x.0 == p })) { case (?x) #ok(?x.1); case null #ok(?1) } };
+  // Retenue de la prochaine reponse de accountOf (une seule), a part de l'autre : elle impose l'ordre quand la premiere ecriture est celle d'un prestataire.
+  public func holdNextAccount() : async () { holdAcc := true; released := false };
+  public func accountOf(p : Principal) : async RResult<?Nat> { if (holdAcc) { holdAcc := false; holding := true; while (not released) { await noop() }; holding := false }; switch (Array.find<(Principal, Nat)>(accounts, func(x : (Principal, Nat)) : Bool { x.0 == p })) { case (?x) #ok(?x.1); case null #ok(?1) } };
   public func isAdmin(p : Principal) : async RResult<Bool> { #ok(p == admin and not adminGone) };
   // Le compte 1 existe, aucun autre. Si l'essai l'a commande, le proprietaire perd son droit juste APRES cette reponse.
   public func accountsExist(ids : [Nat]) : async RResult<[Bool]> { await* retain(); exists += 1;

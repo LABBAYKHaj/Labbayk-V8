@@ -158,10 +158,18 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const hP=ok(await C(prov.key).createHotel(sP,'hP',hot('Residence Prestataire','makkah',21_423_000n,39_826_206n)));
   const lodg=(rubric,hs)=>({kind:{omra:null},rubric:{[rubric]:null},tier:[],title:'Prestation fictive '+rubric,about:'',departure:[],return:[],depositXaf:[],options:[opt('',hs,[prix(null,50_000n)])]});
   const pL=ok(await C(prov.key).createOffer(sP,'pL',lodg('lodging',[hP]))),pT=ok(await C(prov.key).createOffer(sP,'pT',lodg('ticket',[]))),pH=ok(await C(prov.key).createOffer(sP,'pH',{...hajj(hP),options:[opt('',[],[prix(null,5n)])]})),pS=ok(await C(prov.key).createOffer(sP,'pS',lodg('lodging',[])));
+  test('D-39a','Prestataire agree et actif, avec une offre en brouillon seulement : pas de profil public (decision du proprietaire, 31 decembre, 22 h 57)',code(await anonyme.sellerProfile(sP)),'notFound');
   test('D-39','Prestataire : hebergement publie ; billet hors agrement refuse ; Hajj refuse ; hebergement sans hotel refuse',[code(await C(prov.key).publishOffer(pL,1n)),code(await C(prov.key).publishOffer(pT,1n)),code(await C(prov.key).publishOffer(pH,1n)),code(await C(prov.key).publishOffer(pS,1n))].join(','),'ok,forbidden,hajjNotApproved,invalid');
   test('D-40','Offre du prestataire au catalogue, sous son nom ; un autre compte n agit pas a sa place',[ok(await anonyme.publicOffer(pL)).sellerName,code(await C(stranger.key).updateOffer(pL,2n,lodg('lodging',[hP]))),code(await C(chiefA.key).suspendOffer(pL,2n))].join(','),'Prestataire Essai,forbidden,forbidden');
+  {const pf=async()=>{const r=await anonyme.sellerProfile(sP);return 'ok' in r?r.ok.name+':'+r.ok.rubrics.map(x=>Object.keys(x)[0]).join('+')+(J(r.ok).includes('PAIEMENT')?':PAIEMENT':''):code(r)};
+   test('D-40b','Une offre publiee : le profil public du prestataire existe, avec son nom et ses rubriques, sans moyen de paiement',await pf(),'Prestataire Essai:lodging');
+   const pL2=ok(await C(prov.key).createOffer(sP,'pL2',lodg('lodging',[hP])));ok(await C(prov.key).publishOffer(pL2,1n));ok(await C(prov.key).suspendOffer(pL,2n));
+   test('D-40c','Deuxieme offre publiee, la premiere retiree : le profil est maintenu',await pf(),'Prestataire Essai:lodging');
+   ok(await C(prov.key).suspendOffer(pL2,2n));
+   test('D-40d','Plus aucune offre publiee : le profil disparait aussitot',await pf(),'notFound');
+   test('D-40e','La premiere offre est reprise : le profil revient',[code(await C(prov.key).resumeOffer(pL,3n)),await pf()].join(','),'ok,Prestataire Essai:lodging')}
   ok(await C(admin).setProvider(prov.account,1n,'Prestataire Essai',[{lodging:null}],false));
-  test('D-41','Prestataire desactive : hors catalogue ; liste complete fermee ; liste breve et retrait encore possibles',[code(await anonyme.publicOffer(pL)),code(await anonyme.sellerProfile(sP)),code(await C(prov.key).sellerOffers(sP,0n,10n)),code(await C(prov.key).sellerOffersBrief(sP,0n,10n)),code(await C(prov.key).createOffer(sP,'pZ',lodg('lodging',[hP]))),code(await C(prov.key).suspendOffer(pL,2n))].join(','),'notFound,notFound,suspended,ok,suspended,ok');
+  test('D-41','Prestataire desactive : hors catalogue ; liste complete fermee ; liste breve et retrait encore possibles',[code(await anonyme.publicOffer(pL)),code(await anonyme.sellerProfile(sP)),code(await C(prov.key).sellerOffers(sP,0n,10n)),code(await C(prov.key).sellerOffersBrief(sP,0n,10n)),code(await C(prov.key).createOffer(sP,'pZ',lodg('lodging',[hP]))),code(await C(prov.key).suspendOffer(pL,4n))].join(','),'notFound,notFound,suspended,ok,suspended,ok');
 
   // ----- Prix masques (reglage public.prices du registre) -----
   ok(await e.setSetting('public.prices',0n));await settle(21_000);

@@ -1,6 +1,7 @@
 'use strict';
 // Service Commerce, LOT 2 : journal plein (decision du proprietaire du 31 decembre 2026, 23 h 57). Une action qui exige une trace est REFUSEE
-// si la trace ne peut pas etre ecrite. Le service est compile ici avec un journal de 150 evenements au lieu de 20 000, pour le remplir vite.
+// si la trace ne peut pas etre ecrite. Depuis la reprise du lot 1 (S2), le journal a trois budgets separes : les lectures du proprietaire prennent
+// leur trace sur le budget de l'administration. Le service est compile ici avec 150 evenements ordinaires (au lieu de 20 000) et 6 de l'administration (au lieu de 5 000).
 // DEUX canisters reels sous PocketIC : le registre R4 et Commerce. Identites, agences, hotels et offres fictifs.
 // node essais/commerce-lot2-journal.cjs
 const path=require('node:path');
@@ -9,8 +10,9 @@ const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const fsJ=require('node:fs'),osJ=require('node:os'),cpJ=require('node:child_process');
 // --src=chemin : rejouer sur une autre source du service (copie fautive de commerce-lot2-fautif.cjs).
-const srcJ=fsJ.readFileSync(process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'Commerce/src/Commerce.mo'),'utf8');if(srcJ.split('transient let MAX_EVENTS : Nat = 20_000;').length!==2)throw new Error('constante du journal introuvable');
-const tmpJ=fsJ.mkdtempSync(path.join(osJ.tmpdir(),'commerce-journal-'));fsJ.writeFileSync(path.join(tmpJ,'Commerce.mo'),srcJ.replace('transient let MAX_EVENTS : Nat = 20_000;','transient let MAX_EVENTS : Nat = 150;'));
+const srcJ=fsJ.readFileSync(process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'Commerce/src/Commerce.mo'),'utf8');const SUBJ=[['transient let MAX_EVENTS : Nat = 20_000;','transient let MAX_EVENTS : Nat = 150;'],['transient let MAX_SENSITIVE : Nat = 5_000;','transient let MAX_SENSITIVE : Nat = 6;']];
+for(const [x] of SUBJ)if(srcJ.split(x).length!==2)throw new Error('constante du journal introuvable : '+x);
+const tmpJ=fsJ.mkdtempSync(path.join(osJ.tmpdir(),'commerce-journal-'));fsJ.writeFileSync(path.join(tmpJ,'Commerce.mo'),SUBJ.reduce((v,[x,y])=>v.replace(x,y),srcJ));
 cpJ.execFileSync(process.execPath,[path.join(B,'build.cjs'),'Commerce',path.join(tmpJ,'Commerce.mo'),tmpJ],{encoding:'utf8'});
 const regW=path.join(B,'Entreprise/build/Entreprise.wasm'),comW=path.join(tmpJ,'Commerce.wasm');
 const regIdl=require(path.join(B,'Entreprise/build/Entreprise.idl.cjs')).idlFactory,comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
@@ -81,16 +83,23 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('J-1','Journal non plein : le proprietaire lit le dossier et la preuve, chaque lecture laisse une trace',[code(await C(admin).claimReservation(r1)),code(await C(admin).proof(r1))].join(','),'ok,ok');
   {const e0=ok(await C(admin).status()).events;const L=await C(admin).claims(0n,10n);
    test('J-1b','Journal non plein : la liste des reclamations est servie au proprietaire, avec une trace',[code(L),L.ok&&L.ok.total,ok(await C(admin).status()).events-e0].join(','),'ok,1,1')}
-  let s0=ok(await C(admin).status());let v=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM).version,n=0;
+  let v=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM).version,n=0;
   while(ok(await C(admin).status()).unlogged===0n&&n<400){ok(await C(salesA.key).setPlaces(o1,hM,v,10n));v++;n++}
+  const sOrd=ok(await C(admin).status());
+  test('J-2','Le quota ordinaire est plein : des evenements ordinaires ne sont plus consignes, et le proprietaire le voit',[n<400,sOrd.unlogged>0n].join(','),'true,true');
+  {const L=await C(admin).claims(0n,10n);
+   test('J-2b','Budgets separes : quota ordinaire plein, la lecture du proprietaire est encore servie ET tracee (budget de l administration)',[code(L),ok(await C(admin).status()).events-sOrd.events].join(','),'ok,1')}
+  // Le budget de l'administration (6 dans cette copie) : 3 lectures en J-1 et J-1b, 1 en J-2b, encore 2 pour le remplir.
+  test('J-2c','Les deux dernieres places du budget de l administration sont prises par deux lectures tracees',[code(await C(admin).claims(0n,10n)),code(await C(admin).claimReservation(r1))].join(','),'ok,ok');
   const s1=ok(await C(admin).status());
-  test('J-2','Le journal est plein : des evenements ne sont plus consignes, et le proprietaire le voit',[s1.events===s1.eventsMax,s1.unlogged>0n].join(','),'true,true');
   test('J-3','Journal plein : la lecture d un dossier de reclamation par le proprietaire est REFUSEE, pas servie sans trace',code(await C(admin).claimReservation(r1)),'unavailable');
   test('J-4','Journal plein : la lecture de la preuve par le proprietaire est refusee aussi',code(await C(admin).proof(r1)),'unavailable');
   test('J-4b','Journal plein : la LISTE des reclamations est refusee aussi au proprietaire, elle n est pas servie sans trace',code(await C(admin).claims(0n,10n)),'unavailable');
   test('J-5','Le pelerin et le vendeur, qui n ont pas besoin de trace pour leur propre dossier, lisent toujours',[code(await C(p1.key).proof(r1)),code(await C(salesA.key).proof(r1)),code(await C(p1.key).myReservation(r1))].join(','),'ok,ok,ok');
   test('J-6','Aucune trace de lecture n a ete ajoutee apres le refus : le journal n a pas grandi',ok(await C(admin).status()).events,s1.events);
   test('J-7','Alerte du proprietaire sans place libre au journal : chacun des trois refus est compte dans « unlogged » de status',ok(await C(admin).status()).unlogged-s1.unlogged,3);
+  {const e1=ok(await C(admin).status()).events;const r=await C(chiefA.key).setPaymentInfo(sA,1n,'PAIEMENT-FICTIF-70000002');
+   test('J-8','Budget des paiements independant : quota ordinaire et budget de l administration pleins, l agence change encore ses moyens de paiement, avec sa trace',[code(r),ok(await C(admin).status()).events-e1].join(','),'ok,1')}
  }finally{if(pic)await pic.tearDown();await server.stop();fsJ.rmSync(tmpJ,{recursive:true,force:true})}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

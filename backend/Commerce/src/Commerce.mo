@@ -166,9 +166,10 @@ persistent actor class Commerce(registry : Principal) {
 
   // ======================= Etat =======================
   type Photo = {mime : Text; data : Blob};
-  type SellerRow = {paymentInfo : Text; version : Version; hajjApproved : Bool; hajjVersion : Version};
+  // paymentBy, paymentAt : auteur et date de la valeur en vigueur des moyens de paiement, gardes AVEC la fiche : ils ne dependent pas de la place au journal.
+  type SellerRow = {paymentInfo : Text; version : Version; hajjApproved : Bool; hajjVersion : Version; paymentBy : ?Principal; paymentAt : Time};
   type KeyRow = {content : Blob; id : Nat};   // content : le contenu encode en Candid, compare octet pour octet (ce n'est pas une empreinte)
-  type Event = {at : Time; who : Principal; what : Text; subject : Nat};
+  type Event = {at : Time; who : Principal; what : Text; subject : Nat; sensitive : Bool};
   var nextHotel : Nat = 1; var changeSeq : Nat = 0;
   let hotels = Map.empty<Nat, Hotel>();
   let photos = Map.empty<Nat, [Photo]>();
@@ -199,8 +200,19 @@ persistent actor class Commerce(registry : Principal) {
   // Resultat de hello(), lie a l'appelant, avec sa propre duree.
   type Known = {account : ?AccountId; admin : Bool; browseOpen : Bool; until : Time};
   let known = Map.empty<Principal, Known>();
-  var events : [Event] = []; var unlogged : Nat = 0; var registryFailures : Nat = 0; var photoBytes : Nat = 0;
-  transient let MAX_EVENTS : Nat = 20_000; transient let PAGE_MAX : Nat = 50;
+  // Journal : une ligne par evenement, rangee par numero d'ordre ; une ecriture n'en recopie aucune autre. Deux quotas SEPARES :
+  // les evenements ordinaires (hotels, offres, places : frequents, a la main des vendeurs) ont le leur ; les evenements sensibles
+  // (moyens de paiement, agrement Hajj, prestataire, blocage et deblocage, reglage) ont une reserve que les ordinaires ne peuvent pas entamer.
+  // La reserve sensible a elle-meme deux budgets SEPARES : celui des moyens de paiement (a la main des vendeurs) et celui de l'administration,
+  // pour qu'aucun vendeur ne puisse priver le proprietaire de ses traces. Decision du proprietaire (31 decembre 2026, 23 h 57) : une action qui
+  // EXIGE une trace est refusee (unavailable) si la trace ne peut pas etre ecrite ; la trace est inscrite AVANT la modification, dans la meme etape,
+  // sans attente entre les deux. Un RETRAIT de surete (retirer une offre, bloquer, retirer un agrement, desactiver) n'est jamais empeche :
+  // il passe, et l'omission est comptee. Alerte du proprietaire : unlogged (lu par status) augmente a chaque refus et a chaque omission ;
+  // ce compteur ne depend d'aucune place libre.
+  let payDays = Map.empty<Text, (Int, Nat)>();   // par vendeur : (jour, changements des moyens de paiement ce jour-la)
+  let journal = Map.empty<Nat, Event>(); var nextEvent : Nat = 0; var ordinaryEvents : Nat = 0; var sensitiveEvents : Nat = 0; var paymentEvents : Nat = 0;
+  var unlogged : Nat = 0; var registryFailures : Nat = 0; var photoBytes : Nat = 0;
+  transient let MAX_EVENTS : Nat = 20_000; transient let MAX_SENSITIVE : Nat = 5_000; transient let MAX_PAYMENT : Nat = 20_000; transient let PAGE_MAX : Nat = 50;
   transient let FRESH_NS : Int = 60_000_000_000;   // limite stricte : une observation de 60 secondes ou plus ne vaut plus rien
   transient let REFRESH_S : Nat = 20;              // relecture du registre : trois tentatives avant l'echeance
   transient let KNOWN_MAX : Nat = 20_000; transient let AMOUNT_MAX : Nat = 1_000_000_000;
@@ -212,6 +224,7 @@ persistent actor class Commerce(registry : Principal) {
     ("offers.perSeller", 1, 5_000, 200),
     ("hotels.perSeller", 1, 2_000, 100),
     ("places.max", 1, 1_000_000, 10_000),
+    ("payment.changesPerDay", 1, 100, 5),        // changements des moyens de paiement par vendeur et par jour
     ("photoBytes.perSeller", 1_000_000, 2_000_000_000, 30_000_000),   // poids total des photos d'un vendeur
     ("photoBytes.total", 1_000_000, 20_000_000_000, 500_000_000),
     ("travelers.max", 1, 50, 10),                                     // lot 2 : voyageurs par reservation
@@ -221,11 +234,22 @@ persistent actor class Commerce(registry : Principal) {
   ];
   func settingDef(k : Text) : ?(Text, Nat, Nat, Nat) { Array.find(SETTINGS, func(s : (Text, Nat, Nat, Nat)) : Bool { s.0 == k }) };
   func setting(k : Text) : Nat { switch (Map.get(settingRows, Text.compare, k)) { case (?r) r.value; case null { switch (settingDef(k)) { case (?d) d.3; case null 0 } } } };
-  func log(who : Principal, what : Text, subject : Nat) { if (events.size() >= MAX_EVENTS) { unlogged += 1 } else { events := Array.concat(events, [{at = Time.now(); who; what; subject}]) } };
+  func record(who : Principal, what : Text, subject : Nat, sensitive : Bool) {
+    if (if sensitive sensitiveEvents >= MAX_SENSITIVE else ordinaryEvents >= MAX_EVENTS) { unlogged += 1; return };
+    Map.add(journal, Nat.compare, nextEvent, {at = Time.now(); who; what; subject; sensitive}); nextEvent += 1;
+    if sensitive sensitiveEvents += 1 else ordinaryEvents += 1 };
+  func log(who : Principal, what : Text, subject : Nat) { record(who, what, subject, false) };
+  func logSensitive(who : Principal, what : Text, subject : Nat) { record(who, what, subject, true) };
+  // Trace OBLIGATOIRE : ecrite, ou l'action est refusee par l'appelant. payment : budget des moyens de paiement ; sinon budget de l'administration.
+  func logMust(who : Principal, what : Text, subject : Nat, payment : Bool) : Bool {
+    if (if payment paymentEvents >= MAX_PAYMENT else sensitiveEvents >= MAX_SENSITIVE) { unlogged += 1; return false };
+    Map.add(journal, Nat.compare, nextEvent, {at = Time.now(); who; what; subject; sensitive = true}); nextEvent += 1;
+    if payment paymentEvents += 1 else sensitiveEvents += 1; true };
+  transient let DAY_NS : Int = 86_400_000_000_000;
   func anon(p : Principal) : Bool { Principal.isAnonymous(p) };
   func okText(t : Text, max : Nat) : Bool { t.size() > 0 and t.size() <= max };
   func sellerKey(s : Seller) : Text { switch s { case (#agency a) "a" # Nat.toText(a); case (#provider p) "p" # Nat.toText(p) } };
-  func sellerRow(s : Seller) : SellerRow { switch (Map.get(sellers, Text.compare, sellerKey(s))) { case (?r) r; case null ({paymentInfo = ""; version = 0; hajjApproved = false; hajjVersion = 0}) } };
+  func sellerRow(s : Seller) : SellerRow { switch (Map.get(sellers, Text.compare, sellerKey(s))) { case (?r) r; case null ({paymentInfo = ""; version = 0; hajjApproved = false; hajjVersion = 0; paymentBy = null; paymentAt = 0}) } };
   func page<T>(xs : [T], offset : Nat, limit : Nat) : [T] { let n = xs.size(); if (offset >= n) return []; let l = if (limit == 0 or limit > PAGE_MAX) PAGE_MAX else limit; let end = if (offset + l > n) n else offset + l; Array.tabulate<T>(end - offset, func(i : Nat) : T { xs[offset + i] }) };
 
   // ======================= Filtre d'entree : avant toute acceptation, donc avant tout cout pour le service =======================
@@ -371,6 +395,7 @@ persistent actor class Commerce(registry : Principal) {
      blockedReason = r.blockedReason; createdAt = r.createdAt; updatedAt = r.updatedAt} };
   func offersOf(s : Seller) : [OfferRow] { Array.filter(Iter.toArray(Map.values(offers)), func(r : OfferRow) : Bool { r.seller == s }) };
   func put(r : OfferRow, who : Principal, what : Text) : Version { Map.add(offers, Nat.compare, r.id, r); changeSeq += 1; log(who, what, r.id); r.version };
+  func putSensitive(r : OfferRow, who : Principal, what : Text) : Version { Map.add(offers, Nat.compare, r.id, r); changeSeq += 1; logSensitive(who, what, r.id); r.version };
 
   // ======================= Relecture du registre : visite libre, prix, nom et etat des vendeurs =======================
   func freshSnap() : ?Snap { switch snap { case (?s) { if (Time.now() - s.seenAt < FRESH_NS) ?s else null }; case null null } };
@@ -432,8 +457,10 @@ persistent actor class Commerce(registry : Principal) {
       switch rb { case (#ok x) x.items.size() == 1; case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) };
     if (not exists) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
     let s = #agency agency; let r = sellerRow(s); if (r.hajjVersion != expected) return #err(#stale);
+    // Accorder exige une trace (refus si elle est impossible) ; retirer est un retrait de surete, jamais empeche.
+    if (approved and not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);
     let n = {r with hajjApproved = approved; hajjVersion = r.hajjVersion + 1}; Map.add(sellers, Text.compare, sellerKey(s), n); changeSeq += 1;
-    log(caller, if (approved) "hajj.approved" else "hajj.withdrawn", agency); #ok(n.hajjVersion) };
+    if (not approved) logSensitive(caller, "hajj.withdrawn", agency); #ok(n.hajjVersion) };
   // Un agrement ne se pose jamais d'avance sur un numero de compte que le registre ne connait pas : la future personne qui recevrait ce numero
   // en heriterait. L'existence est lue d'abord, le droit du proprietaire en dernier ; apres lui, plus aucune attente. Desactiver une ligne
   // deja en place reste possible sans cette lecture (un retrait ne doit dependre de rien d'autre que du droit).
@@ -448,26 +475,31 @@ persistent actor class Commerce(registry : Principal) {
     var ri = 0; while (ri < rubrics.size()) { var rj = 0; while (rj < ri) { if (rubrics[rj] == rubrics[ri]) return #err(#invalid("rubrics")); rj += 1 }; ri += 1 };
     switch seen { case (#ok x) { if (x.size() != 1 or not x[0]) return #err(#notFound) }; case (#err e) return #err(mapErr(e)) };   // une reponse positive, sinon rien
     let cur : Version = switch (Map.get(providerRows, Nat.compare, account)) { case (?p) p.version; case null 0 }; if (cur != expected) return #err(#stale);   // relu apres l'attente
+    // Retrait de surete : desactiver une ligne en place SANS rien changer d'autre. Tout le reste (creer, activer, changer nom ou rubriques) exige une trace.
+    let withdrawal : Bool = switch (Map.get(providerRows, Nat.compare, account)) { case (?p) not active and p.name == name and p.rubrics == rubrics; case null false };
+    if (not withdrawal and not logMust(caller, "provider.set", account, false)) return #err(#unavailable);
     let n : Provider = {account; name; rubrics; active; version = cur + 1}; Map.add(providerRows, Nat.compare, account, n); changeSeq += 1;
-    log(caller, "provider.set", account); #ok(n.version) };
+    if withdrawal logSensitive(caller, "provider.withdrawn", account); #ok(n.version) };
   // Blocage par la plateforme : l'offre disparait du catalogue ; le vendeur ne peut ni la publier ni la reprendre. Le motif est garde et montre au vendeur.
   public shared ({caller}) func blockOffer(offer : OfferId, expected : Version, reason : Text) : async Result<Version> {
     if (not okText(reason, 500)) return #err(#invalid("reason"));
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);
     if (r.status == #blocked) return #err(#invalid("status"));
-    #ok(put({r with status = #blocked; blockedReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.blocked")) };
+    #ok(putSensitive({r with status = #blocked; blockedReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.blocked")) };
   // Deblocage (regle du proprietaire, 31 decembre 2026, 17 h 16) : l'offre repasse en BROUILLON. Le vendeur corrige, puis republie lui-meme.
   public shared ({caller}) func unblockOffer(offer : OfferId, expected : Version) : async Result<Version> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);
     if (r.status != #blocked) return #err(#invalid("status"));
-    #ok(put({r with status = #draft; blockedReason = null; version = r.version + 1; updatedAt = Time.now()}, caller, "offer.unblocked")) };
+    if (not logMust(caller, "offer.unblocked", offer, false)) return #err(#unavailable);   // remettre une offre en circulation exige une trace
+    Map.add(offers, Nat.compare, offer, {r with status = #draft; blockedReason = null; version = r.version + 1; updatedAt = Time.now()}); changeSeq += 1; #ok(r.version + 1) };
   public shared ({caller}) func setSetting(key : Text, expected : Version, value : Nat) : async Result<Version> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?d = settingDef(key) else return #err(#notFound); if (value < d.1 or value > d.2) return #err(#invalid("value"));
     let cur : Version = switch (Map.get(settingRows, Text.compare, key)) { case (?r) r.version; case null 0 }; if (cur != expected) return #err(#stale);
-    Map.add(settingRows, Text.compare, key, {value; version = cur + 1}); changeSeq += 1; log(caller, "setting." # key, value); #ok(cur + 1) };
+    if (not logMust(caller, "setting." # key, value, false)) return #err(#unavailable);
+    Map.add(settingRows, Text.compare, key, {value; version = cur + 1}); changeSeq += 1; #ok(cur + 1) };
   public shared ({caller}) func adminOffers(filter : AdminOfferFilter, offset : Nat, limit : Nat) : async Result<Page<Offer>> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let all = Array.filter(Iter.toArray(Map.values(offers)), func(r : OfferRow) : Bool {
@@ -480,14 +512,21 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let (registrySeenAt, browseOpen, pricesShown) : (Time, Bool, Bool) = switch snap { case (?s) (s.seenAt, s.browseOpen, s.pricesShown); case null (0, false, false) };
     // registryFailures : relectures en echec de suite ; a partir de trois, alerte technique. registryFresh : une observation de moins de 60 secondes existe.
-    #ok({offers = Map.size(offers); hotels = Map.size(hotels); providers = Map.size(providerRows); photoBytes; events = events.size(); eventsMax = MAX_EVENTS; unlogged; registryFailures; registrySeenAt; registryFresh = freshSnap() != null; browseOpen; pricesShown}) };
+    #ok({offers = Map.size(offers); hotels = Map.size(hotels); providers = Map.size(providerRows); photoBytes; events = Map.size(journal); eventsMax = MAX_EVENTS + MAX_SENSITIVE + MAX_PAYMENT; unlogged; registryFailures; registrySeenAt; registryFresh = freshSnap() != null; browseOpen; pricesShown}) };
   // ======================= Vendeur =======================
   // Moyens de paiement : la direction de l'agence seule (droit manageTeam du registre), ou le prestataire lui-meme. La valeur n'entre pas au journal.
+  // Apres la decision du registre, plus aucune attente : la valeur, son auteur, sa date et la ligne du journal sont poses dans la meme etape.
+  // La trace passe par la reserve des evenements sensibles ; l'auteur de la valeur en vigueur est en plus garde avec la fiche.
   public shared ({caller}) func setPaymentInfo(seller : Seller, expected : Version, paymentInfo : Text) : async Result<Version> {
     switch (await* asSeller(caller, seller, #manageTeam)) { case (?e) return #err(e); case null {} };
     if (paymentInfo.size() > 500) return #err(#invalid("paymentInfo")); let r = sellerRow(seller); if (r.version != expected) return #err(#stale);
-    let n = {r with paymentInfo; version = r.version + 1}; Map.add(sellers, Text.compare, sellerKey(seller), n); changeSeq += 1;
-    log(caller, "seller.paymentInfo." # sellerKey(seller), n.version); #ok(n.version) };   // journal : quel vendeur, quelle version, par qui ; jamais le texte
+    // Isolation par vendeur : un nombre de changements par jour (reglage du proprietaire). Un vendeur au plafond ne gene que lui-meme.
+    let day : Int = Time.now() / DAY_NS; let used : Nat = switch (Map.get(payDays, Text.compare, sellerKey(seller))) { case (?d) { if (d.0 == day) d.1 else 0 }; case null 0 };
+    if (used >= setting("payment.changesPerDay")) return #err(#limit);
+    // La trace d'abord (quel vendeur, quelle version, par qui ; jamais le texte) ; si elle est impossible, rien ne change.
+    if (not logMust(caller, "seller.paymentInfo." # sellerKey(seller), r.version + 1, true)) return #err(#unavailable);
+    let n = {r with paymentInfo; version = r.version + 1; paymentBy = ?caller; paymentAt = Time.now()}; Map.add(sellers, Text.compare, sellerKey(seller), n); changeSeq += 1;
+    Map.add(payDays, Text.compare, sellerKey(seller), (day, used + 1)); #ok(n.version) };
   public shared ({caller}) func createHotel(seller : Seller, key : Text, input : HotelInput) : async Result<HotelId> {
     if (not okText(key, 64)) return #err(#invalid("key")); switch (checkHotel(input)) { case (?e) return #err(e); case null {} };
     switch (await* asSeller(caller, seller, #createDraft)) { case (?e) return #err(e); case null {} };
@@ -662,7 +701,9 @@ persistent actor class Commerce(registry : Principal) {
       case (#agency a) { let ?s = Map.get(seen, Nat.compare, a) else return #err(#notFound); if (s.state != #active) return #err(#notFound);
         if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);
         #ok({seller; name = s.name; hajjApproved = sellerRow(seller).hajjApproved; rubrics = [#package, #ticket, #lodging, #visa, #transport]; active = true}) };
+      // Decision du proprietaire (31 decembre 2026, 22 h 57) : un prestataire n'a de profil public que s'il est actif ET a au moins une offre publiee.
       case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#notFound); if (not x.active) return #err(#notFound);
+        if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);
         #ok({seller; name = x.name; hajjApproved = false; rubrics = x.rubrics; active = true}) } } };
   // Reglages et limites de Commerce seulement : aucune donnee d'agence, de compte ni d'etat du registre.
   public query func settings() : async [Setting] {
@@ -679,8 +720,7 @@ persistent actor class Commerce(registry : Principal) {
   func mintCode() : async* ?Text {
     try { let rnd = await (actor "aaaaa-aa" : actor { raw_rand : () -> async Blob }).raw_rand(); var t = "LBK-"; var i = 0;
       for (x in rnd.vals()) { if (i < 12) { t #= Text.fromChar(CODE_ALPHABET[Nat8.toNat(x) % 32]); i += 1 } }; if (i == 12) ?t else null } catch (_) null };
-  // Trace obligatoire (decision du 31 decembre 2026, 23 h 57) : si le journal ne peut plus ecrire, l'action qui l'exige est refusee.
-  func logMust(who : Principal, what : Text, subject : Nat) : Bool { if (events.size() >= MAX_EVENTS) { unlogged += 1; false } else { log(who, what, subject); true } };
+  // Lectures du proprietaire (preuve, liste des reclamations, dossier) : trace obligatoire, prise sur le budget de l'administration (logMust du lot 1).
   let debits = Map.empty<Nat, [(HotelId, Nat)]>();   // hotels reellement debites a « Vendu », avec la periode de leur ligne, pour une annulation exacte
   func reservationsWhere(pred : Reservation -> Bool) : [Reservation] { Array.filter(Iter.toArray(Map.values(reservations)), pred) };
   func putRes(r : Reservation, who : Principal, what : Text) : Version { Map.add(reservations, Nat.compare, r.id, r); changeSeq += 1; log(who, what, r.id); r.version };
@@ -798,7 +838,7 @@ persistent actor class Commerce(registry : Principal) {
     if (not isOwner) {
       let isAdmin : Bool = switch (await* asAdmin(caller)) { case null true; case (?#registry) return #err(#registry); case _ false };
       if (isAdmin) { let ?r1 = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r1.claim == null) return #err(#forbidden);
-        if (not logMust(caller, "proof.readByAdmin", reservation)) return #err(#unavailable) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
+        if (not logMust(caller, "proof.readByAdmin", reservation, false)) return #err(#unavailable) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
     let ?p = Map.get(proofs, Nat.compare, reservation) else return #err(#notFound); #ok(p) };
   // ----- Reclamation (decision du 31 decembre 2026, 23 h 57) : le pelerin l'ouvre ; le proprietaire ne lit QUE les dossiers ouverts, trace ecrite avant restitution -----
   public shared ({caller}) func openClaim(reservation : ReservationId, expected : Version, text : Text) : async BookingResult<Version> {
@@ -810,12 +850,12 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let all = Array.filterMap<Reservation, ClaimBrief>(Iter.toArray(Map.values(reservations)), func(r : Reservation) : ?ClaimBrief { switch (r.claim) { case (?c) ?{reservation = r.id; code = r.code; seller = r.seller; at = c.at}; case null null } });
     // La liste aussi est une lecture du proprietaire qui exige une trace (note du contrat du lot 2) : trace d'abord, sinon refus.
-    if (not logMust(caller, "claims.readByAdmin", 0)) return #err(#unavailable);
+    if (not logMust(caller, "claims.readByAdmin", 0, false)) return #err(#unavailable);
     #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
   public shared ({caller}) func claimReservation(reservation : ReservationId) : async BookingResult<Reservation> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.claim == null) return #err(#forbidden);
-    if (not logMust(caller, "reservation.readByAdmin", reservation)) return #err(#unavailable); #ok(r) };
+    if (not logMust(caller, "reservation.readByAdmin", reservation, false)) return #err(#unavailable); #ok(r) };
   // ----- Verification publique d'un numero : rien de personnel -----
   public query ({caller}) func verifyReservation(code : Text) : async BookingResult<Verification> {
     if (code.size() > 32) return #err(#invalid("code"));
