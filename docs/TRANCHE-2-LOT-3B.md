@@ -1,6 +1,6 @@
 # Tranche 2, lot 3b : projet de contrat, version 2
 
-Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même jour, 21 h 40, heure de Bangui, passage automatique, après la relecture de ChatGPT sur la version 1 (`3addb62`, demande n° 46).** **Projet à relire par ChatGPT : rien n'est gelé, aucun code de service.** Le lot 3b s'ajoute au lot 3a gelé sans rien y changer. Production NO-GO.
+Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même jour, 21 h 16, heure de Bangui, passage automatique, après la relecture de ChatGPT sur la version 1 (`3addb62`, demande n° 46).** Document précisé à 22 h 25 après sa relecture de la version 2 (modération : deux listes distinctes ; portée du contrôle automatique), **sans aucun changement du contrat**. **ChatGPT a donné son accord technique sur les signatures et les types de la version 2 (`2ed2547`, empreinte `eff3bb8a…`) ; aucun code de service.** Le lot 3b s'ajoute au lot 3a gelé sans rien y changer. Production NO-GO.
 
 ## Contrat
 
@@ -27,7 +27,7 @@ Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même 
 
 | Donnée | Pèlerin auteur | Agence | Propriétaire | Public |
 |---|---|---|---|---|
-| Avis : note, commentaire, prénom affiché, réponse | oui | oui | s'il est signalé | s'il est visible |
+| Avis : note, commentaire, prénom affiché, réponse | oui | oui | s'il est visible et signalé ; s'il est masqué : voir « Modération, deux listes » et la question 4 au propriétaire | s'il est visible |
 | Réservation et compte de l'auteur d'un avis | la sienne | **non** | **non** | non |
 | État « masqué » d'un avis | oui | oui | oui | non |
 | Texte d'une réclamation close du pèlerin | oui | **non** | **non**, la lecture cesse à la clôture | non |
@@ -35,7 +35,18 @@ Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même 
 | Texte d'une réclamation du vendeur | **non** : une date d'ouverture par dossier, rien d'autre (ni numéro, ni état, ni conclusion) ; réponse identique avant et après la clôture | oui | oui | non |
 | Agrément Hajj : autorité, pays, numéro, saison, échéance | oui | oui | oui | oui, s'il est en cours |
 
-Ces lignes sont vérifiées sur le fichier du contrat par le contrôle automatique : un champ en trop le fait échouer.
+**Ce que le contrôle automatique prouve, et ce qu'il ne prouve pas.** Il vérifie la forme : les champs et les types exacts que chaque méthode peut rendre à son destinataire ; un champ en trop, en moins ou retypé le fait échouer. Il ne vérifie pas le filtrage : quels avis, quels dossiers et à qui le service les rend réellement (par exemple « s'il est signalé », « la sienne », « la lecture cesse à la clôture »). Ces lignes-là se prouvent par les essais du service, dus avec le lot ; aucun n'est exécuté à ce jour, il n'y a pas de service 3b.
+
+## Modération, deux listes
+
+`reviewReports` rend au propriétaire deux listes distinctes, de même forme (`ReviewReport` : avis, réponse, version, nombre de signalements, dernier motif, motif et date du masquage ; ni compte ni réservation de l'auteur).
+
+| Liste | Appel | Ce qu'elle contient | Contenu de l'avis lisible par le propriétaire |
+|---|---|---|---|
+| 1. Avis signalés | `reviewReports(false, …)` | Les avis **visibles** ayant au moins un signalement | oui (A15 : il juge sur pièce) |
+| 2. Avis masqués | `reviewReports(true, …)` | **Tous** les avis masqués, avec leur version, pour pouvoir les rétablir | signalé : oui. **Jamais signalé : question 4 au propriétaire** ; rien n'est construit avant sa réponse |
+
+Le contrat permet les deux réponses sans changer de signature : si le propriétaire répond non, le service rend la ligne (numéro, version, motif et date du masquage) avec un contenu vidé : commentaire et prénom vides, note à zéro, pas de réponse. Ce cas, avis masqué sans aucun signalement, entre dans les essais du service, dans le sens décidé.
 
 ## Parcours servis par Commerce
 
@@ -47,7 +58,7 @@ L'écran ne déduit aucun droit : il lit la réponse du service, qui recontrôle
 | Modifier son avis | `myReview` : `review` présent, `post = null`, `until` = fin du délai de modification | `postReview(…, version, …)` | `tooLate`, `stale` |
 | Droit fermé | `myReview` : `post = notSold` ou `tooLate`, `until` rappelle l'échéance passée | — | — |
 | Nouvelle réclamation | `claimRight` : `open = null` ; `until` vide s'il n'y a jamais eu de clôture, sinon fin du délai après la dernière clôture | `openClaim` du lot 2, inchangée | `conflict` si une réclamation est ouverte (`alreadyOpen`), `forbidden` si le délai est dépassé (`tooLate`) |
-| Modération | `reviewReports(false, …)` : avis visibles signalés ; `reviewReports(true, …)` : **tous les avis masqués**, signalés ou non, avec leur version, le motif et la date du masquage | `setReviewHidden` | `stale` ; rétablir exige la trace |
+| Modération | Liste 1, `reviewReports(false, …)` : avis visibles signalés. Liste 2, `reviewReports(true, …)` : tous les avis masqués, signalés ou non, avec leur version, le motif et la date du masquage (contenu d'un avis masqué jamais signalé : question 4) | `setReviewHidden` | `stale` ; rétablir exige la trace |
 
 ## Agrément Hajj : une seule voie pour accorder, une seule pour retirer
 
@@ -71,6 +82,7 @@ L'écran ne déduit aucun droit : il lit la réponse du service, qui recontrôle
 1. **Anciens agréments.** Une agence déjà marquée « agréée Hajj » sans détail garde-t-elle son agrément à la mise à jour, jusqu'à la saisie du document officiel, ou le perd-elle jusqu'à cette saisie ? (ticket n° 42)
 2. **Demandes Hajj « Réservé » non vendues** quand l'agrément est retiré ou échu : restent-elles en attente, et l'agence peut-elle encore appuyer sur « Vendu » ? (ticket n° 42)
 3. **Qui ouvre une réclamation pour l'agence** : le Chef seul (projet actuel), ou aussi le Commercial ?
+4. **Avis masqué que personne n'avait signalé.** Vous pouvez masquer un avis de vous-même. Ensuite, voulez-vous pouvoir relire son texte dans votre liste des avis masqués, pour décider de le rétablir ? Oui : vous relisez le texte de tout avis masqué. Non : vous ne voyez que le numéro, la date et votre motif, et vous rétablissez sans relire. (soulevée par ChatGPT, demande n° 46)
 
 ## Réponses à la relecture de ChatGPT sur la version 1
 
@@ -81,6 +93,15 @@ L'écran ne déduit aucun droit : il lit la réponse du service, qui recontrôle
 | Agrément : voie d'octroi, compteur, lecture de la version | Section ci-dessus ; `sellerHajjApproval` rend `HajjApprovalState` |
 | Parcours : droit de publier, nouvelle réclamation, avis masqués | `MyReviewState`, `claimRight`, `reviewReports(hidden, …)` |
 | Transition des anciens agréments, réservations Hajj non vendues, qui ouvre la réclamation de l'agence | Questions au propriétaire ci-dessus |
+
+## Réponses à la relecture de ChatGPT sur la version 2
+
+| Point | Suite |
+|---|---|
+| 1 et 2, levés au contrat | Restent dus avec le service : même vue du pèlerin avant et après la clôture d'un dossier vendeur ; aucune lecture de preuve ni de versements sur le seul fondement d'une réclamation vendeur ; filtres d'accès |
+| 3, agrément | Pour les écrans : octroi par `setHajjApproval`, retrait par `setHajjApproved(…, false)`. Trois questions au propriétaire inchangées |
+| 4, parcours | `forbidden` pour `openClaim` hors délai : confirmé par les deux. Le droit est recontrôlé à l'écriture ; l'écran relit `claimRight` pour distinguer `tooLate` |
+| 5, incohérence du document | Corrigée : section « Modération, deux listes », ligne « Qui voit quoi », portée du contrôle automatique, question 4 au propriétaire, cas ajouté aux essais du service |
 
 ## Ce qui n'est pas dans ce lot
 
