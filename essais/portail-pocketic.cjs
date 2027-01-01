@@ -2,7 +2,7 @@
 // Contre-verification de la n° 40 : parcours depuis la page qui utilise le SDK, sur PocketIC en direct.
 // R4 d'essai 45B + Commerce lots 1 et 2, passerelle HTTP sur 127.0.0.1. Donnees fictives. Aucun reseau exterieur.
 // Apres npm ci, npm run build, npm --prefix frontend ci, npm --prefix frontend run build. Playwright (Node) et Chromium doivent etre installes sur la machine.
-// node essais/portail-pocketic.cjs [largeurs...]   (par defaut 390 320 820 1366 ; SANS_VISITE=1 saute les bascules de visite libre ; ATTENTE_MS regle l attente apres chaque bascule, 95 s par defaut, plus longue qu une relecture des droits par l ecran)
+// node essais/portail-pocketic.cjs [largeurs...]   (par defaut 390 320 820 1366 ; SANS_VISITE=1 saute la bascule de visite libre)
 // Une instance PocketIC neuve par largeur : ports 4980+n (passerelle) et 4381+n (portail). Les identites sont celles, ephemeres, que chaque onglet affiche.
 const path=require('node:path'),fs=require('node:fs'),{spawn}=require('node:child_process'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
@@ -21,6 +21,49 @@ const widths=process.argv.slice(2).map(Number);if(!widths.length)widths.push(390
 const results=[];let failed=0;
 const note=(w,id,label,good,detail='')=>{results.push({w,id,label,good});if(!good)failed++;console.log((good?'PASS ':'FAIL ')+w+' '+id+' '+label+(detail?' → '+detail:''))};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// ----- Criteres exacts, ecrits a part pour etre eprouves sur des reponses fictives fautives avant tout parcours -----
+const TITRES=['Séjour Essai','Omra du portail'],INDUS=[...TITRES,'Agence Essai','Client Fictif'];
+const reduite=(r,codeR)=>!!r&&'ok' in r&&r.ok.code===codeR&&'cancelled' in r.ok.status&&Number(r.ok.travelers)===1&&r.ok.soldAt.length===0&&r.ok.sellerName.length===0&&r.ok.offerTitle.length===0;
+const complete=(r,codeR)=>!!r&&'ok' in r&&r.ok.code===codeR&&'cancelled' in r.ok.status&&Number(r.ok.travelers)===1&&r.ok.sellerName.length===1&&r.ok.offerTitle.length===1;
+const ecranReduit=t=>/Annulé/.test(t)&&/\b1 voyageur\b/.test(t)&&!INDUS.some(x=>t.includes(x));
+const catalogueRefuse=r=>!!r&&'err' in r&&'browseClosed' in r.err;
+const ecranCatalogueRefuse=t=>t.includes('La visite libre est fermée')&&!INDUS.some(x=>t.includes(x));
+const refusDroit=r=>!!r&&'err' in r&&'forbidden' in r.err;
+const dossierVisible=(texte,numeroAffiche,codeR)=>numeroAffiche===codeR&&texte.includes(codeR)&&!texte.includes('Actualiser mon accès')&&!texte.includes('Vérification en cours');
+function autocontrole(){
+  const c='LBK-AAAAAAAAAAAA',bon={ok:{code:c,status:{cancelled:null},travelers:1n,soldAt:[],sellerName:[],offerTitle:[]}};
+  const avec=x=>({ok:{...bon.ok,...x}});
+  const cas=[
+    ['reponse reduite correcte acceptee',reduite(bon,c)],
+    ['titre indu refuse',!reduite(avec({offerTitle:['Séjour Essai']}),c)],
+    ['vendeur indu refuse',!reduite(avec({sellerName:['Agence Essai Alpha']}),c)],
+    ['heure de vente indue refusee',!reduite(avec({soldAt:[1n]}),c)],
+    ['mauvais etat refuse',!reduite(avec({status:{sold:null}}),c)],
+    ['mauvais effectif refuse',!reduite(avec({travelers:2n}),c)],
+    ['erreur du service refusee',!reduite({err:{unavailable:null}},c)],
+    ['ecran reduit correct accepte',ecranReduit('Vérifier le numéro Annulé 1 voyageur')],
+    ['ecran avec titre refuse',!ecranReduit('Annulé 1 voyageur Séjour Essai')],
+    ['ecran avec vendeur refuse',!ecranReduit('Annulé 1 voyageur Agence Essai Alpha')],
+    ['onglet absent refuse',!ecranReduit('(onglet absent)')],
+    ['ecran vide refuse',!ecranReduit('')],
+    ['refus metier du catalogue accepte',catalogueRefuse({err:{browseClosed:null}})],
+    ['catalogue vide sans refus refuse',!catalogueRefuse({ok:{items:[],total:0n}})],
+    ['catalogue indisponible refuse',!catalogueRefuse({err:{unavailable:null}})],
+    ['ecran vide n est pas un refus',!ecranCatalogueRefuse('Catalogue Vérifier un numéro')],
+    ['ecran de refus accepte',ecranCatalogueRefuse('La visite libre est fermée. Ouvrez votre espace.')],
+    ['forbidden accepte',refusDroit({err:{forbidden:null}})],
+    ['registry refuse',!refusDroit({err:{registry:null}})],
+    ['unavailable refuse',!refusDroit({err:{unavailable:null}})],
+    ['lecture reussie refusee',!refusDroit({ok:{items:[]}})],
+    ['dossier visible accepte',dossierVisible('Dossier '+c+' Annulé',c,c)],
+    ['vue vide refusee',!dossierVisible('','',c)],
+    ['autre numero refuse',!dossierVisible('Dossier LBK-BBBBBBBBBBBB','LBK-BBBBBBBBBBBB',c)],
+    ['vue fermee refusee',!dossierVisible(c+' Actualiser mon accès',c,c)],
+  ];
+  const rates=cas.filter(x=>!x[1]).map(x=>x[0]);
+  note(0,'A-1','Auto-controle des criteres sur '+cas.length+' reponses fictives, dont '+cas.filter(x=>/refus|n est pas/.test(x[0])&&!/accepte/.test(x[0])).length+' fautives qui doivent etre rejetees',!rates.length,rates.join(' ; '));
+  return !rates.length;
+}
 
 async function scenario(server,browser,width,index){
   const GW=4980+index,UI=4381+index;
@@ -169,7 +212,7 @@ async function scenario(server,browser,width,index){
     // ----- Autre agence -----
     await tab(other,'ventes');const od=await doc(other);
     const direct=await C(P('other')).sellerReservations(seller,{offer:[],status:[]},0n,50n);
-    note(width,'E-9','Autre agence : ni numero ni nom dans ses ventes ; lecture directe des ventes d Alpha refusee par le service',!od.includes(codeR)&&!od.includes('Client Fictif')&&code(direct)!=='ok','service : '+code(direct));
+    note(width,'E-9','Autre agence : ni numero ni nom dans ses ventes ; lecture directe des ventes d Alpha refusee par le service',!od.includes(codeR)&&!od.includes('Client Fictif')&&refusDroit(direct),'service : '+code(direct)+' (forbidden exige)');
     // ----- Vente -----
     await tab(chief,'ventes');await act(chief,'open');await act(chief,'proof');await chief.waitForSelector('#photoProof img');
     await submit(chief,'sell','paid','100000');
@@ -198,6 +241,7 @@ async function scenario(server,browser,width,index){
     await click(visitor,'#startPortal');await click(visitor,'#open19');
     await visitor.waitForFunction(()=>document.querySelector('#content19')?.innerText.includes('Séjour Essai'));
     await tab(visitor,'verifier');await visitor.fill('#checkForm [name=code]',codeR);await click(visitor,'#checkForm [type=submit]');const v1=await doc(visitor);
+    const svcOpen=await anon.verifyReservation(codeR);
     if(process.env.SANS_VISITE){note(width,'E-18','(bascule de visite libre sautee dans ce passage)',true)}else{
     // ----- Bascule de la visite libre, dossier ouvert : attente plus longue qu une relecture des droits par l ecran (60 s) -----
     const WAIT=Number(process.env.ATTENTE_MS||95_000);
@@ -221,9 +265,11 @@ async function scenario(server,browser,width,index){
     const closedCat=await visitor.locator('#commerce').innerText();
     let v2='(onglet absent)';
     if(await visitor.locator('[data-view=verifier]').count()){await tab(visitor,'verifier');await visitor.fill('#checkForm [name=code]',codeR);await click(visitor,'#checkForm [type=submit]');v2=await doc(visitor)}
-    const svc=await anon.verifyReservation(codeR),svcCat=await anon.publicOffers?.({kind:[],rubric:[],seller:[]},0n,10n).catch(e=>({err:{appel:String(e.message).slice(0,60)}}));
-    note(width,'E-17','Visiteur sans compte, visite libre ouverte : numero verifiable, sans nom',v1.toLowerCase().includes('annul')&&!v1.includes('Client Fictif'));
-    note(width,'E-18','Visite libre fermee : aucune offre lisible sans compte a l ecran',!closedCat.includes('Séjour Essai')&&!closedCat.includes('Omra du portail'),'ecran : « '+closedCat.replace(/\s+/g,' ').slice(0,170)+' » ; verification du numero : « '+v2.replace(/\s+/g,' ').slice(0,140)+' » ; service : verifyReservation '+code(svc));
+    const svc=await anon.verifyReservation(codeR),svcCat=await anon.publicOffers({city:[],kind:[],rubric:[],seller:[]},0n,10n);
+    const brut=r=>JSON.stringify(r,(k,v)=>typeof v==='bigint'?Number(v):v);
+    note(width,'E-17','Visiteur sans compte, visite libre ouverte : numero verifiable a l ecran, sans nom de voyageur ; le service rend alors l offre et l agence',v1.includes('Annulé')&&!v1.includes('Client Fictif')&&complete(svcOpen,codeR),'service : '+brut(svcOpen));
+    note(width,'E-18','Visite libre fermee, visiteur sans compte : le catalogue est refuse par le service (browseClosed) et l ecran l annonce, aucune offre',catalogueRefuse(svcCat)&&ecranCatalogueRefuse(closedCat),'service : publicOffers '+brut(svcCat)+' ; ecran : « '+closedCat.replace(/\s+/g,' ').slice(0,170)+' »');
+    note(width,'E-18b','Visite libre fermee : le numero connu reste verifiable, reponse reduite (annule, 1 voyageur ; ni agence, ni titre, ni heure de vente) sur le service et a l ecran',reduite(svc,codeR)&&ecranReduit(v2),'service : '+brut(svc)+' ; ecran : « '+v2.replace(/\s+/g,' ').slice(0,140)+' »');
     ok(await admin.setSetting('public.browse',1n));await sleep(WAIT);
     await phase('rouverte',['V-5','V-6','V-7']);
     await click(visitor,'#back19');await click(visitor,'#open19');
@@ -239,9 +285,12 @@ async function scenario(server,browser,width,index){
     const delay=Math.round((Date.now()-t0)/1000);
     const chiefDoc=await chief.locator('#commerce').innerText();
     const svcAfter=await C(P('chief')).sellerReservations(seller,{offer:[],status:[]},0n,50n);
-    note(width,'E-19','Chef suspendu pendant sa session : les menus Ventes et Offres disparaissent, plus aucun nom de client a l ecran ; le service refuse la lecture',gone&&!chiefDoc.includes('Client Fictif')&&code(svcAfter)!=='ok','ecran a jour en '+delay+' s ; service : '+code(svcAfter));
-    {const t=await client.locator('#commerce').innerText();const stopped=t.includes('Actualiser mon accès');
-     note(width,'V-9','Apres les deux bascules et le retrait des droits du chef : la vue du pelerin, dont les droits n ont pas change, est restee ouverte',!stopped,stopped?'vue fermee : « '+t.replace(/\s+/g,' ').slice(-90)+' »':'');
+    note(width,'E-19','Chef suspendu pendant sa session : les menus Ventes et Offres disparaissent, plus aucun nom de client a l ecran ; le service refuse la lecture',gone&&!chiefDoc.includes('Client Fictif')&&!chiefDoc.includes(codeR)&&refusDroit(svcAfter),'ecran a jour en '+delay+' s ; service : '+code(svcAfter)+' (forbidden exige)');
+    {await sleep(3000);const t=await client.locator('#commerce').innerText();const stopped=t.includes('Actualiser mon accès');
+     const shownCode=(await client.locator('#reservationCode').count())?await client.locator('#reservationCode').innerText():'';
+     let good=dossierVisible(t,shownCode,codeR);
+     if(good){await act(client,'refresh');const t2=await client.locator('#commerce').innerText();good=dossierVisible(t2,(await client.locator('#reservationCode').count())?await client.locator('#reservationCode').innerText():'',codeR)}
+     note(width,'V-9','Apres les deux bascules et le retrait des droits du chef : le dossier du pelerin, dont les droits n ont pas change, est toujours a l ecran avec son numero, et se relit',good,good?'numero affiche '+shownCode:'ecran : « '+t.replace(/\s+/g,' ').slice(-120)+' »');
      if(stopped){await click(client,'#nav19 button');await tab(client,'dossiers');await act(client,'open')}}
     // ----- Reponse tardive apres verrouillage -----
     let release,held=false;const gate=new Promise(r=>release=r);
@@ -275,6 +324,7 @@ async function scenario(server,browser,width,index){
 }
 (async()=>{
   console.log('R4 45B',sha(regW));console.log('Commerce',sha(comW));
+  if(!autocontrole()){console.log('\nBilan : auto-controle en echec, parcours non lance');process.exitCode=1;return}
   const server=await PocketIcServer.start();const browser=await chromium.launch();
   console.log('Chromium',browser.version());
   try{let i=0;for(const w of widths)await scenario(server,browser,w,i++)}
