@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -32,12 +33,15 @@ def scenario(browser, width):
             errors.append(res['error'])
         return res
 
-    reserve_keys = []
+    reserve_keys, observations = [], []
 
     def call(line):
         data = json.loads(line)
         calls.append((data['service'], data['method'], data['principal']))
         result=send(data)
+        if data['method']=='hello' and data['principal']==ids.get('client') and 'ok' in result.get('ok',{}):
+            expiry=int(result['ok']['ok']['validUntil']['$n'])//1000000
+            observations.append((expiry,expiry-int(result['serviceTime']['$n'])//1000000))
         if data['method']=='reserve':
             reserve_keys.append(data['args'][0])
             if width==320 and len(reserve_keys)==1:
@@ -140,6 +144,33 @@ def scenario(browser, width):
             act(client, 'retry')
             assert len(reserve_keys)==2 and len(set(reserve_keys))==1
         code = client.locator('#reservationCode').inner_text()
+        if 'FIN_MS' in os.environ:
+            # Viser la dernière seconde du vrai cache de Commerce. Retarder la
+            # réponse du dossier, sans modifier l'heure ni les réponses des Wasm.
+            target=int(os.environ['FIN_MS'])
+            assert 0<target<1000
+            expiry=observations[-1][0]
+            client.evaluate('''() => {
+              const call=window.localCall19;
+              window.localCall19=async payload=>{
+                const result=await call(payload);
+                if(JSON.parse(payload).method==='myReservation'){
+                  window.localCall19=call;
+                  await new Promise(resolve=>setTimeout(resolve,1100));
+                }
+                return result;
+              };
+            }''')
+            client.wait_for_timeout(max(0,expiry-time.time_ns()//1000000-target))
+            first=len(observations)
+            start=len(calls)
+            act(client,'refresh')
+            samples=observations[first:]
+            assert samples and samples[0][0]==expiry and 0<samples[0][1]<1000, samples
+            assert samples[-1][0]>expiry and code in document(client), samples
+            reads=[m for _,m,u in calls[start:] if u==ids['client']]
+            assert reads.count('myReservation')==1 and reads.count('hello')>=2, reads
+            print(width, 'Relecture à',samples[0][1],'ms de la fin du cache, dossier relu une fois',flush=True)
         pdf(client, 'bon')
         submit(client, 'declare', 'ref', 'ESSAI-19')
         assert 'ESSAI-19' in document(client)

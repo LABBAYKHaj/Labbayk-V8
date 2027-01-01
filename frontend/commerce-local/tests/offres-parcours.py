@@ -114,8 +114,10 @@ def check(browser,proc):
     click(chief,'Ajouter un hôtel')
     chief.locator('[type=checkbox]').check()
     click(chief,'Reprendre la même demande')
+    # Le renvoi revient d'abord à la gestion. Attendre la fin de cette navigation.
+    chief.get_by_role('button',name='Reprendre la même demande',exact=True).wait_for(state='detached')
     click(chief,'Mes hôtels')
-    chief.locator('article [name=photo]').first.wait_for()
+    chief.locator('article [name=photo]').nth(1).wait_for()
     assert chief.locator('article').count()==2
     fits(chief)
     photo=chief.evaluate('''()=>{

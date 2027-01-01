@@ -33,6 +33,12 @@ node frontend/commerce-local/serveur.mjs "$PORT_PASSERELLE" "$ID_R4" "$ID_COMMER
 
 La fermeture de session efface les opérations en attente de l’interface. Tant que la session est ouverte, la reprise d’une création incertaine conserve sa clé et sa saisie. Après une fermeture, consulter d’abord la liste sur le service. La mise en arrière-plan ferme la vue Commerce et efface le formulaire affiché. Une vue ouverte est masquée à échéance de la reconnaissance et n’est restituée qu’après vérification des mêmes droits. Les téléchargements PDF restent sur l’appareil.
 
+### Heure du service et durée des droits
+
+Le SDK vérifie le certificat de la réponse à `hello`. L’interface soustrait l’heure de ce certificat de `validUntil`, puis décompte cette durée dès le départ de l’appel avec `performance.now()`. Le trajet et les lectures de droits sont donc compris dans la limite de 60 secondes. Une échéance déjà observée ne peut jamais être repoussée par le cache. S’il reste moins de trois secondes pour ouvrir le dossier, la vue reste vide ou masquée jusqu’à expiration, puis l’interface relit les droits. Deux nouvelles tentatives au plus sont permises. Un refus du service ou l’absence d’heure certifiée bloque l’accès. Aucune écriture métier n’est rejouée.
+
+Sur la passerelle, garder l’heure du banc assez proche de celle de l’appareil pour les contrôles du SDK. Vérifier le renouvellement avec une avance de 20 et 40 secondes, en visite et avec un compte. La correction concerne la durée d’affichage des droits. Elle ne modifie ni la signature des requêtes ni les limites d’horloge de la passerelle.
+
 ## Répétition sans passerelle
 
 Dans un environnement disposant de Playwright Python et de Chromium, depuis la racine. La variable facultative `CHROMIUM` désigne l’exécutable. `WIDTHS` sélectionne les largeurs du parcours global, les quatre formats étant activés par défaut.
@@ -42,13 +48,17 @@ node --test frontend/commerce-local/tests/*.test.mjs
 node frontend/commerce-local/tests/parcours-wasm.cjs
 python frontend/commerce-local/tests/offres-parcours.py
 python frontend/commerce-local/tests/parcours.py
+WIDTHS=820 FIN_MS=600 python frontend/commerce-local/tests/parcours.py
+python frontend/commerce-local/tests/horloge.py
 ```
 
 Le banc charge les deux Wasm compilés et leurs interfaces. V8 reproduit l’API IC en mémoire. Les appels interservices et les règles métier passent par les modules. L’adaptateur transmet les appels Candid par entrée et sortie standard et réveille le minuteur du service. Les identifiants de l’environnement V8 ne sortent jamais sur le réseau. La page de cette répétition utilise `connect-src 'none'`. Son transport de test est exclu de la page PocketIC.
 
 - Le test des offres cible les formulaires, les photos, les prix multiples, l’agrément, les places, les prestataires et la modération. Son cadre contrôle les permissions d’affichage de façon isolée.
 - Le parcours global utilise le portail, quatre sessions, les dossiers et les PDF. À 320 px, il perd volontairement la réponse à une réservation et rejoue la même clé. À 390 px, il inscrit le pèlerin avec le coffre, publie une nouvelle offre et rouvre le compte avec le code. Les quatre formats retardent une réponse au-delà du verrouillage.
-- Le banc V8 ne vérifie ni les signatures sur le transport HTTP, ni le consensus, ni les frais, ni les délais d’une réplique. Il reste à exécuter le parcours sur PocketIC et la suite complète requise avant toute fusion.
+- `FIN_MS` cible la dernière seconde de la reconnaissance du pèlerin. L’essai mesure la marge réelle du premier `hello`, retarde de 1,1 seconde la réponse du dossier et exige une nouvelle échéance, une seule lecture du dossier et le même numéro affiché.
+- Le parcours d’horloge compare cinq visiteurs (−40, 0, +10, +20 et +40 secondes) et deux chefs d’agence (+20 et +40 secondes) à 8, 45, 75 et 110 secondes, puis vérifie la fermeture sur refus du registre. L’heure simulée vient du banc V8.
+- Le banc V8 ne vérifie ni les signatures sur le transport HTTP, ni le consensus, ni les frais, ni les délais d’une réplique. Rejouer le parcours sur PocketIC avant de valider cette correction.
 
 ## Deux limites du contrat à examiner
 

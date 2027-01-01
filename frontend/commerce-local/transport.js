@@ -1,6 +1,23 @@
-import {HttpAgent,Actor} from '@icp-sdk/core/agent';
+import {HttpAgent,Actor,lookupResultToBuffer} from '@icp-sdk/core/agent';
+import {lebDecode,PipeArrayBuffer} from '@icp-sdk/core/candid';
 import {idlFactory as r4} from '../src/registry.cjs';
 import {idlFactory as commerce} from '../../backend/Commerce/build/Commerce.idl.cjs';
+
+// Seul hello a besoin du certificat déjà vérifié par le SDK pour cet appel.
+// Garder l'heure en nanosecondes. Aucun appel d'heure ni changement de Candid.
+export function commerceActor(agent,canisterId){
+  const options={agent,canisterId};
+  const api=Actor.createActor(commerce,options);
+  const timed=Actor.createActorWithExtendedDetails(commerce,options,{certificate:true});
+  api.hello=async()=>{
+    const {result,certificate}=await timed.hello();
+    if(!result?.ok)return result;
+    const time=lookupResultToBuffer(certificate.lookup_path(['time']));
+    if(!time?.length)throw Error('Heure certifiée indisponible.');
+    return {ok:{...result.ok,certifiedAt:lebDecode(new PipeArrayBuffer(time))}};
+  };
+  return api;
+}
 
 export async function actors(config,identity){
   const {gateway,origin}=config;
@@ -17,7 +34,7 @@ export async function actors(config,identity){
   });
   return {
     registry:Actor.createActor(r4,{agent,canisterId:config.registry}),
-    commerce:Actor.createActor(commerce,{agent,canisterId:config.commerce}),
+    commerce:commerceActor(agent,config.commerce),
     close:()=>agent.invalidateIdentity()
   };
 }

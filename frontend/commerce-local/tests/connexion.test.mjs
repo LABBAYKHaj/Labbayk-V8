@@ -39,12 +39,12 @@ test('Les permissions effectives priment sur le rôle et le statut actif',()=>{
   assert(!allowed({provider:2n},'sell',[],{account:1n,active:true}));
 });
 test('Échéance de hello bornée à 60 secondes, identité concordante et réponses tardives écartées',()=>{
-  const info={validUntil:90000000000n,account:[1n],admin:false};
+  const info={certifiedAt:1000000000n,validUntil:91000000000n,account:[1n],admin:false};
   assert.equal(lifetime(info,1n,false,0,55000),60000);
-  assert.throws(()=>lifetime(info,1n,false,0,60000),{code:'registry'});
+  assert.throws(()=>lifetime(info,1n,false,0,60000),{code:'expired'});
   assert.throws(()=>lifetime(info,2n,false,0,55000),{code:'locked'});
   assert.throws(()=>lifetime(info,1n,true,0,55000),{code:'locked'});
-  assert.equal(lifetime({...info,validUntil:55555000000n},1n,false,0,55000),55555);
+  assert.equal(lifetime({...info,validUntil:56555000000n},1n,false,0,55000),55555);
 });
 test('Paquet de passerelle et banc V8 disjoints, scripts et styles scellés',async()=>{
   for(const offline of [true,false]){
@@ -60,4 +60,32 @@ test('Paquet de passerelle et banc V8 disjoints, scripts et styles scellés',asy
     assert(!html.includes('Labbayk Travel'));
   }
   await assert.rejects(compile({...candidate,gateway:'http://exemple.invalid:4980'}));
+});
+
+test('Le SDK associe le certificat au bon hello sans lecture supplémentaire',async()=>{
+  const {commerceActor}=await import('../transport.js');
+  const {LookupPathStatus}=await import('@icp-sdk/core/agent');
+  const {lebEncode}=await import('@icp-sdk/core/candid');
+  const {idlFactory}=createRequire(import.meta.url)('../../../backend/Commerce/build/Commerce.idl.cjs');
+  const hello=new Map(idlFactory({IDL})._fields).get('hello');
+  const now=1798761600123456789n;
+  let response={ok:{browseOpen:true,account:[],admin:false,validUntil:now+15000000000n}};
+  let time={status:LookupPathStatus.Found,value:lebEncode(now)},calls=0;
+  const agent={update:async(id,call)=>{
+    calls++;
+    assert.equal(id.toText(),candidate.commerce);
+    assert.equal(call.methodName,'hello');
+    return {reply:IDL.encode(hello.retTypes,[response]),
+      certificate:{lookup_path(path){assert.deepEqual(path,['time']);return time}}};
+  }};
+  const actor=commerceActor(agent,candidate.commerce);
+  const {ok}=await actor.hello();
+  assert.equal(ok.certifiedAt,now);
+  assert.equal(lifetime(ok,null,false,500,800),15500);
+  assert.equal(calls,1);
+  time={status:LookupPathStatus.Absent};
+  await assert.rejects(actor.hello(),/Heure certifiée/);
+  response={err:{registry:null}};
+  assert.deepEqual(await actor.hello(),response);
+  assert.equal(calls,3);
 });

@@ -18,6 +18,7 @@ const messages={
   hajjNotApproved:'L’agence doit être agréée pour le Hajj.', limit:'La limite autorisée est atteinte.',
   notFound:'Élément introuvable.', notOperational:'Cette agence est indisponible.',
   registry:'Droits invérifiables auprès du registre.', stale:'Les données ont changé. Relisez la fiche avant de continuer.',
+  expired:'Vérification expirée. Actualisez votre accès.',
   suspended:'Cet accès est suspendu.', unauthenticated:'Ouvrez votre espace pour continuer.',
   unavailable:'Service momentanément indisponible. Actualisez les données.',
   unknown:'Confirmation non reçue. Vérifiez le résultat dans la liste avant de recommencer.',
@@ -30,11 +31,20 @@ export function unpackCommerce(method,value){
   if(!value || !Object.hasOwn(value,'ok'))throw failure('unavailable');
   return value.ok;
 }
-export function lifetime(info,account,admin,start,now=Date.now()){
+export function lifetime(info,account,admin,start,now=performance.now(),previous){
   if(!Array.isArray(info?.account) || (info.account[0]??null)!==account || info.admin!==admin ||
     typeof info.validUntil!=='bigint')throw failure('locked');
-  const expiry=Math.min(start+60000,Number(info.validUntil/1000000n));
-  if(expiry<=now)throw failure('registry');
+  if(typeof info.certifiedAt!=='bigint'||info.certifiedAt<=0n||
+     !Number.isFinite(start)||!Number.isFinite(now)||now<start)throw failure('registry');
+  // Les deux dates viennent du service. Déduire aussi le trajet et les lectures
+  // du registre en partant du début de hello sur l'horloge monotone locale.
+  const left=Number((info.validUntil-info.certifiedAt)/1000000n);
+  let expiry=start+Math.min(60000,left);
+  if(previous){
+    if(info.validUntil<previous.validUntil)throw failure('expired');
+    if(info.validUntil===previous.validUntil)expiry=Math.min(expiry,previous.until);
+  }
+  if(expiry<=now)throw failure('expired');
   return expiry;
 }
 export function rightsSignature(account,admin,browseOpen,members,provider){

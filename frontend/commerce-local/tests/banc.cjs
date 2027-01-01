@@ -154,7 +154,7 @@ async function handle(request) {
     for await (const line of createInterface({input: process.stdin})) {
       try {
         const ok = await handle(JSON.parse(line, parse));
-        console.log(JSON.stringify({ok}, encode));
+        console.log(JSON.stringify({ok,serviceTime:BigInt(sim.getTime())*1000000n}, encode));
       } catch (error) {
         console.log(JSON.stringify({error: error.message}));
       }

@@ -50,7 +50,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 const sellerId=s=>'agency' in s?'a'+s.agency:'p'+s.provider;
 async function rights(s){
-  const start=Date.now();
+  const start=performance.now();
   const info=await commerce(s,'hello');
   let account=null,admin=false,members=[],provider=null;
   if(s.principal){
@@ -80,9 +80,31 @@ async function rights(s){
       }
     }
   }
-  const until=lifetime(info,account,admin,start);
+  const until=lifetime(info,account,admin,start,performance.now(),s.lastHello);
+  s.lastHello={validUntil:info.validUntil,until};
   const signature=rightsSignature(account,admin,info.browseOpen,members,provider);
-  return {account,admin,members,provider,until,signature};
+  return {account,admin,members,provider,until,signature,validUntil:info.validUntil};
+}
+// À l'ouverture ou vue masquée, une lecture peut tomber sur la fin du cache.
+// Relire uniquement les droits, jamais une opération métier ni un refus du service.
+async function freshRights(s,present){
+  let delay=0;
+  for(let attempt=0;attempt<3;attempt++){
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+    if(!present())throw failure('locked');
+    try{
+      const next=await rights(s);
+      const left=next.until-performance.now();
+      // Ne pas démarrer le chargement d'un dossier en fin de cache.
+      // Laisser expirer l'observation sans montrer le dossier pendant l'attente.
+      if(left>=3000)return next;
+      delay=Math.max(0,left)+250;
+    }catch(e){
+      if(e.code!=='expired')throw e;
+      delay=attempt===0?250:750;
+    }
+  }
+  throw failure('expired');
 }
 function menu(ui,page,args,rights){
   const {account,admin,members,provider}=rights;
@@ -110,11 +132,11 @@ async function go(page,args={}){
   const turn=generation;
   let expires=Infinity,running=false;
   const present=()=>turn===generation&&!document.hidden&&!panel.hidden;
-  const current=()=>present()&&Date.now()<expires;
+  const current=()=>present()&&performance.now()<expires;
   const ensure=()=>{if(!current())throw failure('locked')};
   const report=e=>{
     if(!present())return;
-    if(['locked','registry','forbidden','unauthenticated','suspended','notOperational','network'].includes(e.code))
+    if(['locked','expired','registry','forbidden','unauthenticated','suspended','notOperational','network'].includes(e.code))
       return stop(e.message);
     notice(e.constructor===Error?e.message:'La lecture a été interrompue. Actualisez la page.');
   };
@@ -127,14 +149,14 @@ async function go(page,args={}){
   }
   await run(async()=>{
     const s=await acquire();ensure();
-    const snapshot=await rights(s);ensure();
+    const snapshot=await freshRights(s,present);ensure();
     const {account,admin,members,provider}=snapshot;
     // Contrôler l’échéance du serveur et celle du client, même si la réponse tarde.
-    const schedule=until=>{
+    const schedule=({until,validUntil})=>{
       expires=until;clearTimeout(wake);clearTimeout(deadline);
-      const left=until-Date.now();
+      const left=until-performance.now();
       deadline=setTimeout(async()=>{
-        if(!present())return;
+        if(!present()||expires!==until)return;
         if(running){stop('Accès à vérifier. Consultez la liste avant toute nouvelle tentative.');return}
         // Le service peut garder la première échéance pendant 60 s. Pour une saisie
         // longue, occulter la vue à cette échéance, puis vérifier avant restitution.
@@ -142,10 +164,10 @@ async function go(page,args={}){
         $('who19').textContent='Vérification en cours…';
         const timeout=setTimeout(()=>{if(present())stop('Accès indisponible.')},10000);
         try{
-          const next=await rights(s);
+          const next=await freshRights(s,present);
           if(!present())return;
           if(next.signature!==snapshot.signature)throw failure('locked');
-          schedule(next.until);
+          schedule(next);
           nav.hidden=root.hidden=false;
           $('who19').textContent=admin?'Propriétaire':account!=null?'Compte nº '+account:'Visiteur';
         }catch{if(present())stop('Vos droits ont changé ou ne peuvent plus être vérifiés.')}
@@ -153,15 +175,19 @@ async function go(page,args={}){
       },Math.max(0,left));
       if(left<=5000)return;
       wake=setTimeout(async()=>{
+        if(!current()||expires!==until)return;
         try{
           const next=await rights(s);if(!current()||expires!==until)return;
           if(next.signature!==snapshot.signature)throw failure('locked');
           // hello peut rendre la même échéance du cache. Ne pas la prolonger artificiellement.
-          if(next.until>expires)schedule(next.until);
-        }catch(e){if(current()&&expires===until)stop('Vos droits doivent être vérifiés de nouveau.')}
+          if(next.validUntil>validUntil||next.until<expires)schedule(next);
+        }catch(e){
+          // Une observation déjà échue ne vaut jamais renouvellement.
+          if(e.code!=='expired'&&current()&&expires===until)stop('Vos droits doivent être vérifiés de nouveau.');
+        }
       },left-5000);
     };
-    schedule(snapshot.until);
+    schedule(snapshot);
     const ui={
       current,root,account,admin,esc,key,run,pending,
       can:(seller,p)=>allowed(seller,p,members,provider),

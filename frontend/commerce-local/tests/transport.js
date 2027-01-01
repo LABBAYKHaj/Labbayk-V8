@@ -29,7 +29,11 @@ export async function actors(config,identity){
       const request={service,method,principal,args:IDL.decode(fn.argTypes,IDL.encode(fn.argTypes,args))};
       const answer=JSON.parse(await window.localCall19(JSON.stringify(request,encode)),decode);
       if(answer.error)throw Error(answer.error);
-      return IDL.decode(fn.retTypes,IDL.encode(fn.retTypes,[answer.ok]))[0];
+      const result=IDL.decode(fn.retTypes,IDL.encode(fn.retTypes,[answer.ok]))[0];
+      // Le banc V8 simule l'heure du service hors du contrat Candid.
+      if(service==='commerce' && method==='hello' && result?.ok)
+        return {ok:{...result.ok,certifiedAt:answer.serviceTime}};
+      return result;
     }]));
   }
   return {registry:bind('registry',registry),commerce:bind('commerce',commerce),close(){valid=false}};
