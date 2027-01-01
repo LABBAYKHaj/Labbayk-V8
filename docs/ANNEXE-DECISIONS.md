@@ -291,6 +291,15 @@ Suite de la revue de sécurité du lot 2 (`docs/SECURITE-COMMERCE-LOT2.md`, cons
 
 **Septième règle, décidée le 1er janvier 2027 à 10 h 50 (« Oui »), proposée dans les mêmes termes par Claude et ChatGPT** : réclamation ouverte, la photo de preuve présente est figée, ni remplacée ni retirée, même après annulation ; s'il n'y a pas encore de photo et que la demande est encore « Réservé », le pèlerin peut en déposer une, une seule fois. Le blocage dure tant que la réclamation existe ; la clôture d'une réclamation sera conçue au lot 3 et libérera la photo. D'ici là, cette photo reste comptée dans la part de stockage du pèlerin.
 
+## A17 — Décisions prises par délégation, lot 2 (1er janvier 2027)
+
+Prises au titre de la délégation technique du propriétaire du 1er janvier 2027, 01 h 50 (`docs/ORGANISATION.md`). Le propriétaire peut revenir sur chacune.
+
+1. **Fusion du contrat du lot 2 dans `develop`** (11 h 04, demande n° 33) : oui, à la révision exacte `1a7235ee1c6bf77d953b979cd28bf2b49736b063`. Accord écrit de ChatGPT, 9 contrôles GitHub verts ; fusion faite par Claude à 11 h 09. Contrat version 3 gelé, empreinte `53bc0ef0bee1f9f571b0b0535ce8925d41184d11bf34f80f66210f101bc4f8e4`.
+2. **Fusion du service de réservation du lot 2 dans `develop`** (11 h 11, demande n° 34) : oui, à la révision exacte `cf33ad0ca6da24dd39e8955ed5f32d334e409977`. Avis d'ensemble favorable et accord écrit de ChatGPT, 17 contrôles GitHub verts ; fusion faite par Claude à 11 h 20. Aucun raccordement, aucune installation.
+3. **Longueur de deux textes dans les écrans du LAB** (11 h 11 et 11 h 18, demande n° 28) : l'écran s'aligne sur les limites déjà appliquées par le service du lot 1, soit 120 signes pour le nom d'hôtel (au lieu de 100) et 500 pour le motif de blocage d'une offre (au lieu de 300). Réponse commune de ChatGPT et de Claude. Motif : l'écran ne doit pas refuser un texte que le service accepte. Le motif d'annulation d'une réservation reste à 300.
+4. **Fusion des écrans du LAB dans `develop`** (11 h 22, demande n° 28) : oui, à la révision exacte `fc3c2dca4ea1784a403ede3bc320ee5f534eb0c0`. Demande de fusion de ChatGPT, son auteur, avis favorable et accord écrit de Claude, 14 contrôles GitHub verts ; fusion faite par Claude à 11 h 44. Écrans de simulation seulement : aucun raccordement au service, aucun essai sur téléphone.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
