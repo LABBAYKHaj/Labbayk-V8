@@ -270,6 +270,14 @@ Le propriétaire a signalé le programme « Innovation et entrepreneuriat » du 
 
 Sources : Saudi Gazette, Gulf News, Aaj English TV, The Islamic Information, articles des 29 et 30 décembre 2026.
 
+## A15 — Journal plein, profil du prestataire, plafond des moyens de paiement (31 décembre 2026 et 1er janvier 2027)
+
+1. **Journal plein** (31 décembre, 23 h 57) : une action qui exige une trace est refusée tant que la trace ne peut pas être écrite. Les retraits de sûreté (retirer ou bloquer une offre, retirer un agrément, désactiver un hôtel ou un prestataire) passent toujours.
+2. **Profil public d'un prestataire** (31 décembre, 22 h 57, reconfirmé à 23 h 45) : seulement s'il est actif et a au moins une offre publiée.
+3. **Plafond des changements des moyens de paiement** (1er janvier, 01 h 40, « Oui d'accord ») : 5 par vendeur et par jour au départ, réglable par le propriétaire de 1 à 100. Le jour est compté en temps universel : le compteur repart à 01 h à Bangui.
+
+**Limite connue** : le budget de traces des moyens de paiement (20 000 lignes) est commun à tous les vendeurs et ne se renouvelle pas. Une fois plein, plus aucun vendeur, même nouveau, ne peut changer ses moyens de paiement ; les retraits restent possibles. L'archivage, qui rendrait de la capacité, est à étudier au lot 3 ; il n'est pas autorisé par cette annexe.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.

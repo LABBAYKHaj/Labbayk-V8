@@ -39,9 +39,9 @@ Les 32 méthodes du contrat. Étape 1 : plateforme, vendeurs, hôtels, photos. �
 
 - `node essais/commerce-lot1.cjs` : 75 contrôles (étape 1, réserves des contre-relectures, filtre d'entrée).
 - `node essais/commerce-lot1-offres.cjs` : 86 contrôles, deux canisters réels sous PocketIC (registre R4 et Commerce).
-- `node essais/commerce-lot1-journal.cjs` : 18 contrôles sur une copie d'essai à capacité réduite (5 événements ordinaires, 4 de l'administration, 3 des moyens de paiement), même code, compilée par l'essai, jamais livrée.
+- `node essais/commerce-lot1-journal.cjs` : 23 contrôles sur une copie d'essai à capacité réduite (5 événements ordinaires, 4 de l'administration, 3 des moyens de paiement), même code, compilée par l'essai, jamais livrée.
 - `node essais/commerce-lot1-attente.cjs` : 19 contrôles, Commerce réel et **registre factice** (`essais/registre-factice/`, compilé par l'essai, jamais livré) qui change d'état entre deux réponses et peut **retenir une réponse** : l'essai impose ainsi l'ordre de deux écritures qui se croisent, au lieu de compter sur le hasard de deux appels simultanés.
-- `node essais/commerce-lot1-fautif.cjs` : 80 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
+- `node essais/commerce-lot1-fautif.cjs` : 82 fautes introduites une à une dans une copie du service ; toutes détectées par les contrôles attendus.
 
 ## Contre-relecture de ChatGPT du 31 décembre, 19 h 12 : cinq observations
 
@@ -79,7 +79,7 @@ Essais : C-36b, C-36c, C-36d (registre réel) ; F-10, F-11, F-12 (registre facti
 - Version d'une ligne de prestataire changée pendant l'attente de `setProvider` : **prouvé** (F-13, F-14). Le droit du propriétaire retiré pendant cette attente est prouvé (F-11).
 - `accountsExist` en erreur côté registre pendant `setProvider` : **prouvé** avec le registre factice (F-16, F-17, F-18). Le compteur `registryFailures` après cette panne est contrôlé (F-17).
 - Le profil public d'un **prestataire** exige qu'il soit actif et qu'il ait au moins une offre publiée (décision du propriétaire, 31 décembre 2026, 22 h 57 ; D-39a, D-40b à D-40e).
-- **Journal plein** (décision du propriétaire, 31 décembre 2026, 23 h 57) : une action qui exige une trace est refusée (`unavailable`) et rien ne change ; les retraits de sûreté passent toujours. Trois budgets séparés (ordinaire, administration, moyens de paiement) et un plafond de changements des moyens de paiement par vendeur et par jour (`payment.changesPerDay`, 5 au départ, à confirmer par le propriétaire). Détail : `docs/SECURITE-COMMERCE-LOT1.md`.
+- **Journal plein** (décision du propriétaire, 31 décembre 2026, 23 h 57) : une action qui exige une trace est refusée (`unavailable`) et rien ne change ; les retraits de sûreté passent toujours. Trois budgets séparés (ordinaire, administration, moyens de paiement) et un plafond de changements des moyens de paiement par vendeur et par jour (`payment.changesPerDay`, 5 au départ, confirmé par le propriétaire le 1er janvier 2027, annexe A15). Détail : `docs/SECURITE-COMMERCE-LOT1.md`.
 - Registre en reprise après restauration : non essayé avec Commerce (une reprise exige un registre vierge, donc sans service enregistré).
 - Les listes parcourent toutes les offres : acceptable au pilote, à revoir pour l'échelle.
 
