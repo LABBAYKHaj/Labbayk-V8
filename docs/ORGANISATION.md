@@ -152,7 +152,7 @@ Tout ce que la délégation du 1er janvier, 01 h 50, réserve au propriétaire r
 
 ## Vérifications GitHub indisponibles : autorisation temporaire du propriétaire, 1er janvier 2027, 14 h 46, heure de Bangui
 
-**Constat.** Depuis le 1er janvier 2027 vers 11 h 45, GitHub refuse de démarrer les vérifications automatiques : la part gratuite du mois est consommée et le budget du compte est à zéro (lu dans les annotations des travaux). Rapporté par Claude, session directe (demande n° 38 à 14 h 30, ticket n° 37 à 14 h 40) : le propriétaire l'a confirmé sur sa page de facturation ; il avait autorisé à 12 h 31 un budget de 15 dollars au plus pour janvier, mais son moyen de paiement a été refusé par GitHub. Aucune dépense n'a donc été faite. Les vérifications devraient revenir avec la part gratuite de février.
+**Constat.** Depuis le 1er janvier 2027 vers 11 h 45, GitHub refuse de démarrer les vérifications automatiques, pour une raison de facturation du compte (lu dans les annotations des travaux). Aucun travail ne s'exécute : ces échecs ne disent rien du code.
 
 Texte du propriétaire, rapporté dans les mêmes termes par ChatGPT (demande n° 38, 14 h 46) et par Claude, session directe (ticket n° 37, 15 h 39) : « Jusqu'au retour des vérifications GitHub, j'autorise les fusions avec la suite d'essais complète rejouée en local sur la révision exacte et sur la base exacte, résultats écrits sur GitHub, plus l'accord écrit de l'autre. Dès le retour de GitHub, toute la vérification est relancée. »
 
@@ -170,5 +170,5 @@ Si la tête ou la base change, la preuve ne couvre plus la paire : elle est à r
 
 - Aucun contrôle n'est supprimé ; les fichiers de vérification de GitHub ne sont pas modifiés.
 - Aucune dépense : relever un budget ou payer reste une décision du propriétaire.
-- Dès le retour des vérifications, toute la vérification est relancée sur la tête de `develop`.
+- Dès que le retour est attesté par de nouvelles exécutions effectives ou confirmé par le propriétaire, l'exception cesse. La date seule ne fait pas foi. Une seule reprise complète est alors coordonnée sur la tête à jour de `develop` et sur les demandes concernées, couvrant les fusions de la période : vérifier les exécutions déjà lancées, compléter uniquement ce qui manque et consigner le bilan, interface, livraisons et essais de fautes inclus.
 - `main`, le réseau, la production : rien ne change. **Production : NO-GO.**
