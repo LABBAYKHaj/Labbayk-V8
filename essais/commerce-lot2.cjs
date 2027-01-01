@@ -195,6 +195,24 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    const encore=[code(await C(salesA.key).cancelReservation(x4,3n,'encore')),code(await C(p2.key).cancelReservation(x4,3n,'encore'))].join('+');
    test('L-51','Paire mixte : A retire puis remis et regle a 9, B cite en continu, puis annulation — A reste a 9, B recupere exactement une place, signal « places a verifier » vu du vendeur',[vendu,sansA,remis,regle3,an4,apres4,vu4.placesCheckAt.length].join(' | '),'4/4 | absent/4 | 0/4 | 9/4 | ok | 9/5 | 1');
    test('L-52','Paire mixte : un second essai d annulation est refuse et ne change aucun compteur',[encore,await l3()].join(' | '),'invalid+invalid | 9/5')}
+  // ----- Filtre d'entree de reserve (constat R5) : la borne suit la plus grande demande valide, quelle que soit l'ecriture -----
+  {const regler=async(cle,valeur)=>{const s=(await C(admin).settings()).find(x=>x.key===cle);return C(admin).setSetting(cle,s.version,valeur)};
+   ok(await regler('travelers.max',50n));const pg=await person(110);const vV=await ov(visa);
+   const rep=(c,n)=>Array(n).fill(c).join('');   // n SIGNES, meme pour un signe que JavaScript compte double
+   const grande=(c,noms=80,note=500)=>({offer:visa,option:1n,offerVersion:vV,beds:[],travelers:Array.from({length:50},()=>({name:rep(c,noms),gender:{woman:null}})),couples:25,contact:rep(c,40),note:rep(c,note)});
+   const octets=c=>IDL.encode(new Map(comIdl({IDL})._fields).get('reserve').argTypes,[rep(c,64),grande(c)]).byteLength;
+   const r=[];for(const c of ['a','\u0639','\u{10348}'])r.push(code(await C(pg.key).reserve(rep(c,64),grande(c))));
+   test('L-53','Groupe de 50, noms de 80 signes, contact de 40, note de 500, cle de 64 : accepte en lettres latines, en lettres arabes (2 octets) et en signes de 4 octets',r.join(','),'ok,ok,ok');
+   test('L-53b','La plus grande de ces demandes (signes de 4 octets) tient sous la borne du filtre de reserve (19 272 octets)',[octets('\u{10348}')>8192,octets('\u{10348}')<=19272].join(','),'true,true');
+   test('L-53c','Un nom de 81 signes de 4 octets passe le filtre et recoit une reponse typee (invalid), pas un rejet muet',code(await C(pg.key).reserve('k81',grande('\u{10348}',81))),'invalid');
+   test('L-53d','Une note de 501 signes : reponse typee aussi ; un message de plus de 19 272 octets est arrete par le filtre, avant tout cout',[code(await C(pg.key).reserve('k501',grande('\u{10348}',80,501))),code(await C(pg.key).reserve('kgros',grande('\u{10348}',80,900)))].join(','),'invalid,filtre');
+   test('L-53e','Les autres methodes gardent leur borne de 8 192 octets : un motif d annulation demesure est arrete par le filtre',code(await C(pg.key).cancelReservation(1n,1n,rep('a',9000))),'filtre');
+   ok(await regler('travelers.max',10n))}
+  // ----- Cout d'un reserve refuse (constat R7) : le compte est lu avant le tirage du numero -----
+  {const inconnu=C(P(98));const d=dem(1);const mesure=async f=>{const b0=await pic.getCyclesBalance(com);const c=[];for(let i=0;i<5;i++)c.push(code(await f(i)));return [(Number(b0)-Number(await pic.getCyclesBalance(com)))/5,c.join(',')]};
+   const [cr,rr]=await mesure(i=>inconnu.reserve('x'+i,d)),[cl,rl]=await mesure(()=>inconnu.myReservations(0n,10n));
+   console.log('MESURE cle sans compte : reserve refuse '+Math.round(cr/1e6)+' millions de cycles par appel, myReservations refuse '+Math.round(cl/1e6)+' millions');
+   test('L-54','Une cle sans compte : reserve est refuse (forbidden) sans tirage au hasard — son cout reste voisin de celui d une lecture refusee (moins de 1,2 fois)',[rr,rl,cr<1.2*cl].join(' | '),'forbidden,forbidden,forbidden,forbidden,forbidden | forbidden,forbidden,forbidden,forbidden,forbidden | true')}
   // ----- Cle retiree du compte, registre arrete, mise a jour -----
   ok(await R(pq.key).issueDeviceCode().then(async c=>{ok(await R(P(101+100)).redeem(ok(c).code));return R(P(201)).removeKey(pq.key)}));
   test('L-40','Appareil retire du compte au registre : il ne lit plus les reservations ; le nouvel appareil les retrouve',[code(await C(pq.key).myReservations(0n,10n)),ok(await C(P(201)).myReservations(0n,10n)).total].join(','),'forbidden,5');

@@ -9,7 +9,7 @@ const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,'Commerce/build/Commerce.wasm');
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
-const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[])});
+const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),holdNextAccount:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[])});
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
 const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
 const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
@@ -82,6 +82,18 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   { await regler(20n,20n);const p=await pelerin(),id=await demande(p);
     test('W-14','Deux « Vendu » de la meme demande, le premier en attente : un seul reussit',await croise([chef,'markSold',[id,1n,0n]],()=>k.markSold(id,1n,0n)),'stale,ok');
     test('W-15','Un seul debit (18, pas 16)',await pl(),'Mecque:18 Medine:18') }
+  // ----- 6b. reserve : la cle et l'offre sont verifiees APRES la derniere attente (compte lu au registre, puis tirage du numero) -----
+  { const p=await pelerin();const d={offer:o1,option:1n,offerVersion:(await mine()).version,beds:[2],travelers:[{name:'Voyageur Fictif',gender:{man:null}}],couples:0,contact:'+236 70 00 00 01',note:''};
+    const croiseCompte=async(premiere,seconde)=>{await F.holdNextAccount();const fin=await envoi(...premiere);let n=0;
+     do{if(++n>50)throw new Error('la premiere demande n a jamais atteint le registre');await pic.tick()}while(!(await F.isHolding()));
+     const s=await seconde();await F.release();return [await fin(),s]};
+    const [a,b]=await croiseCompte([p,'reserve',['double',d]],()=>C(p).reserve('double',d));
+    test('W-18','Deux reserve de meme cle et de meme contenu, le premier en attente du registre : les deux recoivent le MEME numero',[code(a),code(b),a.ok===b.ok].join(','),'ok,ok,true');
+    test('W-19','Une seule reservation a ete creee',ok(await C(p).myReservations(0n,50n)).total,1);
+    const q=await pelerin();const [c,s]=await croiseCompte([q,'reserve',['retiree',d]],async()=>k.suspendOffer(o1,(await mine()).version));
+    test('W-20','reserve en attente du registre, l offre est retiree de la vente entre-temps : la demande est refusee (introuvable)',[code(c),code(s)].join(','),'notFound,ok');
+    test('W-21','Aucune reservation n a ete creee pour ce pelerin',ok(await C(q).myReservations(0n,50n)).total,0);
+    ok(await k.resumeOffer(o1,(await mine()).version));await settle(21_000) }
   // ----- 7. « Vendu » retenu, l'offre est retiree de la vente entre-temps -----
   { await regler(20n,20n);const p=await pelerin(),id=await demande(p);
     test('W-16','« Vendu » en attente, l offre est suspendue entre-temps : pas de vente',await croise([chef,'markSold',[id,1n,0n]],async()=>k.suspendOffer(o1,(await mine()).version)),'invalid,ok');

@@ -2,12 +2,17 @@
 // Service Commerce, LOT 2 : essais de la REVUE DE SECURITE de l'auteur (docs/SECURITE-COMMERCE-LOT2.md).
 // Ces essais ne verifient pas que le service fonctionne : ils montrent ce qu'un inscrit peut faire AUJOURD'HUI pour encombrer,
 // epuiser ou priver de trace, et ils mesurent. Chaque ligne « PASS » veut dire : le constat decrit est bien observe sur ce code.
-// Quand un constat sera corrige, son essai devra etre retourne (le comportement observe ici doit alors etre refuse).
-// Ce fichier n'est PAS dans « npm test » : il decrit des faiblesses ouvertes, pas une garantie.
+// Quand un constat est corrige, son essai est retourne (le comportement observe avant doit alors etre refuse) et marque « CORRIGE ».
+// Corriges le 1er janvier 2027 : R5 (borne du filtre de reserve), R7 (compte lu avant le tirage). Leurs controles de non-regression sont dans
+// « npm test » (L-53 a L-54 de commerce-lot2.cjs) ; R2 partie interne et R8 sont dans commerce-lot2-journal.cjs (J-9 a J-15).
+// Toujours OUVERTS, en attente d'une decision sur la regle visible : R1, R2 (plafond des appuis), R3, R4, R6.
+// Ce fichier n'est PAS dans « npm test » : il decrit surtout des faiblesses ouvertes, pas une garantie.
 // DEUX canisters reels sous PocketIC : le registre R4 et Commerce. Identites, agence, hotel et offres fictifs. Aucun reseau.
 // node essais/securite-commerce-lot2.cjs [--lot1=chemin/Commerce-lot1.wasm]
 //   --lot1 : module du lot 1 (revision a07eae2) pour l'essai de mise a jour lot 1 -> lot 2. Sans cet argument, le script tente de le
-//   compiler depuis l'historique git (git show a07eae2:backend/Commerce/src/Commerce.mo) ; s'il n'y arrive pas, l'essai U est saute et le dit.
+//   compiler depuis l'historique git (git show a07eae2:backend/Commerce/src/Commerce.mo). Dans les deux cas l'empreinte du module doit etre celle
+//   enregistree pour le lot 1 (backend/EMPREINTES.json a la revision 9d666ca de develop). Sans module de reference conforme, l'essai U est
+//   NON CONCLUANT : le script le dit et sort avec le code 3, jamais 0.
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os'),cp=require('node:child_process');
 const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/core/candid');
 const {PocketIc,PocketIcServer}=require('@dfinity/pic');
@@ -21,7 +26,7 @@ const admin=P(2),owner=P(1),t0=Date.parse('2027-01-01T00:00:00Z'),day=86400000;
 const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
 const code=r=>'ok' in r?'ok':Object.keys(r.err)[0];
 const ok=r=>{if(!(r&&'ok' in r))throw new Error('preparation : '+J(r));return r.ok};
-let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
+let pass=0,fail=0,nonConcluant=false;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
 const note=t=>console.log('MESURE '+t);
 const image=n=>{const b=new Uint8Array(n).fill(5);b.set([0xFF,0xD8,0xFF]);return b};
 
@@ -103,15 +108,16 @@ async function monde(server,wasm){
   const groupe=(nom)=>Array.from({length:50},(_,i)=>({name:nom.repeat(80).slice(0,78)+String(i).padStart(2,'0'),gender:{man:null}}));
   const latin=await C(p2.key).reserve('latin',await dem(1,{travelers:groupe('a'),note:'n'.repeat(500)}));
   const arabe=await C(p2.key).reserve('arabe',await dem(1,{travelers:groupe('\u0639'),note:'\u0646'.repeat(500)}));
-  test('R5','Groupe de 50, noms de 80 signes, note de 500 signes : accepte en lettres latines, rejete par le filtre d entree en lettres arabes (2 octets par signe), sans reponse typee',[code(latin),code(arabe)].join(','),'ok,filtre');
+  test('R5','CORRIGE — groupe de 50, noms de 80 signes, note de 500 signes : accepte en lettres latines ET en lettres arabes (2 octets par signe)',[code(latin),code(arabe)].join(','),'ok,ok');
   ok(await m.regler('travelers.max',10n));
 
   // ----- R7 : cout des appels refuses (mesure) -----
-  {const inconnu=C(P(99));const b0=await m.pic.getCyclesBalance(m.com);for(let i=0;i<5;i++)await inconnu.reserve('x'+i,await dem());const b1=await m.pic.getCyclesBalance(m.com);
+  {const inconnu=C(P(99));const d7=await dem();   // la demande est preparee AVANT la mesure : sa preparation lit l'offre, ce qui coute aussi au service
+   const b0=await m.pic.getCyclesBalance(m.com);for(let i=0;i<5;i++)await inconnu.reserve('x'+i,d7);const b1=await m.pic.getCyclesBalance(m.com);
    const b2=await m.pic.getCyclesBalance(m.com);for(let i=0;i<5;i++)await inconnu.myReservations(0n,10n);const b3=await m.pic.getCyclesBalance(m.com);
    const r=(Number(b0)-Number(b1))/5,l=(Number(b2)-Number(b3))/5;
-   note(`R7 cle sans compte : reserve() refuse coute ${Math.round(r/1e6)} millions de cycles par appel (numero tire au hasard AVANT la lecture du compte) ; myReservations() refuse ${Math.round(l/1e6)} millions`);
-   test('R7','Un reserve() refuse a une cle sans compte coute plus cher qu une lecture refusee : le tirage du numero est paye avant de savoir si l appelant a un compte',r>l,true)}
+   note(`R7 cle sans compte : reserve() refuse coute ${Math.round(r/1e6)} millions de cycles par appel (compte lu AVANT le tirage du numero) ; myReservations() refuse ${Math.round(l/1e6)} millions`);
+   test('R7','CORRIGE — un reserve() refuse a une cle sans compte ne paie plus de tirage au hasard : son cout reste voisin de celui d une lecture refusee (moins de 1,2 fois)',r<1.2*l,true)}
 
   // =====================================================================================================================
   // Monde 2 : meme code, journal ordinaire reduit a 150 lignes (au lieu de 20 000), pour montrer le remplissage.
@@ -130,31 +136,47 @@ async function monde(server,wasm){
    test('R2-b','Ensuite la vente d un AUTRE pelerin aboutit sans aucune ligne au journal : ni « Vendu », ni le retrait des places',[vente,apresVente.events===plein.events,apresVente.unlogged-plein.unlogged].join(','),'ok,true,2');
    const annule=code(await j.C(j.sales.key).cancelReservation(b,2n,'Essai de revue'));const apresAnnule=await st();
    const X=ok(await j.C(q2.key).myReservation(b));
-   test('R2-c','L annulation de cette vente par l agence non plus ; la reservation garde la date et « annule par l agence », pas la cle de celui qui a agi',[annule,apresAnnule.events===plein.events,X.cancelledBySeller[0],X.cancelledAt.length].join(','),'ok,true,true,1');
+   test('R2-c','L annulation de cette vente par l agence non plus ; la reservation garde la date et « annule par l agence », pas la cle de celui qui a agi (elle est gardee en interne depuis la correction : J-11 a J-13 du banc du journal)',[annule,apresAnnule.events===plein.events,X.cancelledBySeller[0],X.cancelledAt.length].join(','),'ok,true,true,1');
    note(`R2 journal ordinaire plein apres ${appels} appuis acceptes et traces sur « J ai paye » ; sur le service reel il en faudrait environ 20 000`)}
 
   // =====================================================================================================================
   // Monde 3 : mise a jour du module du lot 1 (a07eae2) vers le module du lot 2, donnees conservees.
   // =====================================================================================================================
-  let lot1=process.argv.find(x=>x.startsWith('--lot1='))?.slice(7);
-  if(!lot1){try{lot1=compiler(cp.execFileSync('git',['show','a07eae2fbb0b92422d94b74a322f00e1fdcc9e94:backend/Commerce/src/Commerce.mo'],{cwd:racine,encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','ignore']}),path.join(tmp,'lot1'))}catch(_){lot1=null}}
-  if(!lot1)console.log('SAUTE U : module du lot 1 introuvable (ni --lot1, ni historique git). La mise a jour lot 1 -> lot 2 n est PAS prouvee par ce passage.');
+  const REF_LOT1='0505dbce4e734125f138125aa8fc3ad4c2b1f333d9456fca1f68599471ef650d';   // backend/Commerce/build/Commerce.wasm dans backend/EMPREINTES.json, develop a 9d666ca
+  const sha=f=>require('node:crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  let lot1=process.argv.find(x=>x.startsWith('--lot1='))?.slice(7),srcLot1=null;
+  if(!lot1){try{srcLot1=cp.execFileSync('git',['show','a07eae2fbb0b92422d94b74a322f00e1fdcc9e94:backend/Commerce/src/Commerce.mo'],{cwd:racine,encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','ignore']});lot1=compiler(srcLot1,path.join(tmp,'lot1'))}catch(_){lot1=null}}
+  if(lot1&&fs.existsSync(lot1)){const h=sha(lot1);test('U-0','Le module de reference du lot 1 (revision a07eae2) a l empreinte enregistree pour le lot 1',h,REF_LOT1);if(h!==REF_LOT1)lot1=null}else lot1=null;
+  if(!lot1){nonConcluant=true;console.log('NON CONCLUANT U : pas de module de reference du lot 1 conforme (ni --lot1, ni historique git). La mise a jour lot 1 -> lot 2 n est PAS prouvee par ce passage.')}
   else{const u=await monde(server,lot1);mondes.push(u);
    ok(await u.regler('places.max',500n));
-   const lire=async()=>J([await u.offre(),ok(await u.C(u.chief.key).sellerSheet(u.sA)),ok(await u.C(u.chief.key).sellerHotels(u.sA,0n,50n)),(await u.C(admin).settings()).filter(x=>x.key==='places.max'||x.key==='payment.changesPerDay')]);
+   const visa=ok(await u.C(u.sales.key).createOffer(u.sA,'visa',{kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa Essai',about:'fictif',departure:[],return:[],depositXaf:[],options:[{id:[],optionLabel:'Visa',hotels:[],prices:[{beds:[],priceXaf:100_000n,breakdown:[]}],bedsMax:[]}]}));
+   const lire=async()=>J([await u.offre(),ok(await u.C(u.chief.key).sellerOffers(u.sA,0n,50n)).items.map(x=>[x.id,x.version,x.title]),ok(await u.C(u.chief.key).sellerSheet(u.sA)),ok(await u.C(u.chief.key).sellerHotels(u.sA,0n,50n)),(await u.C(admin).settings()).filter(x=>x.key==='places.max'||x.key==='payment.changesPerDay')]);
    const a=await lire(),sa=ok(await u.C(admin).status());
-   let erreur='';try{await u.pic.upgradeCanister({canisterId:u.com,sender:owner,wasm:comW,arg:IDL.encode([IDL.Principal],[u.reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}})}catch(e){erreur=String(e&&e.message).slice(0,300)}
-   await u.settle(21_000);
+   const maj=async(w,wasm)=>{try{await w.pic.upgradeCanister({canisterId:w.com,sender:owner,wasm,arg:IDL.encode([IDL.Principal],[w.reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});await w.settle(21_000);return ''}catch(e){return String(e&&e.message).slice(0,300)}};
+   const erreur=await maj(u,comW);
    test('U-1','Le module du lot 2 s installe par mise a jour sur le module du lot 1, sans effacement',erreur,'');
    if(!erreur){const b=await lire(),sb=ok(await u.C(admin).status());
-    test('U-2','Offre, places, version, fiche du vendeur et ses moyens de paiement, hotel, reglage change par le proprietaire : identiques apres la mise a jour',a===b,true);
-    test('U-3','Journal et compteurs conserves (nombre de lignes, omissions, hotels, offres)',J([sa.events,sa.unlogged,sa.hotels,sa.offers])===J([sb.events,sb.unlogged,sb.hotels,sb.offers]),true);
+    test('U-2','Offres (numeros, versions, titres), places, fiche du vendeur et ses moyens de paiement, hotel, reglage change par le proprietaire : identiques apres la mise a jour',a===b,true);
+    test('U-3','Journal et compteurs conserves (nombre de lignes, omissions, hotels, offres) ; la capacite totale du journal passe de 45 000 a 65 000 (budget des lectures)',[J([sa.events,sa.unlogged,sa.hotels,sa.offers])===J([sb.events,sb.unlogged,sb.hotels,sb.offers]),sa.eventsMax,sb.eventsMax].join(','),'true,45000,65000');
     const q=await u.person(70);const r=await u.C(q.key).reserve('k',{offer:u.o1,option:1n,offerVersion:(await u.offre()).version,beds:[],travelers:[{name:'Voyageur Fictif',gender:{man:null}}],couples:0,contact:'+236 70 00 00 03',note:''});
     test('U-4','Apres la mise a jour, un pelerin reserve sur l offre creee au lot 1, et l agence la marque « Vendu » : 10 places deviennent 9',[code(r),code(await u.C(u.sales.key).markSold(r.ok,1n,0n)),(await u.placesM()).places].join(','),'ok,ok,9');
     const h2=ok(await u.C(u.sales.key).createHotel(u.sA,'h2',{name:'Hotel Essai Medine',city:{madinah:null},gps:[{latE6:24_470_000n,lonE6:39_611_100n}],declaredDistanceM:[],about:'fictif'}));
-    test('U-5','Les numeros ne resservent pas apres la mise a jour',h2>u.hM,true)}}
+    const o3=ok(await u.C(u.sales.key).createOffer(u.sA,'visa2',{kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa Essai 2',about:'fictif',departure:[],return:[],depositXaf:[],options:[{id:[],optionLabel:'Visa',hotels:[],prices:[{beds:[],priceXaf:100_000n,breakdown:[]}],bedsMax:[]}]}));
+    test('U-5','Les numeros ne resservent pas apres la mise a jour : nouvel hotel et nouvelle offre au-dela des numeros du lot 1 ; la meme cle de creation rend l offre du lot 1',[h2>u.hM,o3>visa&&visa>u.o1,ok(await u.C(u.sales.key).createOffer(u.sA,'visa',{kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa Essai',about:'fictif',departure:[],return:[],depositXaf:[],options:[{id:[],optionLabel:'Visa',hotels:[],prices:[{beds:[],priceXaf:100_000n,breakdown:[]}],bedsMax:[]}]}))===visa].join(','),'true,true,true')}
+   // ----- Budgets separes du journal a travers la mise a jour : copies reduites des DEUX modules (6 actes du proprietaire ; 5 lectures au lot 2) -----
+   if(srcLot1){const reduit=(source,dossier,lectures)=>{let t=source;for(const [x,y] of [['transient let MAX_SENSITIVE : Nat = 5_000;','transient let MAX_SENSITIVE : Nat = 6;']].concat(lectures?[['transient let MAX_READS : Nat = 20_000;','transient let MAX_READS : Nat = 5;']]:[])){if(t.split(x).length!==2)throw new Error('constante introuvable : '+x);t=t.replace(x,y)}return compiler(t,path.join(tmp,dossier))};
+    const w=await monde(server,reduit(srcLot1,'lot1-reduit',false));mondes.push(w);
+    const av=[];for(let i=0;i<4;i++)av.push(code(await w.regler('places.max',BigInt(500+i))));
+    const e2=await maj(w,reduit(src,'lot2-reduit',true));
+    if(e2)test('U-6','Mise a jour des copies reduites',e2,'');
+    else{const ap=[];for(let i=0;i<3;i++)ap.push(code(await w.regler('places.max',BigInt(600+i))));
+     test('U-6','Budget de l administration conserve a travers la mise a jour : 4 actes au lot 1, puis 2 acceptes et le 3e refuse au lot 2 (budget de 6)',[av.join('+'),ap.join('+')].join(' | '),'ok+ok+ok+ok | ok+ok+unavailable');
+     const L=[];for(let i=0;i<6;i++)L.push(code(await w.C(admin).claims(0n,10n)));
+     test('U-7','Budget des lectures, nouveau au lot 2 : il part de zero apres la mise a jour et reste separe (5 lectures servies, la 6e refusee), alors que le budget de l administration est plein',L.join('+'),'ok+ok+ok+ok+ok+unavailable')}}
+   else console.log('SAUTE U-6, U-7 : ces controles demandent la source du lot 1 (historique git), pas seulement son module.')}
 
   console.log(`\nRevue de securite du lot 2 : ${pass} controles conformes au constat decrit, ${fail} non conformes`);
  }finally{for(const x of mondes){try{await x.pic.tearDown()}catch(_){}}await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
- process.exit(fail?1:0);
+ process.exit(fail?1:nonConcluant?3:0);
 })().catch(e=>{console.error(e);process.exit(2)});

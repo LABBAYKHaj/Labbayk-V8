@@ -10,6 +10,7 @@ const srcP=process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
 const SUB=[
  ['MAX_EVENTS : Nat = 20_000;','MAX_EVENTS : Nat = 5;'],['MAX_SENSITIVE : Nat = 5_000;','MAX_SENSITIVE : Nat = 4;'],['MAX_PAYMENT : Nat = 20_000;','MAX_PAYMENT : Nat = 3;'],
+ ['MAX_READS : Nat = 20_000;','MAX_READS : Nat = 0;'],   // budget des lectures du proprietaire (lot 2) : hors de ce banc du lot 1, mis a zero pour que la capacite affichee reste 5 + 4 + 3
  ['#addHotelPhoto : Any;','#essaiJournal : Any; #addHotelPhoto : Any;'],['#settings _ or #hello _','#essaiJournal _ or #settings _ or #hello _'],
  ['      {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };\n','      {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };\n'+
   '  public query func essaiJournal() : async {lines : [{who : Principal; what : Text; subject : Nat; sensitive : Bool}]; ordinary : Nat; sensitive : Nat; payment : Nat; authors : [{seller : Text; by : ?Principal; version : Nat; dated : Bool; at : Int}]; days : [(Text, Int, Nat)]} {\n'+

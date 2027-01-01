@@ -210,9 +210,10 @@ persistent actor class Commerce(registry : Principal) {
   // il passe, et l'omission est comptee. Alerte du proprietaire : unlogged (lu par status) augmente a chaque refus et a chaque omission ;
   // ce compteur ne depend d'aucune place libre.
   let payDays = Map.empty<Text, (Int, Nat)>();   // par vendeur : (jour, changements des moyens de paiement ce jour-la)
-  let journal = Map.empty<Nat, Event>(); var nextEvent : Nat = 0; var ordinaryEvents : Nat = 0; var sensitiveEvents : Nat = 0; var paymentEvents : Nat = 0;
+  let journal = Map.empty<Nat, Event>(); var nextEvent : Nat = 0; var ordinaryEvents : Nat = 0; var sensitiveEvents : Nat = 0; var paymentEvents : Nat = 0; var readEvents : Nat = 0;
   var unlogged : Nat = 0; var registryFailures : Nat = 0; var photoBytes : Nat = 0;
   transient let MAX_EVENTS : Nat = 20_000; transient let MAX_SENSITIVE : Nat = 5_000; transient let MAX_PAYMENT : Nat = 20_000; transient let PAGE_MAX : Nat = 50;
+  transient let MAX_READS : Nat = 20_000;   // lot 2 : budget des LECTURES du proprietaire, separe des trois autres
   transient let FRESH_NS : Int = 60_000_000_000;   // limite stricte : une observation de 60 secondes ou plus ne vaut plus rien
   transient let REFRESH_S : Nat = 20;              // relecture du registre : trois tentatives avant l'echeance
   transient let KNOWN_MAX : Nat = 20_000; transient let AMOUNT_MAX : Nat = 1_000_000_000;
@@ -245,6 +246,11 @@ persistent actor class Commerce(registry : Principal) {
     if (if payment paymentEvents >= MAX_PAYMENT else sensitiveEvents >= MAX_SENSITIVE) { unlogged += 1; return false };
     Map.add(journal, Nat.compare, nextEvent, {at = Time.now(); who; what; subject; sensitive = true}); nextEvent += 1;
     if payment paymentEvents += 1 else sensitiveEvents += 1; true };
+  // Trace OBLIGATOIRE d'une LECTURE du proprietaire (liste des reclamations, dossier, preuve) : quatrieme budget, a part. Lire ne peut donc pas
+  // priver le proprietaire de ses actes (regler, agreer, bloquer, debloquer), et ses actes ne peuvent pas le priver de lire. Plein : la lecture est refusee.
+  func logRead(who : Principal, what : Text, subject : Nat) : Bool {
+    if (readEvents < MAX_READS) { Map.add(journal, Nat.compare, nextEvent, {at = Time.now(); who; what; subject; sensitive = true}); nextEvent += 1; readEvents += 1; return true };
+    unlogged += 1; false };
   transient let DAY_NS : Int = 86_400_000_000_000;
   func anon(p : Principal) : Bool { Principal.isAnonymous(p) };
   func okText(t : Text, max : Nat) : Bool { t.size() > 0 and t.size() <= max };
@@ -257,12 +263,18 @@ persistent actor class Commerce(registry : Principal) {
   // pres de 4 milliards de cycles par message de 1,9 Mo (mesure sous PocketIC, 31 decembre 2026). Ce filtre ne remplace aucun controle de droit :
   // il ne s'applique qu'aux messages venus de l'exterieur, et chaque methode refait ses propres controles.
   transient let ARG_SMALL : Nat = 8_192; transient let ARG_OFFER : Nat = 65_536; transient let ARG_PHOTO_EXTRA : Nat = 1_024;
+  // reserve : la plus grande demande VALIDE, ecrite en Candid avec des signes de 4 octets. Les limites de texte comptent des signes, le filtre des octets :
+  // par voyageur 80 signes (320 octets), 2 de longueur, 1 de genre, soit 323, arrondi a 324 ; 50 voyageurs au plus (maximum du reglage travelers.max) ;
+  // le reste (en-tete et table des types, cle de 64 signes, contact de 40, note de 500, nombres) tient en 3 072 octets. La borne ne depend pas du reglage
+  // en vigueur : un rejeu deja enregistre reste servi apres une baisse du reglage.
+  transient let ARG_RESERVE : Nat = 3_072 + 50 * 324;
   system func inspect({caller : Principal; arg : Blob; msg : {#reserve : Any; #declarePaid : Any; #setProof : Any; #removeProof : Any; #myReservations : Any; #myReservation : Any; #cancelReservation : Any; #sellerReservations : Any; #markSold : Any; #proof : Any; #openClaim : Any; #claims : Any; #claimReservation : Any; #verifyReservation : Any; #addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
     switch msg {
       // Lectures ouvertes au visiteur, et hello() : l'anonyme y est admis.
       case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _ or #verifyReservation _) arg.size() <= ARG_SMALL;
       case (#addHotelPhoto _ or #setProof _) not anon(caller) and arg.size() <= setting("photo.maxBytes") + ARG_PHOTO_EXTRA;
       case (#createOffer _ or #updateOffer _) not anon(caller) and arg.size() <= ARG_OFFER;
+      case (#reserve _) not anon(caller) and arg.size() <= ARG_RESERVE;
       case _ not anon(caller) and arg.size() <= ARG_SMALL } };
 
   // ======================= Controles aupres du registre : jamais d'identite recue en argument =======================
@@ -512,7 +524,7 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let (registrySeenAt, browseOpen, pricesShown) : (Time, Bool, Bool) = switch snap { case (?s) (s.seenAt, s.browseOpen, s.pricesShown); case null (0, false, false) };
     // registryFailures : relectures en echec de suite ; a partir de trois, alerte technique. registryFresh : une observation de moins de 60 secondes existe.
-    #ok({offers = Map.size(offers); hotels = Map.size(hotels); providers = Map.size(providerRows); photoBytes; events = Map.size(journal); eventsMax = MAX_EVENTS + MAX_SENSITIVE + MAX_PAYMENT; unlogged; registryFailures; registrySeenAt; registryFresh = freshSnap() != null; browseOpen; pricesShown}) };
+    #ok({offers = Map.size(offers); hotels = Map.size(hotels); providers = Map.size(providerRows); photoBytes; events = Map.size(journal); eventsMax = MAX_EVENTS + MAX_SENSITIVE + MAX_PAYMENT + MAX_READS; unlogged; registryFailures; registrySeenAt; registryFresh = freshSnap() != null; browseOpen; pricesShown}) };
   // ======================= Vendeur =======================
   // Moyens de paiement : la direction de l'agence seule (droit manageTeam du registre), ou le prestataire lui-meme. La valeur n'entre pas au journal.
   // Apres la decision du registre, plus aucune attente : la valeur, son auteur, sa date et la ligne du journal sont poses dans la meme etape.
@@ -720,8 +732,13 @@ persistent actor class Commerce(registry : Principal) {
   func mintCode() : async* ?Text {
     try { let rnd = await (actor "aaaaa-aa" : actor { raw_rand : () -> async Blob }).raw_rand(); var t = "LBK-"; var i = 0;
       for (x in rnd.vals()) { if (i < 12) { t #= Text.fromChar(CODE_ALPHABET[Nat8.toNat(x) % 32]); i += 1 } }; if (i == 12) ?t else null } catch (_) null };
-  // Lectures du proprietaire (preuve, liste des reclamations, dossier) : trace obligatoire, prise sur le budget de l'administration (logMust du lot 1).
+  // Lectures du proprietaire (preuve, liste des reclamations, dossier) : trace obligatoire, prise sur le budget des lectures (logRead).
   let debits = Map.empty<Nat, [(HotelId, Nat)]>();   // hotels reellement debites a « Vendu », avec la periode de leur ligne, pour une annulation exacte
+  // Auteur de la vente et de l'annulation (constat R2) : gardes ICI, dans la meme etape que le changement d'etat, donc meme quand le journal ordinaire
+  // est plein. Les dates sont dans la reservation (soldAt, cancelledAt). Aucune methode du contrat ne rend ces cles.
+  type Acts = {soldBy : ?Principal; cancelledBy : ?Principal};
+  let acts = Map.empty<Nat, Acts>();
+  func actsOf(id : Nat) : Acts { switch (Map.get(acts, Nat.compare, id)) { case (?a) a; case null ({soldBy = null; cancelledBy = null}) } };
   func reservationsWhere(pred : Reservation -> Bool) : [Reservation] { Array.filter(Iter.toArray(Map.values(reservations)), pred) };
   func putRes(r : Reservation, who : Principal, what : Text) : Version { Map.add(reservations, Nat.compare, r.id, r); changeSeq += 1; log(who, what, r.id); r.version };
   // Places de l'option : (suffisantes pour n ?, lignes de l'offre apres application de delta)
@@ -738,9 +755,10 @@ persistent actor class Commerce(registry : Principal) {
     let n = input.travelers.size(); if (n == 0 or n > 50) return #err(#invalid("travelers"));
     for (t in input.travelers.vals()) { if (not okText(t.name, 80)) return #err(#invalid("travelers")) };
     if (Nat8.toNat(input.couples) * 2 > n) return #err(#invalid("couples")); if (not okText(input.contact, 40)) return #err(#invalid("contact")); if (input.note.size() > 500) return #err(#invalid("note"));
-    // Les deux attentes d'abord (numero tire au hasard, compte lu au registre) ; ensuite tout est verifie et ecrit sans autre attente.
-    let ?code = await* mintCode() else return #err(#unavailable);
+    // Les deux attentes d'abord ; ensuite tout est verifie et ecrit sans autre attente. Le compte est lu au registre AVANT le tirage du numero :
+    // une cle sans compte est refusee sans que le service paie un tirage au hasard (constat R7 de la revue de securite du lot 2).
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let ?code = await* mintCode() else return #err(#unavailable);
     let kk = "u" # Nat.toText(acc) # "/reserve/" # key; let content = to_candid (input);
     switch (Map.get(keys, Text.compare, kk)) { case (?k) { return if (k.content == content) #ok(k.id) else #err(#conflict) }; case null {} };
     if (n > setting("travelers.max")) return #err(#invalid("travelers"));   // apres la recherche de cle : un rejeu deja enregistre reste servi
@@ -806,6 +824,7 @@ persistent actor class Commerce(registry : Principal) {
           case (?o) { let back = Array.filterMap<(HotelId, Nat), HotelId>(ds, func(d : (HotelId, Nat)) : ?HotelId { if (genOf(o.id, d.0) == d.1 and Array.any(o.lines, func(l : Line) : Bool { l.cited and l.hotel == d.0 })) ?d.0 else null });
             if (back.size() > 0) { ignore put(shift(o, back, r.travelers.size(), true), caller, "offer.placesReturned") }; if (back.size() < ds.size()) { check := ?Time.now() } };
           case null { if (ds.size() > 0) { check := ?Time.now() } } } }; case null {} } };
+    Map.add(acts, Nat.compare, r.id, {actsOf(r.id) with cancelledBy = ?caller});
     #ok(putRes({r with status = #cancelled; placesCheckAt = check; cancelledAt = ?Time.now(); cancelledBySeller = ?(not asOwner); cancelReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.cancelled")) };
   // ----- Vendeur -----
   public shared ({caller}) func sellerReservations(seller : Seller, filter : ReservationFilter, offset : Nat, limit : Nat) : async BookingResult<Page<Reservation>> {
@@ -829,6 +848,7 @@ persistent actor class Commerce(registry : Principal) {
     let hs = r.hotels; let n = r.travelers.size();
     if (not enough(o, hs, n)) { if (r.placeAlertAt == null) { ignore putRes({r with placeAlertAt = ?Time.now(); updatedAt = Time.now()}, caller, "reservation.placeAlert") }; return #err(#full) };   // signal durable, pose une seule fois
     if (hs.size() > 0) { ignore put(shift(o, hs, n, false), caller, "offer.placesSold") }; Map.add(debits, Nat.compare, r.id, Array.map<HotelId, (HotelId, Nat)>(hs, func(h : HotelId) : (HotelId, Nat) { (h, genOf(o.id, h)) }));
+    Map.add(acts, Nat.compare, r.id, {actsOf(r.id) with soldBy = ?caller});
     #ok(putRes({r with status = #sold; soldAt = ?Time.now(); paidXaf = ?paidXaf; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.sold")) };
   // ----- Preuve de paiement : le pelerin, le vendeur concerne, ou le proprietaire (lecture journalisee) -----
   public shared ({caller}) func proof(reservation : ReservationId) : async BookingResult<Proof> {
@@ -837,8 +857,11 @@ persistent actor class Commerce(registry : Principal) {
     let isOwner : Bool = switch (await* asAccount(caller)) { case (#ok a) a == r0.account; case (#err(#registry)) return #err(#registry); case (#err _) false };
     if (not isOwner) {
       let isAdmin : Bool = switch (await* asAdmin(caller)) { case null true; case (?#registry) return #err(#registry); case _ false };
+      // Proprietaire : le droit et la reclamation, puis la presence de la piece, puis la trace, puis la restitution, sans attente entre ces etapes.
+      // Une piece absente ne prend aucune ligne du budget des lectures.
       if (isAdmin) { let ?r1 = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r1.claim == null) return #err(#forbidden);
-        if (not logMust(caller, "proof.readByAdmin", reservation, false)) return #err(#unavailable) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
+        let ?pa = Map.get(proofs, Nat.compare, reservation) else return #err(#notFound);
+        if (not logRead(caller, "proof.readByAdmin", reservation)) return #err(#unavailable); return #ok(pa) } else { switch (await* asSeller(caller, r0.seller, #readRequests)) { case (?e) return #err(e); case null {} } } };
     let ?p = Map.get(proofs, Nat.compare, reservation) else return #err(#notFound); #ok(p) };
   // ----- Reclamation (decision du 31 decembre 2026, 23 h 57) : le pelerin l'ouvre ; le proprietaire ne lit QUE les dossiers ouverts, trace ecrite avant restitution -----
   public shared ({caller}) func openClaim(reservation : ReservationId, expected : Version, text : Text) : async BookingResult<Version> {
@@ -850,12 +873,12 @@ persistent actor class Commerce(registry : Principal) {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let all = Array.filterMap<Reservation, ClaimBrief>(Iter.toArray(Map.values(reservations)), func(r : Reservation) : ?ClaimBrief { switch (r.claim) { case (?c) ?{reservation = r.id; code = r.code; seller = r.seller; at = c.at}; case null null } });
     // La liste aussi est une lecture du proprietaire qui exige une trace (note du contrat du lot 2) : trace d'abord, sinon refus.
-    if (not logMust(caller, "claims.readByAdmin", 0, false)) return #err(#unavailable);
+    if (not logRead(caller, "claims.readByAdmin", 0)) return #err(#unavailable);
     #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
   public shared ({caller}) func claimReservation(reservation : ReservationId) : async BookingResult<Reservation> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.claim == null) return #err(#forbidden);
-    if (not logMust(caller, "reservation.readByAdmin", reservation, false)) return #err(#unavailable); #ok(r) };
+    if (not logRead(caller, "reservation.readByAdmin", reservation)) return #err(#unavailable); #ok(r) };
   // ----- Verification publique d'un numero : rien de personnel -----
   public query ({caller}) func verifyReservation(code : Text) : async BookingResult<Verification> {
     if (code.size() > 32) return #err(#invalid("code"));

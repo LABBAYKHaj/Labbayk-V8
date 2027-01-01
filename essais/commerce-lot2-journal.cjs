@@ -1,7 +1,8 @@
 'use strict';
 // Service Commerce, LOT 2 : journal plein (decision du proprietaire du 31 decembre 2026, 23 h 57). Une action qui exige une trace est REFUSEE
-// si la trace ne peut pas etre ecrite. Depuis la reprise du lot 1 (S2), le journal a trois budgets separes : les lectures du proprietaire prennent
-// leur trace sur le budget de l'administration. Le service est compile ici avec 150 evenements ordinaires (au lieu de 20 000) et 6 de l'administration (au lieu de 5 000).
+// si la trace ne peut pas etre ecrite. Le journal a quatre budgets separes : evenements ordinaires, actes du proprietaire, moyens de paiement (lot 1, S2),
+// et LECTURES du proprietaire (lot 2, constat R8). Le service est compile ici avec 150 evenements ordinaires (au lieu de 20 000), 6 actes du proprietaire
+// (au lieu de 5 000) et 5 lectures (au lieu de 20 000). La copie recoit aussi un lecteur d'essai de l'auteur des ventes et des annulations (constat R2).
 // DEUX canisters reels sous PocketIC : le registre R4 et Commerce. Identites, agences, hotels et offres fictifs.
 // node essais/commerce-lot2-journal.cjs
 const path=require('node:path');
@@ -10,7 +11,11 @@ const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const fsJ=require('node:fs'),osJ=require('node:os'),cpJ=require('node:child_process');
 // --src=chemin : rejouer sur une autre source du service (copie fautive de commerce-lot2-fautif.cjs).
-const srcJ=fsJ.readFileSync(process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'Commerce/src/Commerce.mo'),'utf8');const SUBJ=[['transient let MAX_EVENTS : Nat = 20_000;','transient let MAX_EVENTS : Nat = 150;'],['transient let MAX_SENSITIVE : Nat = 5_000;','transient let MAX_SENSITIVE : Nat = 6;']];
+const srcJ=fsJ.readFileSync(process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'Commerce/src/Commerce.mo'),'utf8');const SUBJ=[['transient let MAX_EVENTS : Nat = 20_000;','transient let MAX_EVENTS : Nat = 150;'],['transient let MAX_SENSITIVE : Nat = 5_000;','transient let MAX_SENSITIVE : Nat = 6;'],['transient let MAX_READS : Nat = 20_000;','transient let MAX_READS : Nat = 5;'],
+ // Lecteur d'ESSAI, ajoute a la copie compilee ici seulement : il rend l'auteur de la vente et de l'annulation, que le contrat ne rend jamais.
+ // Le service du depot n'a pas cette methode ; la copie ne differe de lui que par ces remplacements.
+ ['msg : {#reserve : Any;','msg : {#essaiActes : Any; #reserve : Any;'],
+ ['  // ----- Verification publique d\'un numero : rien de personnel -----','  public query func essaiActes(id : Nat) : async ?Acts { Map.get(acts, Nat.compare, id) };\n  // ----- Verification publique d\'un numero : rien de personnel -----']];
 for(const [x] of SUBJ)if(srcJ.split(x).length!==2)throw new Error('constante du journal introuvable : '+x);
 const tmpJ=fsJ.mkdtempSync(path.join(osJ.tmpdir(),'commerce-journal-'));fsJ.writeFileSync(path.join(tmpJ,'Commerce.mo'),SUBJ.reduce((v,[x,y])=>v.replace(x,y),srcJ));
 cpJ.execFileSync(process.execPath,[path.join(B,'build.cjs'),'Commerce',path.join(tmpJ,'Commerce.mo'),tmpJ],{encoding:'utf8'});
@@ -33,6 +38,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const filtre=a=>new Proxy(a,{get:(t,m)=>typeof t[m]!=='function'||m==='setPrincipal'?t[m]:async(...x)=>{try{return await t[m](...x)}catch(e){if(String(e&&e.message).includes('canister_inspect_message'))return {err:{filtre:null}};throw e}}});
   const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return filtre(a)};
   const anonyme=filtre(pic.createActor({canisterId:com,idlFactory:comIdl}));
+  const lecteur=pic.createActor({canisterId:com,idlFactory:({IDL})=>IDL.Service({essaiActes:IDL.Func([IDL.Nat],[IDL.Opt(IDL.Record({soldBy:IDL.Opt(IDL.Principal),cancelledBy:IDL.Opt(IDL.Principal)}))],['query'])})});
+  const actes=id=>lecteur.essaiActes(id);
+  const cle=(a,champ)=>a.length&&a[0][champ].length?a[0][champ][0].toText():'aucune';   // cle gardee, en texte, ou « aucune »
   // Le temps n'avance que sur ordre. settle : avance, puis laisse la minuterie de Commerce relire le registre.
   const settle=async(ms=0)=>{if(ms)await pic.advanceTime(ms);for(let i=0;i<10;i++)await pic.tick()};
   const e=R(admin);
@@ -80,26 +88,66 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
 
 
   const r1=ok(await C(p1.key).reserve('k1',dem(1)));ok(await C(p1.key).setProof(r1,1n,'image/jpeg',jpg));ok(await C(p1.key).openClaim(r1,2n,'Reclamation fictive'));
+  const ev=async()=>ok(await C(admin).status()).events,omis=async()=>ok(await C(admin).status()).unlogged;
+  const reglage=async(valeur)=>{const x=(await C(admin).settings()).find(y=>y.key==='travelers.max');return C(admin).setSetting('travelers.max',x.version,valeur)};
   test('J-1','Journal non plein : le proprietaire lit le dossier et la preuve, chaque lecture laisse une trace',[code(await C(admin).claimReservation(r1)),code(await C(admin).proof(r1))].join(','),'ok,ok');
-  {const e0=ok(await C(admin).status()).events;const L=await C(admin).claims(0n,10n);
-   test('J-1b','Journal non plein : la liste des reclamations est servie au proprietaire, avec une trace',[code(L),L.ok&&L.ok.total,ok(await C(admin).status()).events-e0].join(','),'ok,1,1')}
+  {const e0=await ev();const L=await C(admin).claims(0n,10n);
+   test('J-1b','Journal non plein : la liste des reclamations est servie au proprietaire, avec une trace',[code(L),L.ok&&L.ok.total,await ev()-e0].join(','),'ok,1,1')}
+  // Piece absente (constat R8) : une reclamation sans preuve. Le proprietaire recoit « introuvable » et aucune ligne du budget des lectures n'est prise.
+  const r3=ok(await C(p3.key).reserve('k3',dem(1)));ok(await C(p3.key).openClaim(r3,1n,'Reclamation fictive sans piece'));
+  {const e0=await ev(),u0=await omis();const r=[];for(let i=0;i<8;i++)r.push(code(await C(admin).proof(r3)));
+   test('J-15','Preuve absente : huit demandes du proprietaire, toutes « introuvable », aucune ligne prise (le budget des lectures de cette copie n en a que 5), aucun refus compte',[[...new Set(r)].join('+'),await ev()-e0,await omis()-u0].join(','),'notFound,0,0')}
   let v=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM).version,n=0;
   while(ok(await C(admin).status()).unlogged===0n&&n<400){ok(await C(salesA.key).setPlaces(o1,hM,v,10n));v++;n++}
   const sOrd=ok(await C(admin).status());
   test('J-2','Le quota ordinaire est plein : des evenements ordinaires ne sont plus consignes, et le proprietaire le voit',[n<400,sOrd.unlogged>0n].join(','),'true,true');
   {const L=await C(admin).claims(0n,10n);
-   test('J-2b','Budgets separes : quota ordinaire plein, la lecture du proprietaire est encore servie ET tracee (budget de l administration)',[code(L),ok(await C(admin).status()).events-sOrd.events].join(','),'ok,1')}
-  // Le budget de l'administration (6 dans cette copie) : 3 lectures en J-1 et J-1b, 1 en J-2b, encore 2 pour le remplir.
-  test('J-2c','Les deux dernieres places du budget de l administration sont prises par deux lectures tracees',[code(await C(admin).claims(0n,10n)),code(await C(admin).claimReservation(r1))].join(','),'ok,ok');
+   test('J-2b','Budgets separes : quota ordinaire plein, la lecture du proprietaire est encore servie ET tracee (budget des lectures)',[code(L),await ev()-sOrd.events].join(','),'ok,1')}
+  // ----- Constat R2, partie interne : l'auteur de la vente et de l'annulation est garde avec la reservation, meme journal ordinaire plein -----
+  {const r2=ok(await C(p2.key).reserve('k2',dem(1))),e0=await ev();
+   const vente=code(await C(salesA.key).markSold(r2,1n,0n));const a1=await actes(r2);
+   test('J-11','Journal ordinaire plein : la vente aboutit sans ligne au journal, mais la cle du vendeur qui a vendu est gardee avec la reservation',[vente,await ev()-e0,cle(a1,'soldBy')===salesA.key.toText(),cle(a1,'cancelledBy')].join(','),'ok,0,true,aucune');
+   const annul=code(await C(chiefA.key).cancelReservation(r2,2n,'Essai'));const a2=await actes(r2);
+   test('J-12','L annulation par un autre membre de l agence : sa cle est gardee, celle de la vente n est pas effacee',[annul,await ev()-e0,cle(a2,'soldBy')===salesA.key.toText(),cle(a2,'cancelledBy')===chiefA.key.toText()].join(','),'ok,0,true,true');
+   const r4=ok(await C(p2.key).reserve('k4',dem(1)));ok(await C(p2.key).cancelReservation(r4,1n,'Essai'));const a4=await actes(r4);
+   test('J-12b','Annulation d une simple demande par le pelerin : sa cle est gardee, aucune vente n est notee',[cle(a4,'soldBy'),cle(a4,'cancelledBy')===p2.key.toText()].join(','),'aucune,true');
+   await pic.upgradeCanister({canisterId:com,sender:owner,wasm:comW,arg:IDL.encode([IDL.Principal],[reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});await settle(21_000);
+   const a3=await actes(r2);
+   test('J-13','Ces deux cles sont conservees apres une mise a jour du service',[cle(a3,'soldBy')===salesA.key.toText(),cle(a3,'cancelledBy')===chiefA.key.toText()].join(','),'true,true');
+   test('J-13b','Aucune methode du contrat ne rend ces cles : la reservation lue par le pelerin et par le vendeur ne les contient pas',[J(ok(await C(p2.key).myReservation(r2))).includes(salesA.key.toText()),J(ok(await C(salesA.key).sellerReservations(sA,{status:[],offer:[]},0n,50n))).includes(chiefA.key.toText())].join(','),'false,false')}
+  // Le budget des lectures (5 dans cette copie) : 3 lectures en J-1 et J-1b, 1 en J-2b, encore 1 pour le remplir.
+  test('J-2c','La derniere place du budget des lectures est prise par une lecture tracee',code(await C(admin).claimReservation(r1)),'ok');
   const s1=ok(await C(admin).status());
-  test('J-3','Journal plein : la lecture d un dossier de reclamation par le proprietaire est REFUSEE, pas servie sans trace',code(await C(admin).claimReservation(r1)),'unavailable');
-  test('J-4','Journal plein : la lecture de la preuve par le proprietaire est refusee aussi',code(await C(admin).proof(r1)),'unavailable');
-  test('J-4b','Journal plein : la LISTE des reclamations est refusee aussi au proprietaire, elle n est pas servie sans trace',code(await C(admin).claims(0n,10n)),'unavailable');
+  test('J-3','Budget des lectures plein : la lecture d un dossier de reclamation par le proprietaire est REFUSEE, pas servie sans trace',code(await C(admin).claimReservation(r1)),'unavailable');
+  test('J-4','Budget des lectures plein : la lecture de la preuve par le proprietaire est refusee aussi',code(await C(admin).proof(r1)),'unavailable');
+  test('J-4b','Budget des lectures plein : la LISTE des reclamations est refusee aussi au proprietaire, elle n est pas servie sans trace',code(await C(admin).claims(0n,10n)),'unavailable');
   test('J-5','Le pelerin et le vendeur, qui n ont pas besoin de trace pour leur propre dossier, lisent toujours',[code(await C(p1.key).proof(r1)),code(await C(salesA.key).proof(r1)),code(await C(p1.key).myReservation(r1))].join(','),'ok,ok,ok');
-  test('J-6','Aucune trace de lecture n a ete ajoutee apres le refus : le journal n a pas grandi',ok(await C(admin).status()).events,s1.events);
-  test('J-7','Alerte du proprietaire sans place libre au journal : chacun des trois refus est compte dans « unlogged » de status',ok(await C(admin).status()).unlogged-s1.unlogged,3);
-  {const e1=ok(await C(admin).status()).events;const r=await C(chiefA.key).setPaymentInfo(sA,1n,'PAIEMENT-FICTIF-70000002');
-   test('J-8','Budget des paiements independant : quota ordinaire et budget de l administration pleins, l agence change encore ses moyens de paiement, avec sa trace',[code(r),ok(await C(admin).status()).events-e1].join(','),'ok,1')}
+  test('J-6','Aucune trace de lecture n a ete ajoutee apres le refus : le journal n a pas grandi',await ev(),s1.events);
+  test('J-7','Alerte du proprietaire sans place libre au journal : chacun des trois refus est compte dans « unlogged » de status',await omis()-s1.unlogged,3);
+  // ----- Sens 1 : lire ne prive pas le proprietaire de ses actes -----
+  {const e0=await ev();const r=await reglage(9n);
+   test('J-9','Budget des lectures plein : le proprietaire change encore un reglage, avec sa trace (budget de l administration intact)',[code(r),await ev()-e0].join(','),'ok,1')}
+  // Le budget de l'administration (6 dans cette copie) : 1 pris en J-9, encore 5 pour le remplir.
+  {const r=[];for(let i=0;i<5;i++)r.push(code(await reglage(BigInt(10+i))));const e0=await ev();
+   test('J-10','Le budget de l administration se remplit a son tour : le reglage suivant est refuse, rien n est ecrit',[r.join('+'),code(await reglage(20n)),await ev()-e0,(await C(admin).settings()).find(y=>y.key==='travelers.max').value].join(','),'ok+ok+ok+ok+ok,unavailable,0,14')}
+  {const o=await mine(chiefA.key,sA,o1),u0=await omis();const r=await C(admin).blockOffer(o1,o.version,'Essai de surete');
+   test('J-10b','Retrait de surete : tous les budgets du proprietaire pleins, il bloque encore une offre ; l omission est comptee',[code(r),(await mine(chiefA.key,sA,o1)).status&&Object.keys((await mine(chiefA.key,sA,o1)).status)[0],await omis()-u0>0n].join(','),'ok,blocked,true')}
+  {const e1=await ev();const r=await C(chiefA.key).setPaymentInfo(sA,1n,'PAIEMENT-FICTIF-70000002');
+   test('J-8','Budget des paiements independant : quota ordinaire, budget de l administration et budget des lectures pleins, l agence change encore ses moyens de paiement, avec sa trace',[code(r),await ev()-e1].join(','),'ok,1')}
+  // ----- Sens 2, sur un service neuf : les actes du proprietaire ne le privent pas de lire -----
+  {const pic2=await PocketIc.create(server.getUrl());
+   try{await pic2.setTime(t0);await pic2.tick();
+    const reg2=await pic2.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic2.installCode({sender:owner,canisterId:reg2,wasm:regW,arg:IDL.encode([IDL.Principal],[admin])});
+    const com2=await pic2.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic2.installCode({sender:owner,canisterId:com2,wasm:comW,arg:IDL.encode([IDL.Principal],[reg2])});
+    const e2=pic2.createActor({canisterId:reg2,idlFactory:regIdl});e2.setPrincipal(admin);ok(await e2.setService(com2,true));await pic2.advanceTime(21_000);for(let i=0;i<10;i++)await pic2.tick();
+    const A2=pic2.createActor({canisterId:com2,idlFactory:comIdl});A2.setPrincipal(admin);
+    const reg=async valeur=>{const x=(await A2.settings()).find(y=>y.key==='travelers.max');return A2.setSetting('travelers.max',x.version,valeur)};
+    const r=[];for(let i=0;i<7;i++)r.push(code(await reg(BigInt(9+i))));const e0=ok(await A2.status()).events;
+    test('J-14a','Service neuf : six reglages remplissent le budget de l administration, le septieme est refuse',r.join('+'),'ok+ok+ok+ok+ok+ok+unavailable');
+    const L=[];for(let i=0;i<5;i++)L.push(code(await A2.claims(0n,10n)));
+    test('J-14','Budget de l administration plein : le proprietaire lit encore la liste des reclamations, cinq fois, chaque lecture tracee (budget des lectures intact)',[L.join('+'),ok(await A2.status()).events-e0].join(','),'ok+ok+ok+ok+ok,5');
+    test('J-14b','Puis le budget des lectures est plein a son tour : la lecture suivante est refusee',code(await A2.claims(0n,10n)),'unavailable');
+   }finally{await pic2.tearDown()}}
  }finally{if(pic)await pic.tearDown();await server.stop();fsJ.rmSync(tmpJ,{recursive:true,force:true})}
  console.log(pass+' PASS, '+fail+' FAIL');process.exitCode=fail?1:0;
 })().catch(e=>{console.error('ERREUR',e);process.exit(2)});

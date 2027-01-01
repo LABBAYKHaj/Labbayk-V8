@@ -20,12 +20,29 @@ Essais : `essais/securite-commerce-lot2.cjs` (18 contrôles, 26 secondes). Ce fi
 | R4 | Faible | **Prouvé** (R4) | **La preuve change après la vente.** Après « Vendu », le pèlerin remplace sa photo, puis la retire : l'agence ne retrouve plus la pièce sur laquelle elle a vendu (`notFound`). Rien n'indique à l'agence que la pièce a changé, sinon la version de la réservation | Figer la preuve à « Vendu » (ni remplacement ni retrait) : **règle visible**, à convenir avec ChatGPT. Le droit du pèlerin de retirer une pièce le concernant est l'argument contraire |
 | R5 | Faible | **Prouvé** (R5) | **Le filtre d'entrée compte des octets, les limites de texte comptent des signes.** Un groupe de 50, noms de 80 signes, note de 500 signes : accepté en lettres latines, **rejeté par le filtre en lettres arabes** (deux octets par signe, message de plus de 8 Ko), sans réponse typée. Sans effet aux réglages de départ (10 voyageurs) ; apparaît si le propriétaire monte `travelers.max` vers son maximum | Technique : porter la limite du filtre pour `reserve` à la taille maximale réelle d'une demande valide (environ 19 Ko avec des signes de 4 octets), ou compter les limites de texte en octets. Rappel pour l'écran : un rejet du filtre n'est pas une réponse typée |
 | R6 | Faible | **Prouvé** (R6) | **L'annulation d'une vente peut dépasser `places.max`.** Vente de 1, ligne réglée ensuite au maximum par le vendeur, vente annulée : la ligne vaut le maximum plus 1 | Technique : au retour, ne pas dépasser le réglage et poser le signal « places à vérifier » pour la part non rendue |
-| R7 | Faible | **Prouvé** (mesure) | **Coût d'un `reserve` refusé.** Une clé sans compte paie 40 millions de cycles par appel, contre 16 pour une lecture refusée : le numéro est tiré au hasard **avant** de savoir si l'appelant a un compte. Même nature que S3 du lot 1 | Technique : lire le compte d'abord, tirer le numéro ensuite. Les contrôles restent tous après la dernière attente |
+| R7 | Faible | **Prouvé** (mesure) | **Coût d'un `reserve` refusé.** Une clé sans compte paie 24 millions de cycles par appel, contre 16 pour une lecture refusée (le chiffre de 40 écrit d'abord était faux : la mesure comptait aussi une lecture de l'offre faite par l'essai lui-même ; corrigé le 1er janvier, 04 h 08) : le numéro est tiré au hasard **avant** de savoir si l'appelant a un compte. Même nature que S3 du lot 1 | Technique : lire le compte d'abord, tirer le numéro ensuite. Les contrôles restent tous après la dernière attente |
 | R8 | **Moyen** | Lu, déjà signalé (n° 34, message de 03 h 05, point 6) | **Les lectures du propriétaire usent le budget de l'administration** (5 000 lignes, jamais rendues). Chaque ouverture de la liste des réclamations prend une ligne ; `proof` prend sa ligne avant de savoir si une preuve existe. Budget plein : le propriétaire ne peut plus lire une réclamation, ni régler, agréer ou débloquer. Avec R1, un inscrit peut multiplier les dossiers que le propriétaire doit ouvrir | Quatrième budget réservé aux lectures (proposé), ou archivage au lot 3. Avis de ChatGPT attendu |
 | R9 | Information | Lu | **Vérification publique d'un numéro** : réponse d'une lecture rapide, donc non certifiée par le réseau ; suffisante pour un contrôle courant, pas pour une preuve. Le numéro : 12 signes sur 32, tirage sans biais (256 est multiple de 32), environ 10^18 possibilités ; la lecture ne rend ni nom, ni contact, ni montant (L-37) | Rappel pour l'écran et pour le plan de production |
 | R10 | Information | Lu | **Les listes parcourent toutes les réservations**, et `reserve` aussi (pour compter les demandes ouvertes d'un compte). Le coût de chaque appel grandit avec le nombre total de réservations ; avec R1, un inscrit peut le faire grandir | À traiter avec R1 ; index par compte et par vendeur au bilan de charge |
 | R11 | Information | Lu | **Données gardées.** Une demande annulée garde pour toujours contact, noms des voyageurs, note et preuve. L'agence voit le numéro de compte interne du pèlerin (`account`). Aucune durée de conservation n'est décidée | Question pour le propriétaire **avant la production**, pas pour ce lot |
 | R12 | Information | Prouvé (L-26, existant) | **Le pèlerin annule seul une vente** et les places reviennent. C'est la règle décidée (A12) ; rappelée ici parce qu'elle permet à un client de défaire une vente sans l'agence | Aucune : décision du propriétaire |
+
+## Corrections du 1er janvier 2027, 04 h 08 (après la revue croisée de ChatGPT de 02 h 41 UTC)
+
+Seulement ce qui est technique et convenu par écrit avec ChatGPT. **Contrat gelé inchangé** (`53bc0ef0…`, 46 méthodes). Aucune règle visible n'est ajoutée : aucun refus nouveau pour le pèlerin ni pour l'agence.
+
+| Constat | Ce qui change | Contrôles (échouent sur l'ancien code) |
+|---|---|---|
+| R5 | Le filtre d'entrée a une borne propre à `reserve` : 19 272 octets, soit la plus grande demande valide écrite avec des signes de 4 octets (mesurée : 18 710). Elle ne dépend pas du réglage en vigueur, pour qu'un rejeu déjà enregistré reste servi. Les autres méthodes gardent 8 192 | L-53 à L-53e ; 3 fautes |
+| R7 | `reserve` lit le compte au registre **avant** de tirer le numéro. Une clé sans compte : 16 millions de cycles par refus, comme une lecture refusée (24 avant). La clé de rejeu et l'offre restent vérifiées après la dernière attente | L-54, W-18 à W-21 ; 2 fautes |
+| R2, partie interne | La clé de la personne qui vend et de celle qui annule est gardée avec la réservation, dans la même étape que le changement d'état, donc même journal ordinaire plein. Aucune méthode du contrat ne la rend ; elle est conservée à la mise à jour | J-11 à J-13b ; 3 fautes |
+| R8 | Quatrième budget du journal, réservé aux **lectures** du propriétaire (liste des réclamations, dossier, preuve) : 20 000 lignes, à part des 5 000 de ses actes. Lire ne peut plus l'empêcher de régler, agréer ou débloquer, et l'inverse. `eventsMax` passe de 45 000 à 65 000. Pour la preuve : droit et réclamation, puis présence de la pièce, puis trace, puis restitution ; une pièce absente ne prend aucune ligne | J-2b à J-10b, J-14 à J-15 ; 6 fautes |
+
+**Le chiffre de 20 000 lectures est une hypothèse de départ**, pas une mesure : une ligne de journal pèse de l'ordre de 100 à 200 octets, soit quelques Mo pour 20 000. Ce budget ne se renouvelle pas plus que les autres avant l'archivage (lot 3).
+
+**Restent ouverts, en attente d'une décision sur la règle visible** : R1 (nombre de demandes par personne et par jour), R2 (nombre d'appuis par réservation ; refuser ou non une vente sans trace), R3 (part de stockage par compte), R4 (preuve figée à « Vendu »), R6 (retour de places plafonné). R9 à R12 : information.
+
+**Non fait dans ce passage** : distinguer un rejeu identique d'une modification effective pour « J'ai payé » et pour la photo (demandé par ChatGPT) ; cela va avec le plafond de R2.
 
 ## Mise à jour depuis le lot 1 : prouvée en local
 
@@ -41,7 +58,13 @@ Module du lot 1 compilé depuis `a07eae2`, données fictives créées, puis mise
 | U-4 : un pèlerin réserve sur l'offre créée au lot 1, l'agence marque « Vendu », 10 places deviennent 9 | réussi |
 | U-5 : les numéros ne resservent pas | réussi |
 
-**Limite** : aucun service Commerce n'est en ligne ; cet essai prouve la compatibilité des deux modules entre eux, pas une mise à jour sur le réseau. Il lit la source du lot 1 dans l'historique du dépôt : il ne tourne donc pas dans la vérification automatique, qui n'a pas l'historique.
+| U-0 : le module de référence, reconstruit depuis `a07eae2`, a l'empreinte enregistrée pour le lot 1 (`0505dbce…`) | réussi |
+| U-6 : budget de l'administration conservé (copies réduites : 4 actes au lot 1, puis 2 acceptés et le 3e refusé) | réussi |
+| U-7 : budget des lectures, nouveau, à zéro après la mise à jour et séparé | réussi |
+
+U-2, U-3 et U-5 sont étendus depuis le 1er janvier, 04 h 08 : numéros, versions et titres des offres ; capacité du journal 45 000 puis 65 000 ; nouvelle offre au-delà des numéros du lot 1 et rejeu de la clé de création.
+
+**Limite** : aucun service Commerce n'est en ligne ; cet essai prouve la compatibilité des deux modules entre eux, pas une mise à jour sur le réseau. Le module de référence n'est pas déposé : il est reconstruit depuis l'historique du dépôt et comparé à l'empreinte enregistrée. Sans référence conforme, l'essai se déclare **non concluant** (code de sortie 3). Il ne tourne pas dans la vérification automatique, qui n'a pas l'historique.
 
 ## Ce qui a été cherché sans rien trouver
 
