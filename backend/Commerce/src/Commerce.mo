@@ -1427,7 +1427,7 @@ persistent actor class Commerce(registry : Principal) {
     changeSeq += 1; tlog(caller, "couples.set", r.id); #ok(bump(r.id, func(v : FileVersions) : FileVersions { {v with couples = v.couples + 1} }).couples) };
 
   // ----- Avancement, dossiers -----
-  // forPilgrim (decision par delegation T5, 1er janvier 2027, ticket n° 37) : dans le dossier du pelerin, un lit ne compte que si sa chambre est publiee.
+  // forPilgrim (T5, decision du proprietaire, choix A, 1er janvier 2027, annexe A18) : dans le dossier du pelerin, un lit ne compte que si sa chambre est publiee.
   // Avant publication, ni le compteur ni « pret » ne dependent de ce que l'agence attribue ; le vendeur et le tableau de bord gardent le compte complet.
   func progressOf(r : Reservation, plan : PlanRow, forPilgrim : Bool) : Progress {
     let n = r.travelers.size(); var validated = 0; var beds = 0; var t = 0;

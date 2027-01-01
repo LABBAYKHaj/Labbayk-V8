@@ -147,7 +147,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   {ok(await put(logi,Q1,r4,0n,4));const ou=async q=>(await room(q)).occupants.filter(o=>o.reservation===r4&&o.traveler===0n).length;const a=await ou(Q1);ok(await put(logi,Q2,r4,0n,2));
    test('S-37','Deplacer : le lit de depart est libere dans la meme operation',a+'>'+await ou(Q1)+'/'+await ou(Q2),'1>0/1')}
   // Publication
-  // T5 (decision par delegation, ticket n° 37) : avant publication, rien de ce que recoit le pelerin ne depend des lits attribues.
+  // T5 (decision du proprietaire, choix A, 1er janvier 2027, annexe A18) : avant publication, rien de ce que recoit le pelerin ne depend des lits attribues.
   {const a=await MF(p3,r3);const va=(await SF(logi,r3)).progress;ok(await liberer0(r3,0n));const b=await MF(p3,r3);const vb=(await SF(logi,r3)).progress;ok(await put(logi,Q1,r3,0n,1));const c=await MF(p3,r3);
    test('S-37b','T5 : chambres non publiees, le dossier du pelerin est IDENTIQUE avant et apres un lit retire puis rendu ; son compteur de lits reste a 0 ; le vendeur garde le compte complet',[J(a)===J(b),J(b)===J(c),a.progress.bedsAssigned+'/'+a.progress.bedsTotal,a.beds.length,va.bedsAssigned+'>'+vb.bedsAssigned].join(','),'true,true,0/4,0,2>1')}
   {const avant=await MF(p1,r1);const perime=(await lot()).setVersion;ok(await logi.createRoom(o1,'q3',ch(hM,'Chambre 403',4)));

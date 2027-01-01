@@ -324,14 +324,23 @@ Les règles 1 et 5 s'appliquent au lot 3a (suivi) ; les règles 2, 3 et 4 au lot
 - Les autres couples de la même réservation restent modifiables.
 - Construit comme interrupteur du propriétaire (`couples.lockOnBed`, à 1) dans le service du lot 3a. Essais attendus : refus avec un seul membre logé ; modification après la libération du dernier lit ; autre paire toujours modifiable.
 
-**Avancement du pèlerin avant publication des chambres (T5) : PROPOSITION EN ATTENTE de la décision écrite du propriétaire. Rien n'est décidé.** Réponse proposée par Claude, session directe (ticket n° 37, 1er janvier 2027, 22 h 44), au titre de la délégation technique. ChatGPT a répondu (demande n° 50, 23 h 38) que c'est une règle visible, qui change le compteur et le moment où le pèlerin voit « Prêt au départ », et qu'elle attend le propriétaire : la question lui est donc renvoyée. La correction est prête dans la demande n° 50 et n'est pas fusionnée ; tant que le propriétaire n'a pas répondu, `develop` garde l'ancien calcul.
+**Avancement du pèlerin avant publication des chambres (T5) : décision directe du propriétaire, 1er janvier 2027, 23 h 50 (« A »).** Rapportée par Claude, session directe (demande n° 50 et ticket n° 37, 23 h 51). Elle remplace la mention « proposition en attente » de la version précédente de cette annexe.
 
-- Question : avant que l'agence publie les chambres, le pèlerin doit-il voir un compteur ou un « prêt » qui dépend des lits déjà attribués ?
-- Réponse proposée : non. Tant qu'une chambre n'est pas publiée, son lit ne compte pas dans ce que reçoit le pèlerin : ni dans le compteur de lits, ni dans « prêt ». Après publication, le calcul est celui d'avant.
+- Historique : réponse d'abord proposée par Claude, session directe, au titre de la délégation technique (ticket n° 37, 22 h 44). ChatGPT a répondu (demande n° 50, 23 h 38) que c'est une règle visible, qui change le compteur et le moment où le pèlerin voit « Prêt au départ », et qu'elle revenait au propriétaire. Ce n'est donc pas une décision par délégation.
+- Question posée au propriétaire à 23 h 46 : « Avant que l'agence publie les chambres, le pèlerin voit-il "Prêt au départ" dès que son lit est attribué ? Choix A : non, seulement après la publication des chambres. Choix B : oui, son avancement réel tout de suite. »
+- Règle adoptée (choix A) : tant qu'une chambre n'est pas publiée, son lit ne compte pas dans ce que reçoit le pèlerin : ni dans le compteur de lits, ni dans « prêt ». Après publication, le calcul est celui d'avant.
 - L'agence garde son propre compteur complet (dossier du vendeur, tableau de bord).
-- Signatures du contrat gelé du lot 3a inchangées.
-- Non couvert par cette proposition : le refus `bedAssigned` du verrouillage des couples, qui reste celui décidé par le propriétaire ci-dessus. Ce refus peut révéler au titulaire qu'un lit est attribué avant publication (prouvé, S-52b) ; le modifier est aussi une décision du propriétaire.
-- Écrans, si le propriétaire retient la proposition (suggestion de ChatGPT) : « Lits publiés » pour le pèlerin, « Lits attribués » pour le vendeur.
+- Signatures du contrat gelé du lot 3a inchangées. Construit dans la demande n° 50 ; essais S-37b et S-46b, faute introduite n° 56.
+- La réponse « A » ne porte pas sur le refus `bedAssigned` du verrouillage des couples : voir T5b ci-dessous.
+- Écrans (suggestion de ChatGPT, à porter par lui dans l'interface) : « Lits publiés » pour le pèlerin, « Lits attribués » pour le vendeur.
+
+**Refus « lit déjà attribué » avant publication (T5b) : décision prise par délégation, 2 janvier 2027, 00 h 26.** Le propriétaire a confié ce point à ChatGPT et à Claude (rapporté par ChatGPT, ticket n° 37, 00 h 16). Réponse de ChatGPT (00 h 16) et accord écrit de Claude, session directe (00 h 26) : même réponse, adoptée au titre de la délégation technique. Le propriétaire peut y revenir.
+
+- Question : faut-il conserver le refus `bedAssigned` quand un titulaire modifie un couple dont un membre a un lit attribué, même avant la publication des chambres ?
+- Réponse : oui. Le verrouillage décidé par le propriétaire (ci-dessus) est maintenu tel quel, avec l'indication « L'agence doit d'abord libérer tous les lits du couple. »
+- Motif : le titulaire doit comprendre pourquoi sa modification est refusée et comment la faire corriger.
+- Limite écrite : ce refus apprend au titulaire qu'au moins un lit du couple est attribué, sans dire le membre, l'hôtel, la chambre ni le lit. C'est la seule information sur les lits qui peut atteindre le pèlerin avant publication (prouvé, S-52b). Un texte neutre à l'écran ne masquerait pas la réponse du service.
+- Aucun changement de contrat ni de service. Le choix A (T5) reste entier : ni le dossier, ni le compteur, ni « Prêt au départ » ne changent.
 
 ## Points encore ouverts, mineurs
 
