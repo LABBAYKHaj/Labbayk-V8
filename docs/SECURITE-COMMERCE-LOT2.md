@@ -142,3 +142,9 @@ Rejoué sur cette révision : réservation 89, journal 29, ordres imposés 34, r
 Limites : deux départs de même horodatage ne sont pas produits par l'essai (le cas est lu dans le code : un refus l'emporte). `registryFailures` compte les accords échus et les pannes, pas tous les refus de `hello()`. Le registre factice calcule maintenant la réponse de `accountOf` à l'arrivée de l'appel, avant de la retenir.
 
 Rejoué : réservation 89, journal 29, ordres imposés **40**, revue 21, lot 1 (75, attente 19, journal 23), **79 fautes du lot 2** dont les 5 touchées par ce complément.
+
+## Preuve pendant une réclamation (décision du propriétaire, 1er janvier 2027, 10 h 50, annexe A16)
+
+Constat de ChatGPT (09 h 35 UTC, moyen, reproduit) : réclamation ouverte, le retrait était refusé mais le remplacement aboutissait ; le propriétaire lisait alors une autre pièce. Corrigé : réclamation ouverte et pièce présente, tout dépôt est refusé (`invalid`), y compris le même fichier ; le retrait reste refusé ; un premier dépôt reste possible si la demande est encore « Réservé ». Contrôles L-76 à L-79b : avec et sans photo, avant et après annulation, refus sans effet sur la version, le journal et la pièce. Deux fautes, détectées. La clôture d'une réclamation n'existe pas dans ce lot : le blocage dure ; à concevoir au lot 3.
+
+Rejoué : réservation **95**, journal 29, ordres imposés 40, revue 21 et bilan de mise à jour complet ; **81 fautes** au lot 2.

@@ -245,6 +245,24 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    const e=ok(await C(q1.key).reserve('n5',await D()));ok(await C(q1.key).setProof(e,1n,'image/jpeg',img(1200,5)));ok(await C(q1.key).openClaim(e,2n,'Reclamation fictive'));ok(await C(q1.key).cancelReservation(e,3n,'Essai'));
    test('L-66','Simple demande annulee, jamais vendue : plus de depot, mais le pelerin peut retirer sa preuve (une fois) ; avec une reclamation ouverte, la piece ne se retire pas',
     [code(await C(q1.key).setProof(d,3n,'image/jpeg',img(1300,6))),code(await C(q1.key).removeProof(d,3n)),code(await C(q1.key).removeProof(d,4n)),code(await C(q1.key).removeProof(e,4n))].join(','),'invalid,ok,notFound,invalid');
+   // ----- Reclamation ouverte : la piece est figee (decision du proprietaire, 1er janvier 2027, 10 h 50) -----
+   {const ev2=async()=>ok(await C(admin).status()).events;const poidsAdm=async id=>poids(await C(admin).proof(id));
+    const c1=ok(await C(q2.key).reserve('c1',await D()));ok(await C(q2.key).setProof(c1,1n,'image/jpeg',img(1200,5)));ok(await C(q2.key).openClaim(c1,2n,'Reclamation fictive'));
+    const e0=await ev2(),v0=await R_(q2.key,c1);
+    const r=[code(await C(q2.key).setProof(c1,3n,'image/jpeg',img(1100,6))),code(await C(q2.key).removeProof(c1,3n)),code(await C(q2.key).setProof(c1,3n,'image/jpeg',img(1200,5)))];
+    test('L-76','Reclamation ouverte, photo presente : ni remplacement ni retrait ; le meme fichier redepose est refuse aussi ; version, journal et piece inchanges ; le proprietaire lit la piece d origine',
+     [r.join(','),await R_(q2.key,c1)===v0,await ev2()-e0,poids(await C(q2.key).proof(c1))].join(' | '),'invalid,invalid,invalid | true | 0 | 1200');
+    test('L-76b','Le proprietaire lit bien la piece du moment de la reclamation',await poidsAdm(c1),1200);
+    ok(await C(q2.key).cancelReservation(c1,3n,'Essai'));
+    test('L-77','Apres annulation, la reclamation existe toujours : la piece reste figee',[code(await C(q2.key).removeProof(c1,4n)),code(await C(q2.key).setProof(c1,4n,'image/jpeg',img(1100,6))),await poidsAdm(c1)].join(','),'invalid,invalid,1200');
+    const c2=ok(await C(q2.key).reserve('c2',await D()));ok(await C(q2.key).openClaim(c2,1n,'Reclamation fictive sans piece'));
+    test('L-78','Reclamation ouverte SANS photo, demande encore Reservee : un premier depot est accepte, une seule fois ; ensuite la piece est figee',
+     [J(await C(q2.key).setProof(c2,2n,'image/jpeg',img(1200,5))),code(await C(q2.key).setProof(c2,3n,'image/jpeg',img(1100,6))),code(await C(q2.key).removeProof(c2,3n)),await poidsAdm(c2)].join(','),J({ok:3n})+',invalid,invalid,1200');
+    const c3=ok(await C(q2.key).reserve('c3',await D()));ok(await C(q2.key).openClaim(c3,1n,'Reclamation fictive sans piece'));ok(await C(q2.key).cancelReservation(c3,2n,'Essai'));
+    test('L-79','Reclamation sans photo, demande annulee : plus aucun depot (la demande n est plus Reservee)',code(await C(q2.key).setProof(c3,3n,'image/jpeg',img(1200,5))),'invalid');
+    const c4=ok(await C(q2.key).reserve('c4',await D()));ok(await C(q2.key).setProof(c4,1n,'image/jpeg',img(1200,5)));
+    test('L-79b','Temoin, sans reclamation : la photo se remplace et se retire comme avant',[code(await C(q2.key).setProof(c4,2n,'image/jpeg',img(1100,6))),code(await C(q2.key).removeProof(c4,3n))].join(','),'ok,ok');
+    ok(await C(q2.key).cancelReservation(c4,4n,'Essai'));ok(await C(q2.key).cancelReservation(c2,3n,'Essai'))}
    // ----- R3 : part de stockage des preuves par personne -----
    ok(await regler('proofBytes.perAccount',100_000n));
    const f=ok(await C(q2.key).reserve('s1',await D())),g=ok(await C(q2.key).reserve('s2',await D())),h=ok(await C(q1.key).reserve('s3',await D()));
@@ -273,7 +291,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    test('L-73','Trois demandes creees par jour (reglage) : une demande refusee pour une autre raison ne compte pas ; la quatrieme creation est refusee (limit)',r1_.join(','),'ok,invalid,ok,ok,limit');
    ok(await C(q3.key).cancelReservation(ok(x1),1n,'Essai'));
    test('L-74','Au plafond : le rejeu d une demande deja creee rend encore son numero ; annuler ne rend pas de creation ; un autre pelerin n est pas gene',
-    [J(await C(q3.key).reserve('j1',await D()))===J(x1),code(await C(q3.key).reserve('j5',await D())),code(await C(q2.key).reserve('j6',await D()))].join(','),'true,limit,ok');
+    [J(await C(q3.key).reserve('j1',await D()))===J(x1),code(await C(q3.key).reserve('j5',await D())),code(await C((await person(236)).key).reserve('j6',await D()))].join(','),'true,limit,ok');
    await settle(86_400_000);
    test('L-75','Le lendemain le compteur repart : la creation aboutit',code(await C(q3.key).reserve('j7',await D())),'ok');
    ok(await regler('reservations.perDay',10n))}

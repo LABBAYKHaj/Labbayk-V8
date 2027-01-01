@@ -289,7 +289,7 @@ Suite de la revue de sécurité du lot 2 (`docs/SECURITE-COMMERCE-LOT2.md`, cons
 5. **Preuve après « Vendu »** : figée. Plus d'ajout, de changement ni de retrait, même si la vente est annulée ensuite.
 6. **Retour de places à l'annulation** : jamais au-dessus du maximum autorisé, jamais en dessous du chiffre déjà saisi par l'agence ; la part non rendue pose « places à vérifier ». Cette règle précise A12.
 
-**Précision technique ajoutée au codage, à confirmer** : la preuve d'une demande annulée ne se retire pas tant qu'une réclamation est ouverte dessus, puisque le propriétaire doit pouvoir la lire.
+**Septième règle, décidée le 1er janvier 2027 à 10 h 50 (« Oui »), proposée dans les mêmes termes par Claude et ChatGPT** : réclamation ouverte, la photo de preuve présente est figée, ni remplacée ni retirée, même après annulation ; s'il n'y a pas encore de photo et que la demande est encore « Réservé », le pèlerin peut en déposer une, une seule fois. Le blocage dure tant que la réclamation existe ; la clôture d'une réclamation sera conçue au lot 3 et libérera la photo. D'ici là, cette photo reste comptée dans la part de stockage du pèlerin.
 
 ## Points encore ouverts, mineurs
 

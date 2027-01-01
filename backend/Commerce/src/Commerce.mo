@@ -861,6 +861,9 @@ persistent actor class Commerce(registry : Principal) {
     if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
     if (data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));
     let cur = Map.get(proofs, Nat.compare, r.id);
+    // Decision du proprietaire (1er janvier 2027, 10 h 50) : reclamation ouverte, la piece presente est figee (ni remplacee ni retiree) ; un premier
+    // depot reste possible. Le blocage dure tant que la reclamation existe ; sa cloture viendra au lot 3.
+    if (r.claim != null and cur != null) return #err(#invalid("status"));
     // R2 : le meme fichier redepose ne change rien et ne coute rien ; un depot effectif est compte avec les corrections de reference.
     switch cur { case (?p) { if (p.mime == mime and p.data == data) return #ok(r.version) }; case null {} };
     if (editsOf(r.id) >= setting("reservation.paymentEdits")) return #err(#limit);
