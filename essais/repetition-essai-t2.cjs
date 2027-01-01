@@ -16,6 +16,7 @@ const admin=P(2),owner=P(1),t0=Date.parse('2027-01-01T00:00:00Z'),day=86400000;
 const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
 const code=r=>'ok' in r?'ok':Object.keys(r.err)[0];
 const ok=r=>{if(!(r&&'ok' in r))throw new Error('preparation : '+J(r));return r.ok};
+const hex=u=>Buffer.from(u).toString('hex');
 let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
 (async()=>{
  const server=await PocketIcServer.start();let pic;
@@ -55,8 +56,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const com=await pic.createCanister({sender:owner,controllers:[owner,admin],cycles:1_500_000_000_000n});const b3=await solde(com);
   await pic.installCode({sender:owner,canisterId:com,wasm:COM,arg:IDL.encode([IDL.Principal],[reg])});await settle(21_000);const b4=await solde(com);
   const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return a};const anonyme=pic.createActor({canisterId:com,idlFactory:comIdl});
-  test('E-4','Commerce : memes controleurs que le registre ; tant que le service n est pas enregistre, il ne sert rien (catalogue indisponible, ecriture refusee)',
-   [(await pic.getControllers(com)).map(String).sort().join(',')===c1,code(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n)),code(await C(chef.key).setPaymentInfo({agency:A},0n,'PAIEMENT-FICTIF-70000001'))].join(','),'true,unavailable,forbidden');
+  const nbReglages=(await anonyme.settings()).length;
+  test('E-4','Commerce : memes controleurs que le registre ; tant que le service n est pas enregistre : catalogue indisponible, ecriture d agence refusee, numero inconnu introuvable. Seule reponse publique : les reglages de Commerce (ses limites, aucune donnee)',
+   [(await pic.getControllers(com)).map(String).sort().join(',')===c1,code(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n)),code(await C(chef.key).setPaymentInfo({agency:A},0n,'PAIEMENT-FICTIF-70000001')),code(await anonyme.verifyReservation('LBK-AAAAAAAAAAAA')),nbReglages>0].join(','),'true,unavailable,forbidden,notFound,true');
   // ----- 4. Enregistrement du service : geste du proprietaire -----
   ok(await E.setService(com,true));await settle(21_000);
   const sA={agency:A},k=C(commercial.key);
@@ -82,23 +84,54 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    [code(await C(autreChef.key).markSold(r,3n,0n)),code(await k.markSold(r,3n,200_000n)),Object.keys((await fiche()).status)[0],await pl()].join(','),'forbidden,ok,sold,8/8');
   const v=await anonyme.verifyReservation((await fiche()).code);
   test('E-9','Verification publique du numero : etat et effectif',[Object.keys(v.ok.status)[0],v.ok.travelers].join(','),'sold,2');
-  ok(await p.openClaim(r,4n,'Reclamation fictive'));
-  test('E-10','Reclamation ouverte par le pelerin : le proprietaire lit le dossier et la preuve (traces) ; l agence voit la date, pas le texte',
-   [code(await C(admin).claimReservation(r)),(x=>'ok' in x?x.ok.data.length:code(x))(await C(admin).proof(r)),ok(await k.sellerReservations(sA,{status:[],offer:[]},0n,10n)).items[0].claim[0].text===''].join(','),'ok,1200,true');
+  const ns=async()=>BigInt(await pic.getTime())*1000000n;const evts=async()=>ok(await C(admin).status()).events;
+  const h0=await ns();ok(await p.openClaim(r,4n,'Reclamation fictive'));const h1=await ns();
+  const e0=await evts(),dossier=await C(admin).claimReservation(r),piece=await C(admin).proof(r),e1=await evts();
+  const vueAgence=ok(await k.sellerReservations(sA,{status:[],offer:[]},0n,10n)).items[0].claim[0];
+  test('E-10','Reclamation ouverte par le pelerin. Le proprietaire lit le dossier : texte exact, date dans l intervalle de l ouverture. Il lit la preuve : memes octets et meme type que la piece deposee. Ces deux lectures ajoutent exactement 2 lignes au journal. L agence voit la meme date, pas le texte',
+   [code(dossier),'ok' in dossier&&dossier.ok.claim[0].text==='Reclamation fictive','ok' in dossier&&dossier.ok.claim[0].at>=h0&&dossier.ok.claim[0].at<=h1+1000000000n,code(piece),'ok' in piece&&hex(piece.ok.data)===hex(jpg),'ok' in piece&&piece.ok.mime,e1-e0,'ok' in dossier&&vueAgence.at===dossier.ok.claim[0].at,vueAgence.text===''].join(','),'ok,true,true,ok,true,image/jpeg,2,true,true');
   // ----- 6. Mise a jour de Commerce en place (niveau orange apres creation) : donnees conservees -----
-  const avant=J(await fiche())+await pl();const b5=await solde(com);
+  const avant=J(await fiche())+await pl();const pieceAvant=ok(await p.proof(r)),journalAvant=await evts();const b5=await solde(com);
   for(let n=0;;){try{await pic.upgradeCanister({canisterId:com,sender:owner,wasm:COM,arg:IDL.encode([IDL.Principal],[reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});break}
    catch(e){if(!/CanisterInstallCodeRateLimited/.test(String(e))||++n>40)throw e;for(let i=0;i<20;i++)await pic.tick()}}
   await settle(21_000);
-  test('E-11','Mise a jour de Commerce, memoire conservee : reservation, preuve et places identiques',[J(await fiche())+await pl()===avant,(x=>'ok' in x?x.ok.data.length:code(x))(await p.proof(r))].join(','),'true,1200');
+  const pieceApres=await p.proof(r);
+  test('E-11','Mise a jour de Commerce, memoire conservee : fiche de reservation et places identiques ; preuve identique octet par octet a celle d avant et a la piece deposee, meme type ; journal : meme nombre de lignes',
+   [J(await fiche())+await pl()===avant,'ok' in pieceApres&&hex(pieceApres.ok.data)===hex(pieceAvant.data),'ok' in pieceApres&&hex(pieceApres.ok.data)===hex(jpg),'ok' in pieceApres&&pieceApres.ok.mime===pieceAvant.mime,await evts()===journalAvant].join(','),'true,true,true,true,true');
   test('E-12','Le pelerin annule sa vente : les places reviennent une seule fois',[code(await p.cancelReservation(r,(await fiche()).version,'Voyage reporte (fictif)')),await pl(),code(await p.cancelReservation(r,(await fiche()).version,'encore'))].join(','),'ok,10/10,invalid');
-  // ----- 7. Retrait d'un droit au registre, puis retrait du service -----
-  ok(await E.setHold(A,true,ok(await E.agency(A)).version));await settle(61_000);
-  test('E-13','Agence suspendue au registre : apres 60 secondes au plus, ses offres ont quitte le catalogue et ses ecritures sont refusees',
-   [(x=>'ok' in x?x.ok.total:code(x))(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n)),code(await k.createHotel(sA,'hX',hot('Hotel Essai Refuse','makkah',21_419_000n,39_826_206n)))].join(','),'0,suspended');
-  ok(await E.setService(com,false));await settle(61_000);
-  test('E-14','Service desenregistre par le proprietaire : plus rien n est servi ni ecrit (retour arriere sans suppression)',
-   [code(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n)),code(await p.reserve('essai-2',d))].join(','),'unavailable,forbidden');
+  // ----- 7. Temoin : une SECONDE agence, active, avec une offre publiee et une vente. Elle sert a isoler les deux retraits. -----
+  const sB={agency:Bg},kb=C(autreChef.key);
+  ok(await kb.setPaymentInfo(sB,0n,'PAIEMENT-FICTIF-70000002'));
+  const hB=ok(await kb.createHotel(sB,'hB',hot('Hotel Essai Temoin','makkah',21_420_000n,39_826_300n)));
+  const o2=ok(await kb.createOffer(sB,'tem',{kind:{omra:null},rubric:{lodging:null},tier:[],title:'Sejour Temoin',about:'offre fictive',departure:[20270401],return:[20270410],depositXaf:[],
+   options:[{id:[],optionLabel:'La Mecque',hotels:[hB],prices:[{beds:[2],priceXaf:300_000n,breakdown:[]}],bedsMax:[]}]}));
+  ok(await kb.setPlaces(o2,hB,1n,10n));ok(await kb.publishOffer(o2,1n));await settle(21_000);
+  const offreB=async()=>ok(await kb.sellerOffers(sB,0n,10n)).items.find(x=>x.id===o2);
+  const d2={offer:o2,option:1n,offerVersion:(await offreB()).version,beds:[2],travelers:[{name:'Voyageur Fictif 3',gender:{man:null}}],couples:0,contact:'+236 70 00 00 02',note:''};
+  const r2=ok(await p.reserve('essai-temoin',d2));ok(await kb.markSold(r2,ok(await p.myReservation(r2)).version,300_000n));const code2=ok(await p.myReservation(r2)).code;
+  const catalogue=async()=>(x=>'ok' in x?x.ok.items.map(o=>o.title).sort().join('+')||'vide':code(x))(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n));
+  const verif=async a=>(x=>'ok' in x?[Object.keys(x.ok.status)[0],x.ok.travelers,x.ok.soldAt.length,x.ok.sellerName.length,x.ok.offerTitle.length].join('/'):code(x))(await a.verifyReservation(code2));
+  const nouvelHotel=(a,s,key)=>a.createHotel(s,key,hot('Hotel Essai '+key,'makkah',21_419_000n,39_826_206n));
+  // ----- 8. Retrait d'un droit au registre : l'agence Alpha est suspendue, le temoin Beta reste actif -----
+  const avant13=[await catalogue(),code(await k.sellerOffers(sA,0n,10n)),code(await nouvelHotel(k,sA,'a1'))].join(',');
+  ok(await E.setHold(A,true,ok(await E.agency(A)).version));
+  const aussitot13=[code(await nouvelHotel(k,sA,'a2')),code(await k.sellerOffers(sA,0n,10n))].join(',');
+  await settle(60_000);
+  test('E-13','Agence Alpha suspendue au registre, agence temoin Beta active. Avant : catalogue = les deux offres, lecture et ecriture d Alpha acceptees. Aussitot la suspension : ecriture et lecture d Alpha refusees. A 60 secondes : le catalogue ne porte plus que l offre temoin, Alpha reste refusee, Beta ecrit toujours',
+   [avant13,aussitot13,await catalogue(),code(await nouvelHotel(k,sA,'a3')),code(await nouvelHotel(kb,sB,'b1'))].join(' | '),'Sejour Essai+Sejour Temoin,ok,ok | suspended,suspended | Sejour Temoin | suspended | ok');
+  // ----- 9. Retrait du service, isole : l'agence temoin Beta est active et n'a rien perdu au registre -----
+  const lecturePrivee=async()=>[code(await p.myReservation(r2)),code(await kb.sellerReservations(sB,{status:[],offer:[]},0n,10n)),code(await C(admin).status())].join('/');
+  const ecriture=async key=>[code(await nouvelHotel(kb,sB,key)),code(await p.reserve('essai-'+key,{...d2,offerVersion:(await offreB().catch(()=>({version:0n}))).version}))].join('/');
+  const autresPubliques=async()=>[code(await anonyme.publicOffer(o2)),code(await anonyme.publicHotel(hB)),code(await anonyme.hotelPhoto(hB,0n)),code(await anonyme.sellerProfile(sB)),code(await anonyme.hello())].join('/');
+  const avant14=[await autresPubliques(),await catalogue(),await lecturePrivee(),await ecriture('b2'),await verif(anonyme),(await anonyme.settings()).length===nbReglages].join(',');
+  ok(await E.setService(com,false));
+  const aussitot14=[await lecturePrivee(),await ecriture('b3'),await catalogue(),await verif(anonyme),await autresPubliques()].join(',');
+  await settle(60_000);
+  test('E-14a','Temoin AVANT le retrait du service (agence Beta active) : catalogue servi ; lectures privees acceptees (pelerin, agence, proprietaire) ; ecritures acceptees (hotel, reservation) ; verification publique du numero connu complete (etat, 1 voyageur, heure de vente, vendeur, titre) ; reglages publics ; en tete, les autres lectures publiques (offre, hotel, photo absente, profil du vendeur, hello)',
+   avant14,'ok/ok/notFound/ok/ok,Sejour Temoin,ok/ok/ok,ok/ok,sold/1/1/1/1,true');
+  test('E-14b','Service desenregistre par le proprietaire, AUSSITOT : lectures privees et ecritures deja refusees. Le catalogue, la verification complete et les autres lectures publiques sont ENCORE servis, sur la derniere observation du registre (moins de 60 secondes)',aussitot14,'forbidden/forbidden/forbidden,forbidden/forbidden,Sejour Temoin,sold/1/1/1/1,ok/ok/notFound/ok/ok');
+  test('E-14c','Service desenregistre, A 60 SECONDES : offre, hotel, photo, profil du vendeur et hello indisponibles ; catalogue indisponible ; lectures privees refusees ; ecritures refusees. Deux reponses publiques RESTENT : la verification d un numero connu, reduite a l etat et au nombre de voyageurs (ni heure de vente, ni vendeur, ni titre), pour un visiteur comme pour le pelerin ; et les reglages de Commerce (ses limites, aucune donnee). Retour arriere sans suppression',
+   [await autresPubliques(),await catalogue(),await lecturePrivee(),await ecriture('b4'),await verif(anonyme),await verif(p),(await anonyme.settings()).length===nbReglages].join(','),'unavailable/unavailable/unavailable/unavailable/unavailable,unavailable,forbidden/forbidden/forbidden,forbidden/forbidden,sold/1/0/0/0,sold/1/0/0/0,true');
   const b6=await solde(com),b7=await solde(reg);
   console.log('MESURE locale, NON transposable au reseau (PocketIC) — registre : mise a jour R4 '+T(b1-b2)+' ; Commerce : installation et premiere relecture '+T(b3-b4)+', parcours complet '+T(b4-b5)+', mise a jour et fin de sequence '+T(b5-b6)+' ; registre sur toute la sequence '+T(b1-b7));
  }finally{if(pic)await pic.tearDown();await server.stop()}

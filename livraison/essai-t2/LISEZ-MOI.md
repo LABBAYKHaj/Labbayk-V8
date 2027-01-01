@@ -15,23 +15,42 @@ Contrôle : `node livraison/essai-t2/verifier.cjs` après `npm run build` (archi
 
 ## Répétition locale de toute la séquence
 
-`node essais/repetition-essai-t2.cjs` : PocketIC, données fictives, **16 contrôles réussis** avec ces mêmes modules.
+`node essais/repetition-essai-t2.cjs` : PocketIC, données fictives, **18 contrôles réussis** avec ces mêmes modules (corrigé le 1er janvier 2027 après la relecture de ChatGPT : portée du retrait, preuves comparées octet par octet).
 
 1. Registre installé avec le module **en ligne** (R3 45B, `0bcd259a…`) et chargé : deux agences, un chef, un commercial, une charte.
 2. Mise à jour sans l'option de conservation de la mémoire : **refusée par le réseau**, rien ne change (E-1).
 3. Mise à jour vers R4 avec conservation : données exportées identiques, 12 réglages conservés et un treizième (`public.browse`) à 1, contrôleurs inchangés, propriétaire toujours administrateur (E-1b à E-3).
-4. Création de Commerce avec les mêmes contrôleurs, registre en argument. Avant enregistrement : catalogue `unavailable`, écriture `forbidden` (E-4).
-5. `setService(Commerce, true)` par le propriétaire, puis parcours : hôtels, offre, places, publication, inscription d'un pèlerin (inscription ouverte brièvement puis refermée), réservation, « J'ai payé », preuve, refus d'une autre agence, « Vendu », vérification publique, réclamation lue par le propriétaire (E-5 à E-10).
-6. Mise à jour de Commerce en place : réservation, preuve et places identiques (E-11). Annulation : places rendues une fois (E-12).
-7. Agence suspendue au registre : offres sorties du catalogue et écritures refusées après 60 secondes au plus (E-13).
-8. `setService(Commerce, false)` : plus rien n'est servi ni écrit. C'est le retour arrière sans suppression (E-14).
+4. Création de Commerce avec les mêmes contrôleurs, registre en argument. Avant enregistrement : catalogue `unavailable`, écriture d'agence `forbidden`, numéro inconnu `notFound`. Les réglages de Commerce (`settings` : ses limites, aucune donnée) répondent déjà à tout le monde (E-4).
+5. `setService(Commerce, true)` par le propriétaire, puis parcours : hôtels, offre, places, publication, inscription d'un pèlerin (inscription ouverte brièvement puis refermée), réservation, « J'ai payé », preuve, refus d'une autre agence, « Vendu », vérification publique, réclamation lue par le propriétaire : texte exact, date, preuve identique octet par octet à la pièce déposée, et exactement deux lignes de plus au journal pour ces deux lectures (E-5 à E-10).
+6. Mise à jour de Commerce en place : fiche et places identiques, preuve identique octet par octet, même nombre de lignes au journal (E-11). Annulation : places rendues une fois (E-12).
+7. Une seconde agence, active, sert de témoin : une offre publiée, une vente.
+8. Première agence suspendue au registre, témoin actif (E-13). Aussitôt : ses écritures et ses lectures d'agence sont refusées (`suspended`). À 60 secondes : le catalogue ne porte plus que l'offre de l'agence témoin, qui écrit toujours.
+9. `setService(Commerce, false)`, agence témoin toujours active : c'est le retour arrière sans suppression. Mesuré avant, aussitôt, puis à 60 secondes (E-14a, E-14b, E-14c).
+
+| | Avant le retrait | Aussitôt après | À 60 secondes |
+|---|---|---|---|
+| Lectures privées (pèlerin, agence, propriétaire) | acceptées | refusées (`forbidden`) | refusées |
+| Écritures (hôtel, réservation) | acceptées | refusées (`forbidden`) | refusées |
+| Catalogue, offre, hôtel, profil du vendeur, `hello` d'un visiteur | servis | **encore servis** | `unavailable` |
+| Vérification d'un numéro connu | complète | **encore complète** | **réduite : état et nombre de voyageurs seulement** |
+| Réglages de Commerce (`settings`) | publics | publics | **publics** |
+
+**Ce que le retrait du service ne fait donc pas.** Il ne coupe pas tout. Pendant 60 secondes au plus, le catalogue et la vérification complète sont encore servis sur la dernière observation du registre. Ensuite, deux réponses publiques restent, et resteront tant que le canister existe : la vérification d'un numéro **connu**, réduite à l'état et au nombre de voyageurs, sans vendeur, sans titre et sans heure de vente, pour un visiteur comme pour le pèlerin ; et les réglages de Commerce, qui sont ses limites et ne portent aucune donnée. C'est le comportement du contrat gelé du lot 2 ; la répétition le constate, elle ne le change pas.
 
 ## Ce que la répétition a appris
 
-- **Limite de débit des installations.** Juste après une installation (ici, la tentative refusée de l'étape 2), le réseau a répondu `CanisterInstallCodeRateLimited` : « réessayer dans quelques minutes ». **Ce n'est pas un échec de la mise à jour.** Attendre, puis réessayer une fois ; ne jamais répondre par une réinstallation.
-- **Avant l'enregistrement du service, Commerce ne sert rien** : un catalogue `unavailable` juste après la création est l'état normal, pas une panne.
+- **Avant l'enregistrement du service**, un catalogue `unavailable` juste après la création est l'état normal, pas une panne. Seuls les réglages de Commerce répondent.
+
+## Reprise après une installation ou une mise à jour : trois cas à ne pas confondre
+
+1. **Refus explicite de débit.** La réponse est une erreur nommée `CanisterInstallCodeRateLimited` (« réessayer plus tard »). La répétition l'a rencontrée juste après la tentative refusée de l'étape 2. Ce refus dit que rien n'a été installé par cet appel. Le vérifier quand même par une lecture (empreinte du module, réglages), attendre, puis réessayer **une fois** le même geste. Ne jamais répondre par une réinstallation.
+2. **Attente simulée du banc.** Dans la répétition, l'attente est une boucle qui fait avancer PocketIC et réessaie jusqu'à 40 fois. C'est un artifice du banc : ni le nombre d'essais ni la durée ne valent pour le réseau. Sur le réseau, la règle est celle du cas 1 : un seul nouvel essai, après lecture de l'état.
+3. **Résultat incertain.** Pas de réponse, délai dépassé, connexion coupée, erreur du connecteur, ou toute réponse autre qu'un succès ou le refus du cas 1 : l'issue est **inconnue**. **Arrêt.** Aucun renvoi à l'aveugle. D'abord rapprocher l'état par des lectures : empreinte du module installé, contrôleurs, `settings` et `exportSettings`, `myAdmin`, nombre de comptes, d'agences et de membres, soldes. Comparer aux relevés d'avant. Puis décider à deux, par écrit, avec le propriétaire si l'état ne correspond ni à « avant » ni à « après ». La répétition ne simule pas ce cas : cette procédure est une consigne, pas une preuve.
+
+## Autres limites apprises
+
 - **Le retour arrière du registre vers R3 sans perte n'est pas démontré.** Si un contrôle de l'étape 3 échoue sur le réseau, la séquence s'arrête avant toute création.
-- Désenregistrer Commerce retire son autorisation ; cela n'arrête pas ses coûts de repos.
+- Désenregistrer Commerce retire son autorisation ; cela n'arrête ni ses coûts de repos, ni les deux réponses publiques du tableau ci-dessus.
 
 ## Limites
 
