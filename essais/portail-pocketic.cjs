@@ -2,6 +2,7 @@
 // Contre-verification de la n° 40 : parcours depuis la page qui utilise le SDK, sur PocketIC en direct.
 // R4 d'essai 45B + Commerce lots 1 et 2, passerelle HTTP sur 127.0.0.1. Donnees fictives. Aucun reseau exterieur.
 // Apres npm ci, npm run build, npm --prefix frontend ci, npm --prefix frontend run build. Playwright (Node) et Chromium doivent etre installes sur la machine.
+// Sonde facultative, a une largeur : RELIRE=n (n relectures du dossier a des instants quelconques ; FERMEE=1 ferme d abord la visite libre) ; FIN="1.0 0.6 0.3" vise des relectures lancees quand il reste ce nombre de secondes a la reconnaissance gardee par Commerce.
 // node essais/portail-pocketic.cjs [largeurs...]   (par defaut 390 320 820 1366 ; SANS_VISITE=1 saute la bascule de visite libre)
 // Une instance PocketIC neuve par largeur : ports 4980+n (passerelle) et 4381+n (portail). Les identites sont celles, ephemeres, que chaque onglet affiche.
 const path=require('node:path'),fs=require('node:fs'),{spawn}=require('node:child_process'),assert=require('node:assert/strict');
@@ -209,6 +210,34 @@ async function scenario(server,browser,width,index){
     await client.waitForSelector('[data-preview] img');await click(client,'[data-resa=attach] [type=submit]');
     await client.waitForSelector('[data-resa=proof]');
     note(width,'E-8','Photo de preuve fictive envoyee et enregistree',true);
+    // ----- Sonde facultative (RELIRE=n) : n relectures du dossier par le pelerin a des instants quelconques ; pour chacune, duree de vie restante
+    //       de sa reconnaissance dans Commerce (hello, lue juste avant hors ecran) et issue a l ecran. Sert a situer les refus « registre ». -----
+    if(process.env.RELIRE){
+      const me=C(P('client'));let refus=0;const n=Number(process.env.RELIRE);
+      const NOMS=['hello','myAccount','myAdmin','myMemberships','sellerSheet','myReservations','myReservation','settings','publicOffers','publicOffer','sellerProfile','verifyReservation'];
+      let trace=[];hooks.client.gateway=async route=>{const b=route.request().postDataBuffer(),u=route.request().url();
+        if(b&&!u.includes('read_state')){const t=b.toString('latin1');const m=NOMS.find(x=>t.includes(String.fromCharCode(x.length)+x))||'?';trace.push(m+(u.includes('/query')?'(lecture)':''))}
+        return route.continue()};
+      if(process.env.FERMEE){ok(await admin.setSetting('public.browse',0n));await sleep(30_000);console.log('SONDE '+width+' visite libre fermee depuis 30 s')}
+      const restant=async()=>{const h=await me.hello();return 'ok' in h?(Number(h.ok.validUntil/1000000n)-Number(await pic.getTime()))/1000:NaN};
+      // FIN="5 3 2 ..." : viser une relecture lancee quand il reste ce nombre de secondes a la reconnaissance gardee par Commerce.
+      const cibles=process.env.FIN?process.env.FIN.split(/\s+/).map(Number):null;
+      for(let i=1;i<=(cibles?cibles.length:n);i++){
+        if(cibles){let l=await restant();if(l<cibles[i-1]+1){await sleep(Math.max(0,l)*1000+1500);l=await restant()}await sleep(Math.max(0,(l-cibles[i-1])*1000-150))}
+        else await sleep(2000+Math.floor(Math.random()*7000));
+        if(!(await client.locator('[data-resa=refresh]').count())){const t=(await client.locator('#commerce').innerText()).replace(/\s+/g,' ');refus++;
+          console.log('SONDE '+width+' '+String(i).padStart(2)+' avant tout geste, la vue s est fermee seule : « '+t.slice(-70)+' »');
+          for(let k=0;k<5;k++){try{await sleep(2500);await click(client,'#nav19 button');await tab(client,'dossiers');await act(client,'open');break}catch{}}
+          continue}
+        const left=await restant();
+        trace=[];const t0=Date.now();await client.locator('[data-resa=refresh]').click();await ready(client).catch(()=>{});await sleep(300);
+        const t=(await client.locator('#commerce').innerText()).replace(/\s+/g,' ');const stopped=t.includes('Actualiser mon accès');if(stopped)refus++;
+        console.log('SONDE '+width+' '+String(i).padStart(2)+' reconnaissance restante '+left.toFixed(1).padStart(5)+' s ; relecture en '+((Date.now()-t0)/1000).toFixed(1)+' s ; '+(stopped?'REFUS « '+t.slice(-60)+' » ; appels de l ecran : '+trace.join(', ')+' ; direct ensuite : hello '+code(await me.hello())+', myReservations '+code(await me.myReservations(0n,5n).catch(e=>({err:{appel:1}}))):'dossier relu'));
+        for(let k=0;stopped&&k<5;k++){try{await sleep(2500);await click(client,'#nav19 button');await tab(client,'dossiers');await act(client,'open');break}catch{}}
+      }
+      note(width,'S-1','Sonde : '+(cibles?cibles.length+' relectures visees en fin de reconnaissance':n+' relectures du dossier a des instants quelconques')+', aucune refusee',refus===0,refus+' refus sur '+(cibles?cibles.length:n));
+      return;
+    }
     // ----- Autre agence -----
     await tab(other,'ventes');const od=await doc(other);
     const direct=await C(P('other')).sellerReservations(seller,{offer:[],status:[]},0n,50n);
