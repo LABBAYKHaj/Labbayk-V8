@@ -278,6 +278,19 @@ Sources : Saudi Gazette, Gulf News, Aaj English TV, The Islamic Information, art
 
 **Limite connue** : le budget de traces des moyens de paiement (20 000 lignes) est commun à tous les vendeurs et ne se renouvelle pas. Une fois plein, plus aucun vendeur, même nouveau, ne peut changer ses moyens de paiement ; les retraits restent possibles. L'archivage, qui rendrait de la capacité, est à étudier au lot 3 ; il n'est pas autorisé par cette annexe.
 
+## A16 — Six règles du lot 2 contre l'encombrement (1er janvier 2027, 09 h 15, « Oui aux 6 règles du lot 2 »)
+
+Suite de la revue de sécurité du lot 2 (`docs/SECURITE-COMMERCE-LOT2.md`, constats R1, R2, R3, R4, R6). Tous les chiffres sont des réglages du propriétaire.
+
+1. **Demandes par jour** : 10 réservations créées par personne et par jour au plus (`reservations.perDay`, 1 à 100). Seules les créations réussies comptent ; annuler n'en rend pas. Jour compté en temps universel, comme en A15.
+2. **« J'ai payé »** : compte une seule fois par réservation ; le même appui répété ne change rien. Le pèlerin peut corriger sa référence ou déposer une photo 5 fois au plus en tout (`reservation.paymentEdits`, 1 à 20), tant que ce n'est pas « Vendu ».
+3. **« Vendu » sans trace possible** : refusé. L'annulation passe toujours.
+4. **Stockage des preuves** : 10 Mo par personne (`proofBytes.perAccount`). La preuve d'une demande annulée est gardée, mais le pèlerin peut la retirer lui-même pour libérer sa part.
+5. **Preuve après « Vendu »** : figée. Plus d'ajout, de changement ni de retrait, même si la vente est annulée ensuite.
+6. **Retour de places à l'annulation** : jamais au-dessus du maximum autorisé, jamais en dessous du chiffre déjà saisi par l'agence ; la part non rendue pose « places à vérifier ». Cette règle précise A12.
+
+**Septième règle, décidée le 1er janvier 2027 à 10 h 50 (« Oui »), proposée dans les mêmes termes par Claude et ChatGPT** : réclamation ouverte, la photo de preuve présente est figée, ni remplacée ni retirée, même après annulation ; s'il n'y a pas encore de photo et que la demande est encore « Réservé », le pèlerin peut en déposer une, une seule fois. Le blocage dure tant que la réclamation existe ; la clôture d'une réclamation sera conçue au lot 3 et libérera la photo. D'ici là, cette photo reste comptée dans la part de stockage du pèlerin.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.

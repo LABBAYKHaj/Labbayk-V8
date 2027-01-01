@@ -11,7 +11,7 @@ const FAUTES=[
  [E1,'le compte du prestataire non compare a celui de l appelant','if (acc != p) return ?#forbidden; ','',['C-39']],
  [E1,'la version d un hotel non reverifiee apres l attente','if (h.version != expected) return #err(#stale);   // relu apres l\'attente\n    if (input.city','if (input.city',['C-13']],
  [E1,'le rejeu sans comparaison du contenu','if (k.content == content) #same(k.id) else #conflict','#same(k.id)',['C-4']],
- [E1,'une decision du registre acceptee a l instant exact de son expiration','if (d.allowed and d.validUntil > Time.now()) null','if (d.allowed and d.validUntil >= Time.now()) null',['C-15f']],
+ [E1,'une decision du registre acceptee a l instant exact de son expiration','if (d.allowed) { if (d.validUntil > Time.now()) null','if (d.allowed) { if (d.validUntil >= Time.now()) null',['C-15f']],
  [E1,'un agrement Hajj pose sur une agence qui n existe pas','if (not exists) return #err(#notFound);','',['C-29b']],
  [E1,'des rubriques en double acceptees pour un prestataire','if (rubrics[rj] == rubrics[ri]) return #err(#invalid("rubrics"));','',['C-37']],
  [E1,'un prestataire sans agrement d hebergement qui prepare des hotels','if (not Array.any(x.rubrics, func(q : Rubric) : Bool { q == #lodging })) return #err(#forbidden) }; case _ {} };',' }; case _ {} };',['C-37b']],
@@ -91,7 +91,7 @@ const FAUTES=[
  [E4,'les moyens de paiement et l administration sur le meme budget','if (if payment paymentEvents >= MAX_PAYMENT else sensitiveEvents >= MAX_SENSITIVE) { unlogged += 1; return false };','if (if payment paymentEvents + sensitiveEvents >= MAX_SENSITIVE else sensitiveEvents >= MAX_SENSITIVE) { unlogged += 1; return false };',['J-5c']],
  [E4,'un refus faute de trace non compte pour l alerte','{ unlogged += 1; return false };','{ return false };',['J-5b']],
  [E4,'le plafond de changements par vendeur non applique','if (used >= setting("payment.changesPerDay")) return #err(#limit);','',['K-1']],
- [E4,'le plafond par vendeur jamais rouvert le lendemain','case (?d) { if (d.0 == day) d.1 else 0 }; case null 0 };','case (?d) d.1; case null 0 };',['K-2']],
+ [E4,'le plafond par vendeur jamais rouvert le lendemain','switch (Map.get(payDays, Text.compare, sellerKey(seller))) { case (?d) { if (d.0 == day) d.1 else 0 }; case null 0 };','switch (Map.get(payDays, Text.compare, sellerKey(seller))) { case (?d) d.1; case null 0 };',['K-2']],
  [E4,'un reglage change sans trace quand le journal est plein','if (not logMust(caller, "setting." # key, value, false)) return #err(#unavailable);','ignore logMust(caller, "setting." # key, value, false);',['J-5']],
  [E4,'un agrement Hajj accorde sans trace quand le journal est plein','if (approved and not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);','if (approved) ignore logMust(caller, "hajj.approved", agency, false);',['J-5']],
  [E4,'un prestataire renomme sous couvert d une desactivation, sans trace','case (?p) not active and p.name == name and p.rubrics == rubrics; case null false };','case (?p) not active; case null false };',['J-5']],
@@ -100,24 +100,32 @@ const FAUTES=[
  [E4,'une offre debloquee sans trace quand le journal est plein','if (not logMust(caller, "offer.unblocked", offer, false)) return #err(#unavailable);   // remettre une offre en circulation exige une trace','ignore logMust(caller, "offer.unblocked", offer, false);',['J-7c']],
  [E2,'le profil public d un prestataire sans offre publiee','if (not x.active) return #err(#notFound);\n        if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);','if (not x.active) return #err(#notFound);',['D-39a','D-40d']],
 ];
-// Les copies fautives sont compilees en parallele ; les suites sont rejouees l'une apres l'autre (un seul serveur PocketIC a la fois).
+// Chaque ouvrier compile une copie fautive puis rejoue aussitot sa suite, avec son propre serveur PocketIC et ses propres dossiers
+// temporaires : plusieurs fautes avancent en meme temps (autant que de processeurs, 4 au plus). Aucun cas n'est retire ; les
+// resultats sont affiches dans l'ordre des fautes. Mesure : la duree totale est donnee a la fin.
 // Une suite peut aussi s'arreter sur une preparation impossible (code 2) : la faute est detectee si les controles attendus sont tombes avant.
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'commerce-lot1-fautif-'));let ko=0;
 const compiler=n=>new Promise(res=>{const av=[].concat(FAUTES[n][2]),ap=[].concat(FAUTES[n][3]);let fautif=src;
  for(let i=0;i<av.length;i++){if(src.split(av[i]).length!==2)return res('texte a remplacer introuvable ou multiple');fautif=fautif.replace(av[i],ap[i])}
  const d=path.join(tmp,String(n+1));fs.mkdirSync(d);fs.writeFileSync(path.join(d,'Commerce.mo'),fautif);
  cp.execFile(process.execPath,[path.join(racine,'backend/build.cjs'),'Commerce',path.join(d,'Commerce.mo'),d],{encoding:'utf8'},(e,o,se)=>res(e?'la copie fautive ne compile pas\n'+se:null))});
+// La bibliotheque PocketIC partage un serveur entre les processus qui ont le meme parent : chaque suite est donc lancee par un
+// processus relais qui lui est propre, pour avoir son serveur a elle et ne pas arreter celui d'une autre.
+const RELAIS="const r=require('node:child_process').spawnSync(process.execPath,process.argv.slice(1),{stdio:'inherit'});process.exit(r.status==null?3:r.status)";
+// La suite du journal recompile elle-meme sa copie d'essai (capacites reduites) : elle lit la source fautive (--src) ; les autres lisent le module (--wasm).
+const rejouer=n=>new Promise(res=>{const d=path.join(tmp,String(n+1));
+ cp.execFile(process.execPath,['-e',RELAIS,path.join(__dirname,FAUTES[n][0]),'--wasm='+path.join(d,'Commerce.wasm'),'--src='+path.join(d,'Commerce.mo')],{encoding:'utf8',maxBuffer:1<<26},(e,o)=>res({status:e?(typeof e.code==='number'?e.code:-1):0,stdout:o||''}))});
 (async()=>{
- const erreurs=new Array(FAUTES.length);let suivant=0;
- const ouvrier=async()=>{while(suivant<FAUTES.length){const n=suivant++;erreurs[n]=await compiler(n)}};
+ const debut=Date.now(),erreurs=new Array(FAUTES.length),rendus=new Array(FAUTES.length);let suivant=0;
+ const ouvrier=async()=>{while(suivant<FAUTES.length){const n=suivant++;erreurs[n]=await compiler(n);if(!erreurs[n])rendus[n]=await rejouer(n)}};
  await Promise.all(Array.from({length:Math.max(1,Math.min(4,os.cpus().length))},ouvrier));
  for(let n=0;n<FAUTES.length;n++){const [suite,nom,,,attendus]=FAUTES[n];const tete='faute '+(n+1)+' ('+suite.replace('.cjs','')+') — '+nom+' : ';
   if(erreurs[n]){ko++;console.log('FAIL '+tete+erreurs[n]);continue}
-  // La suite du journal recompile elle-meme sa copie d'essai (capacites reduites) : elle recoit la source fautive, pas le module.
-  const r=cp.spawnSync(process.execPath,[path.join(__dirname,suite),suite===E4?'--src='+path.join(tmp,String(n+1),'Commerce.mo'):'--wasm='+path.join(tmp,String(n+1),'Commerce.wasm')],{encoding:'utf8',maxBuffer:1<<26});
+  const r=rendus[n];
   const tombes=(r.stdout.match(/^FAIL (\S+)/gm)||[]).map(x=>x.slice(5));
   const bon=(r.status===1||r.status===2)&&attendus.every(a=>tombes.includes(a));if(!bon)ko++;
   console.log((bon?'PASS ':'FAIL ')+tete+'code de sortie '+r.status+', controles tombes '+(tombes.join(', ')||'aucun')+' (attendus au moins '+attendus.join(', ')+')')}
  fs.rmSync(tmp,{recursive:true,force:true});
+ console.log('Duree : '+Math.round((Date.now()-debut)/1000)+' s.');
  console.log(ko?ko+' faute(s) non detectee(s)':'Les '+FAUTES.length+' fautes introduites sont toutes detectees.');process.exitCode=ko?1:0;
 })();

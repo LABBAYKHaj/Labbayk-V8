@@ -17,7 +17,42 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run empreintes
-      - run: npm test
+      # Tous les essais de « npm test », sauf les deux rejeux de fautes introduites du service Commerce,
+      # qui tournent en meme temps dans les deux travaux suivants. Aucun essai n'est retire :
+      # « npm test » en local les lance toujours tous, dans l'ordre.
+      - run: npm run test:sans-fautes-commerce
+  fautes-commerce-lot1:
+    # Fautes introduites dans le service Commerce, lot 1 : chacune doit etre detectee. PocketIC, aucune installation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:fautes-lot1
+  fautes-commerce-lot2:
+    # Fautes introduites dans le service Commerce, lot 2 : chacune doit etre detectee. PocketIC, aucune installation.
+    # Trois parts (rang de la faute modulo 3) : ensemble elles rejouent chaque faute exactement une fois. Un seul travail approchait la limite
+    # de 30 minutes (26 min 11 pour 56 fautes, mesure du 1er janvier 2027) ; le lot en compte 76.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node essais/commerce-lot2-fautif.cjs --part=${{ matrix.part }}/3
   livraison-aa-d4:
     # Comparaison indépendante du paquet déposé, sur la machine de GitHub. Aucune installation.
     runs-on: ubuntu-latest

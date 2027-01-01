@@ -10,13 +10,14 @@ const srcP=process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
 const SUB=[
  ['MAX_EVENTS : Nat = 20_000;','MAX_EVENTS : Nat = 5;'],['MAX_SENSITIVE : Nat = 5_000;','MAX_SENSITIVE : Nat = 4;'],['MAX_PAYMENT : Nat = 20_000;','MAX_PAYMENT : Nat = 3;'],
- ['msg : {#addHotelPhoto : Any;','msg : {#essaiJournal : Any; #addHotelPhoto : Any;'],['#settings _ or #hello _)','#settings _ or #hello _ or #essaiJournal _)'],
- ['      {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };\n};','      {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };\n'+
+ ['MAX_READS : Nat = 20_000;','MAX_READS : Nat = 0;'],   // budget des lectures du proprietaire (lot 2) : hors de ce banc du lot 1, mis a zero pour que la capacite affichee reste 5 + 4 + 3
+ ['#addHotelPhoto : Any;','#essaiJournal : Any; #addHotelPhoto : Any;'],['#settings _ or #hello _','#essaiJournal _ or #settings _ or #hello _'],
+ ['      {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };\n','      {key = d.0; value; min = d.1; max = d.2; default = d.3; version} }) };\n'+
   '  public query func essaiJournal() : async {lines : [{who : Principal; what : Text; subject : Nat; sensitive : Bool}]; ordinary : Nat; sensitive : Nat; payment : Nat; authors : [{seller : Text; by : ?Principal; version : Nat; dated : Bool; at : Int}]; days : [(Text, Int, Nat)]} {\n'+
   '    {lines = Array.map<Event, {who : Principal; what : Text; subject : Nat; sensitive : Bool}>(Iter.toArray(Map.values(journal)), func(e : Event) : {who : Principal; what : Text; subject : Nat; sensitive : Bool} { {who = e.who; what = e.what; subject = e.subject; sensitive = e.sensitive} });\n'+
   '     ordinary = ordinaryEvents; sensitive = sensitiveEvents; payment = paymentEvents;\n'+
   '     authors = Array.map<(Text, SellerRow), {seller : Text; by : ?Principal; version : Nat; dated : Bool; at : Int}>(Iter.toArray(Map.entries(sellers)), func(x : (Text, SellerRow)) : {seller : Text; by : ?Principal; version : Nat; dated : Bool; at : Int} { {seller = x.0; by = x.1.paymentBy; version = x.1.version; dated = x.1.paymentAt > 0; at = x.1.paymentAt} });\n'+
-  '     days = Array.map<(Text, (Int, Nat)), (Text, Int, Nat)>(Iter.toArray(Map.entries(payDays)), func(x : (Text, (Int, Nat))) : (Text, Int, Nat) { (x.0, x.1.0, x.1.1) })} };\n};'],
+  '     days = Array.map<(Text, (Int, Nat)), (Text, Int, Nat)>(Iter.toArray(Map.entries(payDays)), func(x : (Text, (Int, Nat))) : (Text, Int, Nat) { (x.0, x.1.0, x.1.1) })} };\n'],
 ];
 const etat=IDL.Variant({active:IDL.Null,closed:IDL.Null,expired:IDL.Null,pending:IDL.Null,suspended:IDL.Null});
 const facIdl=({IDL})=>IDL.Service({setState:IDL.Func([etat],[],[]),holdNext:IDL.Func([],[],[]),holdNextAccount:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query'])});
@@ -34,11 +35,12 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
  let v=fs.readFileSync(srcP,'utf8');for(const [a,b] of SUB){if(v.split(a).length!==2)throw new Error('texte de la copie d essai introuvable ou multiple : '+a);v=v.replace(a,b)}
  fs.writeFileSync(path.join(tmp,'Commerce.mo'),v);
  cp.execFileSync(process.execPath,[path.join(B,'build.cjs'),'Commerce',path.join(tmp,'Commerce.mo'),tmp],{stdio:['ignore','ignore','inherit']});
- cp.execFileSync(process.execPath,[path.join(B,'build.cjs'),'RegistreFactice',path.join(__dirname,'registre-factice/RegistreFactice.mo'),tmp],{stdio:['ignore','ignore','inherit']});
+ // REGISTRE_FACTICE_WASM : module du registre factice deja compile (rejeu des fautes) ; sinon il est compile ici.
+ if(!process.env.REGISTRE_FACTICE_WASM)cp.execFileSync(process.execPath,[path.join(B,'build.cjs'),'RegistreFactice',path.join(__dirname,'registre-factice/RegistreFactice.mo'),tmp],{stdio:['ignore','ignore','inherit']});
  const server=await PocketIcServer.start();let pic;
  try{
   pic=await PocketIc.create(server.getUrl());await pic.setTime(t0);await pic.tick();
-  const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:path.join(tmp,'RegistreFactice.wasm'),arg:IDL.encode([IDL.Principal],[admin])});
+  const reg=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:reg,wasm:process.env.REGISTRE_FACTICE_WASM||path.join(tmp,'RegistreFactice.wasm'),arg:IDL.encode([IDL.Principal],[admin])});
   const poser=async()=>{const c=await pic.createCanister({sender:owner,controllers:[owner],cycles:900_000_000_000_000n});await pic.installCode({sender:owner,canisterId:c,wasm:path.join(tmp,'Commerce.wasm'),arg:IDL.encode([IDL.Principal],[reg])});return c};
   const F=pic.createActor({canisterId:reg,idlFactory:facIdl});F.setPrincipal(owner);
   const champs=new Map(comIdl({IDL})._fields),f=champs.get('setPaymentInfo');
