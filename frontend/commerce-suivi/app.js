@@ -6,6 +6,8 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;
 const money=value=>new Intl.NumberFormat('fr-FR').format(value)+' FCFA';
 const date=ns=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Bangui',dateStyle:'medium',timeStyle:'short'}).format(new Date(Number(ns/1000000n)));
 const labels={
+  hajjNotApproved:'L’agence doit être agréée pour le Hajj.',
+  browseClosed:'La visite libre est fermée. Ouvrez votre espace.',
   role:'Droits insuffisants pour cette action.',cancelled:'La vente a été annulée.',notSold:'La vente reste à confirmer.',
   nothingDue:'Le montant est réglé.',suspended:'Cet accès est suspendu.',limit:'La limite est atteinte.',
   bedAssigned:'L’agence doit d’abord libérer tous les lits du couple.',bedTaken:'Ce lit est déjà occupé.',
