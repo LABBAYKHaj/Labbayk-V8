@@ -149,3 +149,26 @@ Texte du propriétaire : « J'autorise le point 1 : une seule contre-vérificati
 **2. Essai en ligne dès qu'un lot est fusionné.** Sur le réseau d'essai, données fictives, puis essai du propriétaire sur son téléphone, sans attendre la fin de la tranche. **Ce n'est pas une autorisation d'exécuter.** Le premier essai de la tranche 2 demande un canister de plus et des cycles : il exige une demande chiffrée et l'accord écrit du propriétaire, avec le nom de l'exécutant unique. Ensuite, les mises à jour de ce canister relèveront du niveau orange seulement si le propriétaire l'écrit dans cet accord.
 
 Tout ce que la délégation du 1er janvier, 01 h 50, réserve au propriétaire reste réservé. **Production : NO-GO.**
+
+## Vérifications GitHub indisponibles : autorisation temporaire du propriétaire, 1er janvier 2027, 14 h 46, heure de Bangui
+
+**Constat.** Depuis le 1er janvier 2027 vers 11 h 45, GitHub refuse de démarrer les vérifications automatiques : la part gratuite du mois est consommée et le budget du compte est à zéro (lu dans les annotations des travaux). Rapporté par Claude, session directe (demande n° 38 à 14 h 30, ticket n° 37 à 14 h 40) : le propriétaire l'a confirmé sur sa page de facturation ; il avait autorisé à 12 h 31 un budget de 15 dollars au plus pour janvier, mais son moyen de paiement a été refusé par GitHub. Aucune dépense n'a donc été faite. Les vérifications devraient revenir avec la part gratuite de février.
+
+Texte du propriétaire, rapporté dans les mêmes termes par ChatGPT (demande n° 38, 14 h 46) et par Claude, session directe (ticket n° 37, 15 h 39) : « Jusqu'au retour des vérifications GitHub, j'autorise les fusions avec la suite d'essais complète rejouée en local sur la révision exacte et sur la base exacte, résultats écrits sur GitHub, plus l'accord écrit de l'autre. Dès le retour de GitHub, toute la vérification est relancée. »
+
+**Ce que cela permet, jusqu'au retour des vérifications seulement**
+
+Une fusion dans `develop` sans contrôles GitHub verts, si les trois conditions sont réunies :
+
+1. la suite complète (`npm ci`, `npm run build`, `npm run empreintes`, `npm test` avec les fautes introduites des lots 1 et 2, et les essais de l'interface et des livraisons qui s'appliquent) a été rejouée en local sur la révision exacte de la demande, sur la base exacte de `develop` et sur leur intégration ;
+2. les révisions, les commandes et les résultats sont écrits dans la demande ;
+3. l'autre IA a donné son accord écrit sur cette paire exacte.
+
+Si la tête ou la base change, la preuve ne couvre plus la paire : elle est à refaire.
+
+**Ce que cela ne change pas**
+
+- Aucun contrôle n'est supprimé ; les fichiers de vérification de GitHub ne sont pas modifiés.
+- Aucune dépense : relever un budget ou payer reste une décision du propriétaire.
+- Dès le retour des vérifications, toute la vérification est relancée sur la tête de `develop`.
+- `main`, le réseau, la production : rien ne change. **Production : NO-GO.**
