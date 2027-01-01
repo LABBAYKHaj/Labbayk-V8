@@ -50,11 +50,11 @@ Le propriétaire a répondu « Oui » le 1er janvier 2027 à 19 h 17 : **un coup
 
 | Fichier | Contenu | Résultat |
 |---|---|---|
-| `essais/commerce-lot3a.cjs` | Parcours complet, refus par rôle, confidentialité par marqueurs, courses, agence suspendue, prestataire désactivé, registre arrêté, mise à jour du service | 65 contrôles |
+| `essais/commerce-lot3a.cjs` | Parcours complet, refus par rôle, confidentialité par marqueurs, courses, agence suspendue, prestataire désactivé, registre arrêté, mise à jour du service, avancement du pèlerin avant publication des chambres (T5 : S-37b, S-46b) | 67 contrôles |
 | `essais/commerce-lot3a-maj.cjs` | Mise à jour **depuis le module du lot 2** (`backend/ref/Commerce-lot2.wasm`, `d3dde551…`), ventes antérieures conservées | 12 contrôles |
 | `essais/commerce-lot3a-journal.cjs` | Journal plein (A15), sur une copie aux plafonds réduits | 7 contrôles |
 | `essais/commerce-lot3a-attente.cjs` | Registre factice : accord échu pendant l'attente, refus d'un droit, écritures croisées | 10 contrôles |
-| `essais/commerce-lot3a-fautif.cjs` | 55 fautes introduites, chacune doit faire tomber les contrôles attendus | 55 fautes |
+| `essais/commerce-lot3a-fautif.cjs` | 56 fautes introduites, chacune doit faire tomber les contrôles attendus | 56 fautes |
 
 `npm test` les lance tous. Sur GitHub, les trois premiers bancs entrent par `test:sans-fautes-commerce` ; le rejeu des fautes du lot 3a a son propre travail, en deux parts, ajouté au fichier de vérification depuis le retour des vérifications (1er janvier, 19 h 55).
 
