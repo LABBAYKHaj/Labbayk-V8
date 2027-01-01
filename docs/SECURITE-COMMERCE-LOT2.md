@@ -108,3 +108,25 @@ U-2, U-3 et U-5 sont étendus depuis le 1er janvier, 04 h 08 : numéros, version
 3. **En attente d'une décision du propriétaire** (règles visibles ; leurs valeurs seront des réglages) : R1 (nombre de demandes créées par personne et par jour), partie visible de R2 (nombre d'appuis « J'ai payé » et de changements de photo par réservation ; vente refusée ou non quand sa trace est impossible), R3 (part de stockage des preuves par compte), R4 (preuve figée à « Vendu »), R6 (retour de places plafonné : touche à A12). Rien n'est codé pour ces cinq points.
 4. Après ces décisions : correction, chaque correction avec son essai qui échoue sur l'ancien code, puis revue refaite. Un constat moyen non corrigé à la clôture est porté au bilan comme réserve, sur décision du propriétaire.
 5. R9 à R12 : information.
+
+## Six règles du propriétaire codées (1er janvier 2027, 09 h 15, annexe A16), session directe
+
+Les cinq constats qui attendaient une règle visible sont corrigés. Contrat gelé inchangé octet pour octet (`53bc0ef0…`, 46 méthodes) : les compteurs vivent dans des tables internes, aucun type du contrat ne change. Trois réglages nouveaux : `reservations.perDay` (10), `reservation.paymentEdits` (5), `proofBytes.perAccount` (10 Mo).
+
+| Constat | Correction | Contrôles | Fautes |
+|---|---|---|---|
+| R1 | Plafond de demandes créées par personne et par jour ; le rejeu d'une demande déjà créée reste servi ; une création refusée pour une autre raison ne compte pas ; annuler ne rend rien ; le compteur repart le lendemain | L-73 à L-75 ; R1-a à R1-d retournés | 3 |
+| R2, appuis | « J'ai payé » compte une fois ; répétition identique : même réponse, rien d'écrit ; référence différente ou photo différente : 5 changements en tout par réservation ; même fichier redéposé : rien d'écrit | L-60 à L-63b ; R2-a | 4 |
+| R2, vente | « Vendu » vérifie la capacité du journal avant toute modification (une ligne, deux avec hôtels) ; sinon `unavailable`, rien ne change, refus compté. L'annulation passe toujours | J-16 à J-19, J-11 ; R2-b, R2-c | 3 |
+| R3 | Part par personne en plus du plafond total ; un remplacement compte la différence ; la preuve d'une demande annulée reste comptée et peut être retirée par le pèlerin | L-67 à L-69 ; R3-a, R3-b | 3 |
+| R4 | Dépôt seulement sur une demande « Réservé » ; aucun retrait dès que la demande a été vendue, même annulée ensuite ; aucun retrait si une réclamation est ouverte | L-64 à L-66 ; R4 | 4 |
+| R6 | Retour plafonné à `places.max`, jamais de réduction d'un chiffre saisi, signal « places à vérifier » pour la part non rendue | L-70 à L-72 ; R6 | 3 |
+
+**Limites, à dire.**
+
+1. « Deux lignes libres exactement, vente avec hôtels acceptée » n'est pas essayé : dans un même journal, ce cas et celui d'une seule ligne libre s'excluent. Une ligne libre (refus avec hôtels, accord sans hôtel) et zéro ligne libre sont prouvés.
+2. Le contrat rend le même `limit` pour le plafond du jour, celui des demandes ouvertes, celui des changements et celui du stockage : l'écran ne peut pas en déduire la cause sans connaître le geste qui a échoué.
+3. Les compteurs par jour et par réservation ne sont lisibles par aucune méthode du contrat ; leur effet seul est prouvé.
+4. R8 (seuil de 20 000 lectures) et R9 à R12 sont inchangés.
+
+Rejoué sur cette révision : réservation 89, journal 29, ordres imposés 34, revue de sécurité 21 et bilan de mise à jour complet, **76 fautes introduites toutes détectées** (56 + 20).

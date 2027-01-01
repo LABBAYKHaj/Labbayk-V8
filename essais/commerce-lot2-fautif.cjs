@@ -65,6 +65,27 @@ const FAUTES=[
  [W,'hello qui retient et rend une reponse du registre arrivee apres 60 secondes','      if (late(now)) return #err(#registry);   // reponse arrivee 60 secondes ou plus apres le depart : deja echue, ni retenue ni rendue\n','',['W-31','W-33']],
  [W,'hello dont une reponse lente remplace une reconnaissance plus recente','case (?cur) cur.until > k.until; case null false };','case (?cur) false and cur.until > k.until; case null false };',['W-34']],
  [JL,'une methode du service qui rend l auteur d une vente',['#updateOffer : Any}})','  // ----- Vendeur -----\n'],['#updateOffer : Any; #auteurVente : Any}})','  public query func auteurVente(id : Nat) : async ?Principal { actsOf(id).soldBy };\n  // ----- Vendeur -----\n'],['J-13c']],
+ // ----- Six regles du proprietaire, 1er janvier 2027, 09 h 15 (annexe A16) -----
+ [E,'R1 : aucun plafond de demandes creees par jour','if (made >= setting("reservations.perDay")) return #err(#limit);','',['L-73']],
+ [E,'R1 : le compteur du jour ne repart jamais','switch (Map.get(resDays, Nat.compare, acc)) { case (?d) { if (d.0 == day) d.1 else 0 }','switch (Map.get(resDays, Nat.compare, acc)) { case (?d) { d.1 }',['L-75']],
+ [E,'R1 : une creation reussie non comptee','Map.add(resDays, Nat.compare, acc, (day, made + 1)); ','',['L-73']],
+ [E,'R2 : un appui identique sur « J ai paye » ecrit et prend une ligne','if (r.paymentRef == paymentRef) return #ok(r.version);','',['L-60']],
+ [E,'R2 : aucun plafond aux corrections de reference','if (editsOf(r.id) >= setting("reservation.paymentEdits")) return #err(#limit);\n        Map.add(payEdits','Map.add(payEdits',['L-63']],
+ [E,'R2 : le meme fichier redepose ecrit et prend une ligne','switch cur { case (?p) { if (p.mime == mime and p.data == data) return #ok(r.version) }; case null {} };','',['L-62']],
+ [E,'R2 : aucun plafond aux depots de photo','if (editsOf(r.id) >= setting("reservation.paymentEdits")) return #err(#limit);\n    let old','let old',['L-63']],
+ [E,'R4 : une preuve deposee ou remplacee apres « Vendu »','if (r.status != #reserved) return #err(#invalid("status"));\n    if (data.size() > setting("photo.maxBytes"))','if (r.status == #cancelled) return #err(#invalid("status"));\n    if (data.size() > setting("photo.maxBytes"))',['L-64']],
+ [E,'R4 : une preuve retiree apres l annulation d une vente','if (r.soldAt != null or r.claim != null) return #err(#invalid("status"));','if (r.status == #sold or r.claim != null) return #err(#invalid("status"));',['L-65']],
+ [E,'R4 : une preuve retiree apres « Vendu »','if (r.soldAt != null or r.claim != null) return #err(#invalid("status"));','if (r.claim != null) return #err(#invalid("status"));',['L-64']],
+ [E,'R3 : une preuve retiree alors qu une reclamation est ouverte','if (r.soldAt != null or r.claim != null) return #err(#invalid("status"));','if (r.soldAt != null) return #err(#invalid("status"));',['L-66']],
+ [E,'R3 : aucune part de stockage par personne','if (proofOf(r.account) - old + data.size() > setting("proofBytes.perAccount")) return #err(#limit);','',['L-67']],
+ [E,'R3 : un remplacement compte le poids entier au lieu de la difference','if (proofOf(r.account) - old + data.size() > setting("proofBytes.perAccount"))','if (proofOf(r.account) + data.size() > setting("proofBytes.perAccount"))',['L-68']],
+ [E,'R3 : un retrait qui ne libere pas la part du pelerin','proofBytes -= p.data.size(); Map.add(proofByAccount, Nat.compare, r.account, proofOf(r.account) - p.data.size());','proofBytes -= p.data.size();',['L-69']],
+ [E,'R6 : le retour de places depasse le maximum','places = if (l.places >= cap) l.places else (if (l.places + n > cap) cap else l.places + n);','places = l.places + n;',['L-70']],
+ [E,'R6 : le retour reduit un chiffre saisi au-dessus du maximum','places = if (l.places >= cap) l.places else (if (l.places + n > cap) cap else l.places + n);','places = if (l.places + n > cap) cap else l.places + n;',['L-71']],
+ [E,'R6 : aucun signal « places a verifier » pour la part non rendue','if (Array.any(o.lines, func(l : Line) : Bool { l.cited and l.places + n > cap and Array.any(back, func(h : HotelId) : Bool { h == l.hotel }) })) { check := ?Time.now() };','',['L-70']],
+ [JL,'R2 : « Vendu » accepte sans trace possible','if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS) { unlogged += 1; return #err(#unavailable) };','',['J-16','J-18']],
+ [JL,'R2 : « Vendu » avec hotels ne reserve qu une ligne (trace partielle)','if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS)','if (ordinaryEvents + 1 > MAX_EVENTS)',['J-16']],
+ [JL,'R2 : un refus de vente faute de trace non compte pour l alerte','if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS) { unlogged += 1; return #err(#unavailable) };','if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS) { return #err(#unavailable) };',['J-16']],
 ];
 // Chaque ouvrier compile une copie fautive puis rejoue aussitot sa suite, avec son propre serveur PocketIC et ses propres dossiers
 // temporaires : plusieurs fautes avancent en meme temps (autant que de processeurs, 4 au plus). Aucun cas n'est retire ; les

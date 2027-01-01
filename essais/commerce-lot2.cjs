@@ -213,6 +213,70 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    const [cr,rr]=await mesure(i=>inconnu.reserve('x'+i,d)),[cl,rl]=await mesure(()=>inconnu.myReservations(0n,10n));
    console.log('MESURE cle sans compte : reserve refuse '+Math.round(cr/1e6)+' millions de cycles par appel, myReservations refuse '+Math.round(cl/1e6)+' millions');
    test('L-54','Une cle sans compte : reserve est refuse (forbidden) sans tirage au hasard — son cout reste voisin de celui d une lecture refusee (moins de 1,2 fois)',[rr,rl,cr<1.2*cl].join(' | '),'forbidden,forbidden,forbidden,forbidden,forbidden | forbidden,forbidden,forbidden,forbidden,forbidden | true')}
+  // ===== Six regles du proprietaire, 1er janvier 2027, 09 h 15 (annexe A16) : R1, R2, R3, R4, R6 de la revue de securite =====
+  {const regler=async(cle,valeur)=>{const x=(await C(admin).settings()).find(y=>y.key===cle);return C(admin).setSetting(cle,x.version,valeur)};
+   const D=async(n=1)=>{OV=await ov();return dem(n)};const img=(n,c)=>(b=>{b.set([0xFF,0xD8,0xFF]);return b})(new Uint8Array(n).fill(c));
+   const ev=async()=>ok(await C(admin).status()).events;const R_=async(k,id)=>{const r=await res(k,id);return st(r)+':v'+r.version+':'+(r.paymentRef[0]||'-')+':'+(r.hasProof?'preuve':'sans')};
+   ok(await C(salesA.key).setPlaces(o1,hM,await lv(hM),50n));ok(await C(salesA.key).setPlaces(o1,hD,await lv(hD),50n));
+   const poids=x=>'ok' in x?x.ok.data.length:code(x);
+   const q1=await person(230),q2=await person(232),q3=await person(234);
+   // ----- R2 : « J'ai paye » compte une fois ; corrections de reference et depots de photo : 5 par reservation -----
+   const a=ok(await C(q1.key).reserve('n1',await D()));const d0=J(await C(q1.key).declarePaid(a,1n,['REF-A']));const t0=(await res(q1.key,a)).declaredPaidAt[0],e0=await ev();
+   test('L-60','« J ai paye » : premier appui enregistre ; le meme appui repete rend la meme reponse sans rien ecrire ni prendre de ligne ; avec l ancienne version il est perime',
+    [d0,J(await C(q1.key).declarePaid(a,2n,['REF-A'])),code(await C(q1.key).declarePaid(a,1n,['REF-A'])),await ev()-e0,await R_(q1.key,a)].join(' | '),J({ok:2n})+' | '+J({ok:2n})+' | stale | 0 | reserved:v2:REF-A:sans');
+   await settle(3_000);
+   test('L-61','Reference corrigee : enregistree (1 correction), la date de la premiere declaration est gardee',[J(await C(q1.key).declarePaid(a,2n,['REF-B'])),await R_(q1.key,a),(await res(q1.key,a)).declaredPaidAt[0]===t0].join(' | '),J({ok:3n})+' | reserved:v3:REF-B:sans | true');
+   const e1=await ev();
+   test('L-62','Photo : depot (2), le MEME fichier redepose ne change rien et ne prend aucune ligne, un autre fichier la remplace (3)',
+    [J(await C(q1.key).setProof(a,3n,'image/jpeg',img(1200,5))),J(await C(q1.key).setProof(a,4n,'image/jpeg',img(1200,5))),await ev()-e1,J(await C(q1.key).setProof(a,4n,'image/jpeg',img(1300,6)))].join(' | '),J({ok:4n})+' | '+J({ok:4n})+' | 1 | '+J({ok:5n}));
+   ok(await C(q1.key).declarePaid(a,5n,['REF-C']));ok(await C(q1.key).declarePaid(a,6n,['REF-D']));const e2=await ev();
+   test('L-63','Cinq changements faits : le sixieme (reference ou photo) est refuse (limit), rien n est ecrit ; la repetition identique reste servie',
+    [code(await C(q1.key).declarePaid(a,7n,['REF-E'])),code(await C(q1.key).setProof(a,7n,'image/jpeg',img(1400,7))),J(await C(q1.key).declarePaid(a,7n,['REF-D'])),await ev()-e2,await R_(q1.key,a)].join(' | '),'limit | limit | '+J({ok:7n})+' | 0 | reserved:v7:REF-D:preuve');
+   test('L-63b','Le plafond est par reservation : une autre demande du meme pelerin garde ses 5 changements ; le retrait de la photo reste possible au plafond',
+    [(x=>x)(await (async()=>{const b=ok(await C(q1.key).reserve('n1b',await D()));const r=code(await C(q1.key).setProof(b,1n,'image/jpeg',img(1200,5)));ok(await C(q1.key).cancelReservation(b,2n,'Essai'));return r})()),J(await C(q1.key).removeProof(a,7n)),await R_(q1.key,a)].join(' | '),'ok | '+J({ok:8n})+' | reserved:v8:REF-D:sans');
+   // ----- R4 : la preuve est figee a « Vendu » -----
+   const b=ok(await C(q1.key).reserve('n2',await D()));ok(await C(q1.key).setProof(b,1n,'image/jpeg',img(1200,5)));ok(await C(salesA.key).markSold(b,2n,0n));
+   const c=ok(await C(q1.key).reserve('n3',await D()));ok(await C(salesA.key).markSold(c,1n,0n));
+   test('L-64','Apres « Vendu » : ni remplacement, ni retrait, ni nouvelle reference ; une vente sans photo n en recoit plus ; le vendeur retrouve la piece sur laquelle il a vendu',
+    [code(await C(q1.key).setProof(b,3n,'image/jpeg',img(1300,6))),code(await C(q1.key).removeProof(b,3n)),code(await C(q1.key).declarePaid(b,3n,['REF-X'])),code(await C(q1.key).setProof(c,2n,'image/jpeg',img(1200,5))),poids(await C(salesA.key).proof(b))].join(','),'invalid,invalid,invalid,invalid,1200');
+   ok(await C(q1.key).cancelReservation(b,(await res(q1.key,b)).version,'Essai'));
+   test('L-65','La vente est annulee ensuite : la preuve reste figee (elle sert en cas de reclamation)',[code(await C(q1.key).removeProof(b,4n)),code(await C(q1.key).setProof(b,4n,'image/jpeg',img(1300,6))),poids(await C(q1.key).proof(b))].join(','),'invalid,invalid,1200');
+   const d=ok(await C(q1.key).reserve('n4',await D()));ok(await C(q1.key).setProof(d,1n,'image/jpeg',img(1200,5)));ok(await C(q1.key).cancelReservation(d,2n,'Essai'));
+   const e=ok(await C(q1.key).reserve('n5',await D()));ok(await C(q1.key).setProof(e,1n,'image/jpeg',img(1200,5)));ok(await C(q1.key).openClaim(e,2n,'Reclamation fictive'));ok(await C(q1.key).cancelReservation(e,3n,'Essai'));
+   test('L-66','Simple demande annulee, jamais vendue : plus de depot, mais le pelerin peut retirer sa preuve (une fois) ; avec une reclamation ouverte, la piece ne se retire pas',
+    [code(await C(q1.key).setProof(d,3n,'image/jpeg',img(1300,6))),code(await C(q1.key).removeProof(d,3n)),code(await C(q1.key).removeProof(d,4n)),code(await C(q1.key).removeProof(e,4n))].join(','),'invalid,ok,notFound,invalid');
+   // ----- R3 : part de stockage des preuves par personne -----
+   ok(await regler('proofBytes.perAccount',100_000n));
+   const f=ok(await C(q2.key).reserve('s1',await D())),g=ok(await C(q2.key).reserve('s2',await D())),h=ok(await C(q1.key).reserve('s3',await D()));
+   test('L-67','Part par personne (ici 100 Ko) : 60 Ko acceptes, 60 Ko de plus refuses (limit) ; un AUTRE pelerin depose ses 60 Ko sans gene',
+    [code(await C(q2.key).setProof(f,1n,'image/jpeg',img(60_000,1))),code(await C(q2.key).setProof(g,1n,'image/jpeg',img(60_000,2))),code(await C(q1.key).setProof(h,1n,'image/jpeg',img(60_000,3)))].join(','),'ok,limit,ok');
+   test('L-68','Un remplacement compte la difference de taille : 90 Ko a la place de 60 acceptes, 101 Ko refuses',[code(await C(q2.key).setProof(f,2n,'image/jpeg',img(90_000,4))),code(await C(q2.key).setProof(f,3n,'image/jpeg',img(101_000,5)))].join(','),'ok,limit');
+   ok(await C(q2.key).cancelReservation(f,3n,'Essai'));
+   test('L-69','La preuve d une demande annulee reste comptee ; retiree par le pelerin, elle libere sa part',[code(await C(q2.key).setProof(g,1n,'image/jpeg',img(60_000,2))),code(await C(q2.key).removeProof(f,4n)),code(await C(q2.key).setProof(g,1n,'image/jpeg',img(60_000,2)))].join(','),'limit,ok,ok');
+   ok(await regler('proofBytes.perAccount',10_000_000n));
+   // ----- R6 : le retour de places ne depasse jamais places.max et ne reduit jamais un chiffre saisi -----
+   const max0=(await C(admin).settings()).find(y=>y.key==='places.max').value;
+   const k1=ok(await C(q1.key).reserve('m1',await D()));ok(await C(salesA.key).markSold(k1,1n,0n));ok(await regler('places.max',60n));
+   ok(await C(salesA.key).setPlaces(o1,hM,await lv(hM),60n));const pm=await pl();
+   ok(await C(q1.key).cancelReservation(k1,2n,'Essai'));const X1=await res(q1.key,k1);
+   test('L-70','Vente de 1, La Mecque reglee au maximum (60) par le vendeur, vente annulee : La Mecque reste a 60, Medine recoit sa place ; signal « places a verifier »',[pm,await pl(),X1.placesCheckAt.length].join(' | '),`${hM}:60 ${hD}:48 | ${hM}:60 ${hD}:49 | 1`);
+   const k2=ok(await C(q1.key).reserve('m2',await D()));ok(await C(salesA.key).markSold(k2,1n,0n));ok(await C(salesA.key).setPlaces(o1,hM,await lv(hM),60n));ok(await regler('places.max',55n));
+   ok(await C(q1.key).cancelReservation(k2,2n,'Essai'));
+   test('L-71','Le maximum a baisse a 55 alors que la ligne vaut 60 : le retour ne REDUIT pas le chiffre saisi ; l autre hotel recoit sa place ; annulation rejouee refusee, rien ne bouge',
+    [await pl(),(await res(q1.key,k2)).placesCheckAt.length,code(await C(q1.key).cancelReservation(k2,3n,'encore')),await pl()].join(' | '),`${hM}:60 ${hD}:49 | 1 | invalid | ${hM}:60 ${hD}:49`);
+   ok(await regler('places.max',max0));
+   const k3=ok(await C(q1.key).reserve('m3',await D()));ok(await C(salesA.key).markSold(k3,1n,0n));ok(await C(q1.key).cancelReservation(k3,2n,'Essai'));
+   test('L-72','Temoin, maximum remis a sa valeur : sous le maximum, la place revient exactement et aucun signal n est pose',[await pl(),(await res(q1.key,k3)).placesCheckAt.length].join(' | '),`${hM}:60 ${hD}:49 | 0`);
+   // ----- R1 : demandes creees par personne et par jour -----
+   ok(await regler('reservations.perDay',3n));const x1=await C(q3.key).reserve('j1',await D());
+   const r1_=[code(x1),code(await C(q3.key).reserve('jbad',{...(await D()),option:99n})),code(await C(q3.key).reserve('j2',await D())),code(await C(q3.key).reserve('j3',await D())),code(await C(q3.key).reserve('j4',await D()))];
+   test('L-73','Trois demandes creees par jour (reglage) : une demande refusee pour une autre raison ne compte pas ; la quatrieme creation est refusee (limit)',r1_.join(','),'ok,invalid,ok,ok,limit');
+   ok(await C(q3.key).cancelReservation(ok(x1),1n,'Essai'));
+   test('L-74','Au plafond : le rejeu d une demande deja creee rend encore son numero ; annuler ne rend pas de creation ; un autre pelerin n est pas gene',
+    [J(await C(q3.key).reserve('j1',await D()))===J(x1),code(await C(q3.key).reserve('j5',await D())),code(await C(q2.key).reserve('j6',await D()))].join(','),'true,limit,ok');
+   await settle(86_400_000);
+   test('L-75','Le lendemain le compteur repart : la creation aboutit',code(await C(q3.key).reserve('j7',await D())),'ok');
+   ok(await regler('reservations.perDay',10n))}
   // ----- Cle retiree du compte, registre arrete, mise a jour -----
   ok(await R(pq.key).issueDeviceCode().then(async c=>{ok(await R(P(101+100)).redeem(ok(c).code));return R(P(201)).removeKey(pq.key)}));
   test('L-40','Appareil retire du compte au registre : il ne lit plus les reservations ; le nouvel appareil les retrouve',[code(await C(pq.key).myReservations(0n,10n)),ok(await C(P(201)).myReservations(0n,10n)).total].join(','),'forbidden,5');

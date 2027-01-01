@@ -14,8 +14,8 @@ const fsJ=require('node:fs'),osJ=require('node:os'),cpJ=require('node:child_proc
 const srcJ=fsJ.readFileSync(process.argv.find(x=>x.startsWith('--src='))?.slice(6)||path.join(B,'Commerce/src/Commerce.mo'),'utf8');const SUBJ=[['transient let MAX_EVENTS : Nat = 20_000;','transient let MAX_EVENTS : Nat = 150;'],['transient let MAX_SENSITIVE : Nat = 5_000;','transient let MAX_SENSITIVE : Nat = 6;'],['transient let MAX_READS : Nat = 20_000;','transient let MAX_READS : Nat = 5;'],
  // Lecteur d'ESSAI, ajoute a la copie compilee ici seulement : il rend l'auteur de la vente et de l'annulation, que le contrat ne rend jamais.
  // Le service du depot n'a pas cette methode ; la copie ne differe de lui que par ces remplacements.
- ['msg : {#reserve : Any;','msg : {#essaiActes : Any; #reserve : Any;'],
- ['  // ----- Verification publique d\'un numero : rien de personnel -----','  public query func essaiActes(id : Nat) : async ?Acts { Map.get(acts, Nat.compare, id) };\n  // ----- Verification publique d\'un numero : rien de personnel -----']];
+ ['msg : {#reserve : Any;','msg : {#essaiActes : Any; #essaiOrdinaire : Any; #reserve : Any;'],
+ ['  // ----- Verification publique d\'un numero : rien de personnel -----','  public query func essaiActes(id : Nat) : async ?Acts { Map.get(acts, Nat.compare, id) };\n  public query func essaiOrdinaire() : async Nat { ordinaryEvents };\n  // ----- Verification publique d\'un numero : rien de personnel -----']];
 for(const [x] of SUBJ)if(srcJ.split(x).length!==2)throw new Error('constante du journal introuvable : '+x);
 const tmpJ=fsJ.mkdtempSync(path.join(osJ.tmpdir(),'commerce-journal-'));fsJ.writeFileSync(path.join(tmpJ,'Commerce.mo'),SUBJ.reduce((v,[x,y])=>v.replace(x,y),srcJ));
 cpJ.execFileSync(process.execPath,[path.join(B,'build.cjs'),'Commerce',path.join(tmpJ,'Commerce.mo'),tmpJ],{encoding:'utf8'});
@@ -38,7 +38,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const filtre=a=>new Proxy(a,{get:(t,m)=>typeof t[m]!=='function'||m==='setPrincipal'?t[m]:async(...x)=>{try{return await t[m](...x)}catch(e){if(String(e&&e.message).includes('canister_inspect_message'))return {err:{filtre:null}};throw e}}});
   const C=p=>{const a=pic.createActor({canisterId:com,idlFactory:comIdl});a.setPrincipal(p);return filtre(a)};
   const anonyme=filtre(pic.createActor({canisterId:com,idlFactory:comIdl}));
-  const lecteur=pic.createActor({canisterId:com,idlFactory:({IDL})=>IDL.Service({essaiActes:IDL.Func([IDL.Nat],[IDL.Opt(IDL.Record({soldBy:IDL.Opt(IDL.Principal),cancelledBy:IDL.Opt(IDL.Principal)}))],['query'])})});
+  const lecteur=pic.createActor({canisterId:com,idlFactory:({IDL})=>IDL.Service({essaiOrdinaire:IDL.Func([],[IDL.Nat],['query']),essaiActes:IDL.Func([IDL.Nat],[IDL.Opt(IDL.Record({soldBy:IDL.Opt(IDL.Principal),cancelledBy:IDL.Opt(IDL.Principal)}))],['query'])})});
   const actes=id=>lecteur.essaiActes(id);
   const cle=(a,champ)=>a.length&&a[0][champ].length?a[0][champ][0].toText():'aucune';   // cle gardee, en texte, ou « aucune »
   // Le temps n'avance que sur ordre. settle : avance, puis laisse la minuterie de Commerce relire le registre.
@@ -97,7 +97,22 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const r3=ok(await C(p3.key).reserve('k3',dem(1)));ok(await C(p3.key).openClaim(r3,1n,'Reclamation fictive sans piece'));
   {const e0=await ev(),u0=await omis();const r=[];for(let i=0;i<8;i++)r.push(code(await C(admin).proof(r3)));
    test('J-15','Preuve absente : huit demandes du proprietaire, toutes « introuvable », aucune ligne prise (le budget des lectures de cette copie n en a que 5), aucun refus compte',[[...new Set(r)].join('+'),await ev()-e0,await omis()-u0].join(','),'notFound,0,0')}
+  // ----- Decision du proprietaire du 1er janvier, 09 h 15 (R2) : « Vendu » exige sa trace ; sinon refus, rien ne change. -----
+  // Demandes creees tant que le journal a de la place : r0 est vendue tout de suite (son auteur servira a J-11b), rA (avec hotels) et rV, rV2 (visa, sans hotel) attendent.
+  const r0=ok(await C(p2.key).reserve('k0',dem(1)));ok(await C(salesA.key).markSold(r0,1n,0n));
+  const demV=async()=>({offer:visa,option:1n,offerVersion:await ov(visa),beds:[],travelers:trav(1),couples:0,contact:'+236 70 00 00 09',note:''});
+  const rA=ok(await C(p2.key).reserve('kA',dem(1))),rV=ok(await C(p3.key).reserve('kV',await demV())),rV2=ok(await C(p3.key).reserve('kV2',await demV()));
   let v=(await mine(chiefA.key,sA,o1)).places.find(l=>l.hotel===hM).version,n=0;
+  while(await lecteur.essaiOrdinaire()<149n&&n<400){ok(await C(salesA.key).setPlaces(o1,hM,v,9n));v++;n++}   // 9 : le chiffre laisse par la vente de r0
+  {const e0=await ev(),u0=await omis(),p0=await pl();const h=code(await C(salesA.key).markSold(rA,1n,0n));const X=await res(p2.key,rA);
+   test('J-16','UNE ligne libre au journal ordinaire : « Vendu » avec hotels (il faut deux lignes) est REFUSE ; demande, places, version, auteur inchanges ; aucune ligne partielle ; un refus compte',
+    [await lecteur.essaiOrdinaire(),h,st(X)+':v'+X.version,await pl()===p0,await ev()-e0,await omis()-u0,(await actes(rA)).length].join(','),'149,unavailable,reserved:v1,true,0,1,0');
+   const e1=await ev();const w=code(await C(salesA.key).markSold(rV,1n,0n));
+   test('J-17','Une ligne libre : « Vendu » sans hotel (une seule ligne) aboutit et prend la derniere place',[w,await ev()-e1,await lecteur.essaiOrdinaire(),st(await res(p3.key,rV))].join(','),'ok,1,150,sold');
+   const e2=await ev(),u2=await omis();const w2=code(await C(salesA.key).markSold(rV2,1n,0n)),h2=code(await C(salesA.key).markSold(rA,1n,0n));
+   test('J-18','ZERO ligne libre : « Vendu » refuse avec et sans hotel ; rien n est ecrit ; deux refus comptes',[w2,h2,st(await res(p3.key,rV2)),st(await res(p2.key,rA)),await pl()===p0,await ev()-e2,await omis()-u2].join(','),'unavailable,unavailable,reserved,reserved,true,0,2');
+   const a=code(await C(p3.key).cancelReservation(rV2,1n,'Essai'));
+   test('J-19','L annulation, elle, passe toujours journal plein (retrait) ; l omission est comptee',[a,st(await res(p3.key,rV2)),await ev()-e2,await omis()-u2].join(','),'ok,cancelled,0,3')}
   while(ok(await C(admin).status()).unlogged===0n&&n<400){ok(await C(salesA.key).setPlaces(o1,hM,v,10n));v++;n++}
   const sOrd=ok(await C(admin).status());
   test('J-2','Le quota ordinaire est plein : des evenements ordinaires ne sont plus consignes, et le proprietaire le voit',[n<400,sOrd.unlogged>0n].join(','),'true,true');
@@ -105,22 +120,22 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    test('J-2b','Budgets separes : quota ordinaire plein, la lecture du proprietaire est encore servie ET tracee (budget des lectures)',[code(L),await ev()-sOrd.events].join(','),'ok,1')}
   // ----- Constat R2, partie interne : l'auteur de la vente et de l'annulation est garde avec la reservation, meme journal ordinaire plein -----
   {const r2=ok(await C(p2.key).reserve('k2',dem(1))),e0=await ev();
-   const vente=code(await C(salesA.key).markSold(r2,1n,0n));const a1=await actes(r2);
-   test('J-11','Journal ordinaire plein : la vente aboutit sans ligne au journal, mais la cle du vendeur qui a vendu est gardee avec la reservation',[vente,await ev()-e0,cle(a1,'soldBy')===salesA.key.toText(),cle(a1,'cancelledBy')].join(','),'ok,0,true,aucune');
-   const annul=code(await C(chiefA.key).cancelReservation(r2,2n,'Essai'));const a2=await actes(r2);
+   const vente=code(await C(salesA.key).markSold(r2,1n,0n));const a1=await actes(r0);
+   test('J-11','Journal ordinaire plein : une nouvelle vente est refusee ; pour la vente faite avant (r0), la cle du vendeur qui a vendu est gardee avec la reservation',[vente,await ev()-e0,(await actes(r2)).length,cle(a1,'soldBy')===salesA.key.toText(),cle(a1,'cancelledBy')].join(','),'unavailable,0,0,true,aucune');
+   const annul=code(await C(chiefA.key).cancelReservation(r0,2n,'Essai'));const a2=await actes(r0);
    test('J-12','L annulation par un autre membre de l agence : sa cle est gardee, celle de la vente n est pas effacee',[annul,await ev()-e0,cle(a2,'soldBy')===salesA.key.toText(),cle(a2,'cancelledBy')===chiefA.key.toText()].join(','),'ok,0,true,true');
    const r4=ok(await C(p2.key).reserve('k4',dem(1)));ok(await C(p2.key).cancelReservation(r4,1n,'Essai'));const a4=await actes(r4);
    test('J-12b','Annulation d une simple demande par le pelerin : sa cle est gardee, aucune vente n est notee',[cle(a4,'soldBy'),cle(a4,'cancelledBy')===p2.key.toText()].join(','),'aucune,true');
    await pic.upgradeCanister({canisterId:com,sender:owner,wasm:comW,arg:IDL.encode([IDL.Principal],[reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});await settle(21_000);
-   const a3=await actes(r2);
+   const a3=await actes(r0);
    test('J-13','Ces deux cles sont conservees apres une mise a jour du service',[cle(a3,'soldBy')===salesA.key.toText(),cle(a3,'cancelledBy')===chiefA.key.toText()].join(','),'true,true');
-   test('J-13b','Aucune methode du contrat ne rend ces cles : la reservation lue par le pelerin et par le vendeur ne les contient pas',[J(ok(await C(p2.key).myReservation(r2))).includes(salesA.key.toText()),J(ok(await C(salesA.key).sellerReservations(sA,{status:[],offer:[]},0n,50n))).includes(chiefA.key.toText())].join(','),'false,false');
+   test('J-13b','Aucune methode du contrat ne rend ces cles : la reservation lue par le pelerin et par le vendeur ne les contient pas',[J(ok(await C(p2.key).myReservation(r0))).includes(salesA.key.toText()),J(ok(await C(salesA.key).sellerReservations(sA,{status:[],offer:[]},0n,50n))).includes(chiefA.key.toText())].join(','),'false,false');
    // Independamment du decodeur : le Candid GENERE par le compilateur pour la copie d'essai ne differe du contrat gele que par le lecteur d'essai.
    // Le service du depot (la copie sans ces remplacements) n'expose donc ni le lecteur ni les champs internes.
    const lignes=f=>fsJ.readFileSync(f,'utf8').split('\n').map(x=>x.trim()).filter(Boolean);
    const gele=lignes(path.join(B,'../contrat/Commerce-lot2.did')),reste=gele.slice();
    const enPlus=lignes(path.join(tmpJ,'Commerce.did')).filter(l=>{const i=reste.indexOf(l);if(i<0)return true;reste.splice(i,1);return false}).sort();
-   test('J-13c','Candid genere de la copie d essai : en plus du contrat gele, seulement le lecteur d essai et son type ; rien en moins ; le contrat gele ne nomme ni le lecteur ni les champs internes',[enPlus.join(' '),reste.length,/\b(essaiActes|soldBy|cancelledBy|Acts)\b/.test(gele.join('\n'))].join(' | '),'cancelledBy: opt principal; essaiActes: (id: nat) -> (opt Acts) query; record { soldBy: opt principal; type Acts = }; | 0 | false')}
+   test('J-13c','Candid genere de la copie d essai : en plus du contrat gele, seulement le lecteur d essai et son type ; rien en moins ; le contrat gele ne nomme ni le lecteur ni les champs internes',[enPlus.join(' '),reste.length,/\b(essaiActes|essaiOrdinaire|soldBy|cancelledBy|Acts)\b/.test(gele.join('\n'))].join(' | '),'cancelledBy: opt principal; essaiActes: (id: nat) -> (opt Acts) query; essaiOrdinaire: () -> (nat) query; record { soldBy: opt principal; type Acts = }; | 0 | false')}
   // Le budget des lectures (5 dans cette copie) : 3 lectures en J-1 et J-1b, 1 en J-2b, encore 1 pour le remplir.
   test('J-2c','La derniere place du budget des lectures est prise par une lecture tracee',code(await C(admin).claimReservation(r1)),'ok');
   const s1=ok(await C(admin).status());

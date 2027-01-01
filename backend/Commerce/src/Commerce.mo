@@ -230,6 +230,9 @@ persistent actor class Commerce(registry : Principal) {
     ("photoBytes.total", 1_000_000, 20_000_000_000, 500_000_000),
     ("travelers.max", 1, 50, 10),                                     // lot 2 : voyageurs par reservation
     ("reservations.openPerAccount", 1, 100, 5),                        // lot 2 : demandes « Reserve » ouvertes par personne
+    ("reservations.perDay", 1, 100, 10),                                // lot 2, R1 : demandes creees par personne et par jour
+    ("reservation.paymentEdits", 1, 20, 5),                            // lot 2, R2 : corrections de reference et depots de photo par reservation
+    ("proofBytes.perAccount", 100_000, 1_000_000_000, 10_000_000),      // lot 2, R3 : poids des preuves par personne
     ("proofBytes.total", 1_000_000, 20_000_000_000, 500_000_000),      // lot 2 : poids total des preuves de paiement
      // poids total des photos du service        // plus grand nombre de places accepte pour un hotel d'une offre
   ];
@@ -755,6 +758,12 @@ persistent actor class Commerce(registry : Principal) {
   // est plein. Les dates sont dans la reservation (soldAt, cancelledAt). Aucune methode du contrat ne rend ces cles.
   type Acts = {soldBy : ?Principal; cancelledBy : ?Principal};
   let acts = Map.empty<Nat, Acts>();
+  // Decisions du proprietaire du 1er janvier 2027, 09 h 15 (six regles du lot 2, annexe A16). Tables a part : aucun type du contrat ne change.
+  let resDays = Map.empty<Nat, (Int, Nat)>();      // R1, par compte : (jour, demandes creees ce jour-la)
+  let payEdits = Map.empty<Nat, Nat>();            // R2, par reservation : corrections de reference + depots de photo
+  let proofByAccount = Map.empty<Nat, Nat>();      // R3, par compte : poids de ses preuves gardees
+  func editsOf(id : Nat) : Nat { switch (Map.get(payEdits, Nat.compare, id)) { case (?n) n; case null 0 } };
+  func proofOf(acc : Nat) : Nat { switch (Map.get(proofByAccount, Nat.compare, acc)) { case (?n) n; case null 0 } };
   func actsOf(id : Nat) : Acts { switch (Map.get(acts, Nat.compare, id)) { case (?a) a; case null ({soldBy = null; cancelledBy = null}) } };
   func reservationsWhere(pred : Reservation -> Bool) : [Reservation] { Array.filter(Iter.toArray(Map.values(reservations)), pred) };
   func putRes(r : Reservation, who : Principal, what : Text) : Version { Map.add(reservations, Nat.compare, r.id, r); changeSeq += 1; log(who, what, r.id); r.version };
@@ -765,6 +774,11 @@ persistent actor class Commerce(registry : Principal) {
   func shift(o : OfferRow, hs : [HotelId], n : Nat, add : Bool) : OfferRow {
     {o with lines = Array.map<Line, Line>(o.lines, func(l : Line) : Line {
       if (l.cited and Array.any(hs, func(h : HotelId) : Bool { h == l.hotel })) ({l with places = if (add) l.places + n else (if (l.places >= n) (l.places - n : Nat) else 0); version = l.version + 1; updatedAt = Time.now()}) else l })} };
+
+  // Retour de places plafonne (R6) : jusqu'a cap, jamais au-dela ; une ligne deja au-dessus de cap (le reglage a baisse) n'est pas reduite.
+  func giveBack(o : OfferRow, hs : [HotelId], n : Nat, cap : Nat) : OfferRow {
+    {o with lines = Array.map<Line, Line>(o.lines, func(l : Line) : Line {
+      if (l.cited and Array.any(hs, func(h : HotelId) : Bool { h == l.hotel })) ({l with places = if (l.places >= cap) l.places else (if (l.places + n > cap) cap else l.places + n); version = l.version + 1; updatedAt = Time.now()}) else l })} };
 
   // ----- Pelerin -----
   public shared ({caller}) func reserve(key : Text, input : ReserveInput) : async BookingResult<ReservationId> {
@@ -790,6 +804,9 @@ persistent actor class Commerce(registry : Principal) {
     let ?price = Array.find(opt.prices, func(p : RoomPrice) : Bool { p.beds == input.beds }) else return #err(#invalid("beds"));
     if (not enough(o, opt.hotels, n)) return #err(#full);
     if (reservationsWhere(func(r : Reservation) : Bool { r.account == acc and r.status == #reserved }).size() >= setting("reservations.openPerAccount")) return #err(#limit);
+    // R1 : nombre de demandes CREEES par personne et par jour (reglage). Seules les creations reussies comptent ; un rejeu a deja ete servi plus haut.
+    let day : Int = Time.now() / DAY_NS; let made : Nat = switch (Map.get(resDays, Nat.compare, acc)) { case (?d) { if (d.0 == day) d.1 else 0 }; case null 0 };
+    if (made >= setting("reservations.perDay")) return #err(#limit);
     if (Map.get(codeIndex, Text.compare, code) != null) return #err(#unavailable);
     let hotelNames = Array.map<HotelId, Text>(opt.hotels, func(h : HotelId) : Text { switch (Map.get(hotels, Nat.compare, h)) { case (?x) x.name; case null "" } });
     let now = Time.now(); let id = nextReservation; nextReservation += 1;
@@ -798,7 +815,7 @@ persistent actor class Commerce(registry : Principal) {
       snapshot = {sellerName; offerTitle = o.title; kind = o.kind; rubric = o.rubric; tier = o.tier; optionLabel = opt.optionLabel; hotelNames; departure = o.departure; return_ = o.return_;
         unitPriceXaf = price.priceXaf; totalXaf = price.priceXaf * n; depositXaf = o.depositXaf; depositTotalXaf = (switch (o.depositXaf) { case (?d) ?(d * n); case null null }); paymentInfo = sellerRow(o.seller).paymentInfo};
       declaredPaidAt = null; paymentRef = null; hasProof = false; soldAt = null; paidXaf = null; cancelledAt = null; cancelledBySeller = null; cancelReason = null; placeAlertAt = null; placesCheckAt = null; claim = null; createdAt = now; updatedAt = now};
-    Map.add(codeIndex, Text.compare, code, id); Map.add(keys, Text.compare, kk, {content; id}); ignore putRes(r, caller, "reservation.created"); #ok(id) };
+    Map.add(codeIndex, Text.compare, code, id); Map.add(keys, Text.compare, kk, {content; id}); Map.add(resDays, Nat.compare, acc, (day, made + 1)); ignore putRes(r, caller, "reservation.created"); #ok(id) };
   // Le pelerin retrouve SA reservation : compte lu au registre, puis relecture de la ligne apres l'attente.
   func mine(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : BookingError} {
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
@@ -807,21 +824,39 @@ persistent actor class Commerce(registry : Principal) {
     switch paymentRef { case (?t) { if (not okText(t, 80)) return #err(#invalid("paymentRef")) }; case null {} };
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
     if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
-    #ok(putRes({r with declaredPaidAt = ?Time.now(); paymentRef; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.declaredPaid")) };
+    // R2 : « J'ai paye » compte UNE fois. Repetition identique : meme reponse, rien d'ecrit, aucune ligne de journal.
+    // Reference differente : c'est une correction, comptee avec les depots de photo (reglage) ; la date de la premiere declaration est gardee.
+    switch (r.declaredPaidAt) {
+      case null { #ok(putRes({r with declaredPaidAt = ?Time.now(); paymentRef; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.declaredPaid")) };
+      case (?_) { if (r.paymentRef == paymentRef) return #ok(r.version);
+        if (editsOf(r.id) >= setting("reservation.paymentEdits")) return #err(#limit);
+        Map.add(payEdits, Nat.compare, r.id, editsOf(r.id) + 1);
+        #ok(putRes({r with paymentRef; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.paymentRefChanged")) } } };
   public shared ({caller}) func setProof(reservation : ReservationId, expected : Version, mime : Text, data : Blob) : async BookingResult<Version> {
     if (mime != "image/jpeg" and mime != "image/png" and mime != "image/webp") return #err(#invalid("mime"));
     if (data.size() == 0 or data.size() > setting("photo.maxBytes")) return #err(#invalid("size")); if (looksLike(mime, data) == false) return #err(#invalid("mime"));
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
-    if (r.version != expected) return #err(#stale); if (r.status == #cancelled) return #err(#invalid("status"));
+    // R4 : la preuve est figee a « Vendu » : depot seulement sur une demande « Reserve ».
+    if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
     if (data.size() > setting("photo.maxBytes")) return #err(#invalid("size"));
-    let old : Nat = switch (Map.get(proofs, Nat.compare, r.id)) { case (?p) p.data.size(); case null 0 };
+    let cur = Map.get(proofs, Nat.compare, r.id);
+    // R2 : le meme fichier redepose ne change rien et ne coute rien ; un depot effectif est compte avec les corrections de reference.
+    switch cur { case (?p) { if (p.mime == mime and p.data == data) return #ok(r.version) }; case null {} };
+    if (editsOf(r.id) >= setting("reservation.paymentEdits")) return #err(#limit);
+    let old : Nat = switch cur { case (?p) p.data.size(); case null 0 };
+    // R3 : part par personne, en plus du plafond total.
+    if (proofOf(r.account) - old + data.size() > setting("proofBytes.perAccount")) return #err(#limit);
     if (proofBytes - old + data.size() > setting("proofBytes.total")) return #err(#limit);
     Map.add(proofs, Nat.compare, r.id, {mime; data}); proofBytes := proofBytes - old + data.size();
+    Map.add(proofByAccount, Nat.compare, r.account, proofOf(r.account) - old + data.size()); Map.add(payEdits, Nat.compare, r.id, editsOf(r.id) + 1);
     #ok(putRes({r with hasProof = true; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.proofSet")) };
   public shared ({caller}) func removeProof(reservation : ReservationId, expected : Version) : async BookingResult<Version> {
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
-    if (r.version != expected) return #err(#stale); let ?p = Map.get(proofs, Nat.compare, r.id) else return #err(#notFound);
-    ignore Map.delete(proofs, Nat.compare, r.id); proofBytes -= p.data.size();
+    // R4 : figee des que la demande a ete vendue, meme si la vente est annulee ensuite (soldAt reste pose). R3 : la preuve d'une simple demande,
+    // meme annulee, peut etre retiree par le pelerin pour liberer sa part, sauf si une reclamation est ouverte (la piece sert alors au proprietaire).
+    if (r.version != expected) return #err(#stale); if (r.soldAt != null or r.claim != null) return #err(#invalid("status"));
+    let ?p = Map.get(proofs, Nat.compare, r.id) else return #err(#notFound);
+    ignore Map.delete(proofs, Nat.compare, r.id); proofBytes -= p.data.size(); Map.add(proofByAccount, Nat.compare, r.account, proofOf(r.account) - p.data.size());
     #ok(putRes({r with hasProof = false; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.proofRemoved")) };
   public shared ({caller}) func myReservations(offset : Nat, limit : Nat) : async BookingResult<Page<Reservation>> {
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
@@ -843,7 +878,10 @@ persistent actor class Commerce(registry : Principal) {
     if (r.status == #sold) { switch (Map.get(debits, Nat.compare, r.id)) { case (?ds) { ignore Map.delete(debits, Nat.compare, r.id);
         switch (Map.get(offers, Nat.compare, r.offer)) {
           case (?o) { let back = Array.filterMap<(HotelId, Nat), HotelId>(ds, func(d : (HotelId, Nat)) : ?HotelId { if (genOf(o.id, d.0) == d.1 and Array.any(o.lines, func(l : Line) : Bool { l.cited and l.hotel == d.0 })) ?d.0 else null });
-            if (back.size() > 0) { ignore put(shift(o, back, r.travelers.size(), true), caller, "offer.placesReturned") }; if (back.size() < ds.size()) { check := ?Time.now() } };
+            // R6 : le retour ne depasse jamais places.max et ne reduit jamais un chiffre deja saisi ; la part non rendue pose « places a verifier ».
+            let n = r.travelers.size(); let cap = setting("places.max");
+            if (Array.any(o.lines, func(l : Line) : Bool { l.cited and l.places + n > cap and Array.any(back, func(h : HotelId) : Bool { h == l.hotel }) })) { check := ?Time.now() };
+            if (back.size() > 0) { ignore put(giveBack(o, back, n, cap), caller, "offer.placesReturned") }; if (back.size() < ds.size()) { check := ?Time.now() } };
           case null { if (ds.size() > 0) { check := ?Time.now() } } } }; case null {} } };
     Map.add(acts, Nat.compare, r.id, {actsOf(r.id) with cancelledBy = ?caller});
     #ok(putRes({r with status = #cancelled; placesCheckAt = check; cancelledAt = ?Time.now(); cancelledBySeller = ?(not asOwner); cancelReason = ?reason; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.cancelled")) };
@@ -868,6 +906,9 @@ persistent actor class Commerce(registry : Principal) {
     if (not sameHotels(cur, r.hotels)) return #err(#invalid("option"));   // l'option ne cite plus les hotels du bon : on ne debite jamais un autre hotel
     let hs = r.hotels; let n = r.travelers.size();
     if (not enough(o, hs, n)) { if (r.placeAlertAt == null) { ignore putRes({r with placeAlertAt = ?Time.now(); updatedAt = Time.now()}, caller, "reservation.placeAlert") }; return #err(#full) };   // signal durable, pose une seule fois
+    // R2 (regle du journal plein, A15) : « Vendu » exige sa trace. Capacite verifiee AVANT toute modification, sans attente : une ligne pour la vente,
+    // une de plus pour le retrait des places. Sinon refus, rien ne change, le refus est compte pour l'alerte. L'annulation, elle, passe toujours.
+    if (ordinaryEvents + (if (hs.size() > 0) 2 else 1) > MAX_EVENTS) { unlogged += 1; return #err(#unavailable) };
     if (hs.size() > 0) { ignore put(shift(o, hs, n, false), caller, "offer.placesSold") }; Map.add(debits, Nat.compare, r.id, Array.map<HotelId, (HotelId, Nat)>(hs, func(h : HotelId) : (HotelId, Nat) { (h, genOf(o.id, h)) }));
     Map.add(acts, Nat.compare, r.id, {actsOf(r.id) with soldBy = ?caller});
     #ok(putRes({r with status = #sold; soldAt = ?Time.now(); paidXaf = ?paidXaf; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.sold")) };

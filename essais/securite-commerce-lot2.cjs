@@ -72,36 +72,37 @@ async function monde(server,wasm){
   const dem=async(n=1,extra={})=>({offer:o1,option:1n,offerVersion:await OV(),beds:[],travelers:Array.from({length:n},(_,i)=>({name:'Voyageur Fictif '+(i+1),gender:i%2?{woman:null}:{man:null}})),couples:0,contact:'+236 70 00 00 01',note:'',...extra});
   const etat=async()=>ok(await C(admin).status());
 
-  // ----- R1 : un seul inscrit cree des reservations, des reclamations et des lignes de journal sans aucune limite -----
-  const avant=await etat();const TOURS=12;let tous=true;
-  for(let i=0;i<TOURS;i++){const r=await C(p1.key).reserve('boucle-'+i,await dem());if(code(r)!=='ok'){tous=false;break}
-   if(code(await C(p1.key).openClaim(r.ok,1n,'Reclamation fictive '+i))!=='ok'||code(await C(p1.key).cancelReservation(r.ok,2n,'Essai de revue'))!=='ok'){tous=false;break}}
+  // ----- R1, CORRIGE (decision du proprietaire, 1er janvier 2027, 09 h 15) : 10 demandes creees par personne et par jour -----
+  const avant=await etat();const TOURS=12;let faits=0,refus='aucun';
+  for(let i=0;i<TOURS;i++){const r=await C(p1.key).reserve('boucle-'+i,await dem());if(code(r)!=='ok'){refus=code(r);break}
+   ok(await C(p1.key).openClaim(r.ok,1n,'Reclamation fictive '+i));ok(await C(p1.key).cancelReservation(r.ok,2n,'Essai de revue'));faits++}
   const apres=await etat();
-  test('R1-a',`Le meme inscrit reserve, reclame et annule ${TOURS} fois de suite : tout est accepte (le plafond de 5 ne compte que les demandes encore « Reserve »)`,tous,true);
-  test('R1-b','Ses reservations s accumulent au-dela du plafond de 5, toutes gardees par le service',ok(await C(p1.key).myReservations(0n,50n)).total,TOURS);
-  test('R1-c','Le proprietaire recoit autant de reclamations que l inscrit a fait de tours',ok(await C(admin).claims(0n,50n)).total,TOURS);
-  test('R1-d','Chaque tour prend 3 lignes du journal ordinaire (20 000 en tout)',apres.events-avant.events,BigInt(3*TOURS));
+  test('R1-a',`CORRIGE — le meme inscrit reserve, reclame et annule en boucle : 10 tours acceptes, le onzieme est refuse (limit)`,[faits,refus].join(','),'10,limit');
+  test('R1-b','CORRIGE — ses reservations gardees s arretent au plafond du jour',ok(await C(p1.key).myReservations(0n,50n)).total,10);
+  test('R1-c','CORRIGE — le proprietaire ne recoit pas plus de reclamations que ce plafond',ok(await C(admin).claims(0n,50n)).total,10);
+  test('R1-d','CORRIGE — le journal ordinaire ne prend que 3 lignes par tour accepte (30), rien pour le refus',apres.events-avant.events,30n);
+  await m.settle(86_400_000);   // le lendemain : le compteur du jour de p1 repart, pour la suite de la revue
 
-  // ----- R3 : le poids total des preuves n'a pas de part par personne -----
-  ok(await m.regler('proofBytes.total',1_000_000n));   // minimum du reglage, pour un essai court ; la valeur de depart est 500 Mo
-  let poses=0;for(let i=0;i<3;i++){const r=ok(await C(p1.key).reserve('preuve-'+i,await dem()));if(code(await C(p1.key).setProof(r,1n,'image/jpeg',image(300_000)))==='ok')poses++;ok(await C(p1.key).cancelReservation(r,2n,'Essai de revue'))}
+  // ----- R3, CORRIGE : part de stockage par personne (reglage, 10 Mo au depart ; ici 400 Ko pour un essai court) -----
+  ok(await m.regler('proofBytes.total',1_000_000n));ok(await m.regler('proofBytes.perAccount',400_000n));
+  let poses=0;for(let i=0;i<3;i++){const r=ok(await C(p1.key).reserve('preuve-'+i,await dem()));if(code(await C(p1.key).setProof(r,1n,'image/jpeg',image(300_000)))==='ok')poses++;ok(await C(p1.key).cancelReservation(r,poses&&i===0?2n:1n,'Essai de revue'))}
   const rp2=ok(await C(p2.key).reserve('p2',await dem()));
-  test('R3-a','Un inscrit pose 3 preuves de 300 Ko sur des demandes qu il annule ensuite : les preuves restent comptees',[poses,ok(await C(p1.key).myReservations(0n,50n)).items.filter(x=>x.hasProof&&'cancelled' in x.status).length].join(','),'3,3');
-  test('R3-b','Plafond total atteint par lui seul : un AUTRE pelerin ne peut plus deposer sa preuve (200 Ko)',code(await C(p2.key).setProof(rp2,1n,'image/jpeg',image(200_000))),'limit');
-  ok(await m.regler('proofBytes.total',500_000_000n));
+  test('R3-a','CORRIGE — un inscrit tente 3 preuves de 300 Ko sur des demandes qu il annule : une seule tient dans sa part, les deux autres sont refusees',[poses,ok(await C(p1.key).myReservations(0n,50n)).items.filter(x=>x.hasProof&&'cancelled' in x.status).length].join(','),'1,1');
+  test('R3-b','CORRIGE — il ne peut plus remplir le plafond total a lui seul : un AUTRE pelerin depose sa preuve (200 Ko)',code(await C(p2.key).setProof(rp2,1n,'image/jpeg',image(200_000))),'ok');
+  ok(await m.regler('proofBytes.total',500_000_000n));ok(await m.regler('proofBytes.perAccount',10_000_000n));
 
-  // ----- R4 : la preuve peut etre remplacee ou retiree par le pelerin APRES la vente -----
-  ok(await C(p2.key).setProof(rp2,1n,'image/jpeg',image(1_200)));ok(await C(m.sales.key).markSold(rp2,2n,200_000n));
+  // ----- R4, CORRIGE : la preuve est figee a « Vendu » -----
+  ok(await C(p2.key).setProof(rp2,2n,'image/jpeg',image(1_200)));ok(await C(m.sales.key).markSold(rp2,3n,200_000n));
   const avantV=ok(await C(m.sales.key).proof(rp2)).data.length;
-  const remplace=code(await C(p2.key).setProof(rp2,3n,'image/jpeg',image(2_400)));const apresV=ok(await C(m.sales.key).proof(rp2)).data.length;
+  const remplace=code(await C(p2.key).setProof(rp2,4n,'image/jpeg',image(2_400)));const apresV=ok(await C(m.sales.key).proof(rp2)).data.length;
   const retire=code(await C(p2.key).removeProof(rp2,4n));
-  test('R4','Apres « Vendu », le pelerin remplace sa preuve puis la retire : le vendeur ne retrouve plus celle qu il a vue',[avantV,remplace,apresV,retire,code(await C(m.sales.key).proof(rp2))].join(','),'1200,ok,2400,ok,notFound');
+  test('R4','CORRIGE — apres « Vendu », le pelerin ne peut ni remplacer ni retirer sa preuve : le vendeur retrouve la piece sur laquelle il a vendu',[avantV,remplace,apresV,retire,ok(await C(m.sales.key).proof(rp2)).data.length].join(','),'1200,invalid,1200,invalid,1200');
 
-  // ----- R6 : l'annulation d'une vente peut porter une ligne au-dela du reglage « places.max » -----
+  // ----- R6, CORRIGE : l'annulation d'une vente ne porte plus une ligne au-dela du reglage « places.max » -----
   const max=(await C(admin).settings()).find(x=>x.key==='places.max').value;
   ok(await C(m.sales.key).setPlaces(o1,hM,(await m.placesM()).version,max));
-  ok(await C(p2.key).cancelReservation(rp2,5n,'Essai de revue'));
-  test('R6','Vente de 1, ligne reglee au maximum par le vendeur, vente annulee : la ligne depasse le maximum regle',[(await m.placesM()).places>max,(await m.placesM()).places-max].join(','),'true,1');
+  ok(await C(p2.key).cancelReservation(rp2,4n,'Essai de revue'));
+  test('R6','CORRIGE — vente de 1, ligne reglee au maximum par le vendeur, vente annulee : la ligne reste au maximum, et la demande porte « places a verifier »',[(await m.placesM()).places-max,ok(await C(p2.key).myReservation(rp2)).placesCheckAt.length].join(','),'0,1');
   ok(await C(m.sales.key).setPlaces(o1,hM,(await m.placesM()).version,10n));
 
   // ----- R5 : le filtre d'entree compte des octets, les limites de texte comptent des signes -----
@@ -129,16 +130,16 @@ async function monde(server,wasm){
    const d={offer:j.o1,option:1n,offerVersion:v,beds:[],travelers:[{name:'Voyageur Fictif',gender:{man:null}}],couples:0,contact:'+236 70 00 00 02',note:''};
    const a=ok(await j.C(q1.key).reserve('a',d)),b=ok(await j.C(q2.key).reserve('b',d));
    const st=async()=>ok(await j.C(admin).status());
-   let ver=1n,appels=0,e0=(await st()).events;
-   for(;appels<200;appels++){ver=ok(await j.C(q1.key).declarePaid(a,ver,[]));const e1=(await st()).events;if(e1===e0)break;e0=e1}
+   const e0=(await st()).events;let acceptes=0;for(let i=0;i<200;i++){if(code(await j.C(q1.key).declarePaid(a,i?2n:1n,[]))==='ok')acceptes++}
+   const refs=[];for(let i=0;i<7;i++){const X=ok(await j.C(q1.key).myReservation(a));refs.push(code(await j.C(q1.key).declarePaid(a,X.version,['REF-'+i])))}
    const plein=await st();
-   test('R2-a','Un pelerin repete « J ai paye » sur SA demande : chaque appui est accepte et prend une ligne ; le journal ordinaire finit plein (copie d essai a 150 lignes)',[appels<200,plein.unlogged>0n].join(','),'true,true');
+   test('R2-a','CORRIGE — un pelerin repete 200 fois « J ai paye » sur SA demande : chaque appui est servi, un seul prend une ligne ; 7 references differentes ensuite : 5 corrections, puis refus ; le journal (copie d essai a 150 lignes) n est pas rempli',[acceptes,refs.join('+'),plein.events-e0,plein.unlogged].join(','),'200,ok+ok+ok+ok+ok+limit+limit,6,0');
    const vente=code(await j.C(j.sales.key).markSold(b,1n,200_000n));const apresVente=await st();
-   test('R2-b','Ensuite la vente d un AUTRE pelerin aboutit sans aucune ligne au journal : ni « Vendu », ni le retrait des places',[vente,apresVente.events===plein.events,apresVente.unlogged-plein.unlogged].join(','),'ok,true,2');
+   test('R2-b','CORRIGE — la vente d un AUTRE pelerin garde ses deux lignes au journal : « Vendu » et le retrait des places',[vente,apresVente.events-plein.events,apresVente.unlogged].join(','),'ok,2,0');
    const annule=code(await j.C(j.sales.key).cancelReservation(b,2n,'Essai de revue'));const apresAnnule=await st();
    const X=ok(await j.C(q2.key).myReservation(b));
-   test('R2-c','L annulation de cette vente par l agence non plus ; la reservation garde la date et « annule par l agence », pas la cle de celui qui a agi (elle est gardee en interne depuis la correction : J-11 a J-13 du banc du journal)',[annule,apresAnnule.events===plein.events,X.cancelledBySeller[0],X.cancelledAt.length].join(','),'ok,true,true,1');
-   note(`R2 journal ordinaire plein apres ${appels} appuis acceptes et traces sur « J ai paye » ; sur le service reel il en faudrait environ 20 000`)}
+   test('R2-c','CORRIGE — son annulation par l agence aussi (retour des places et annulation) ; la vente sans trace possible est refusee : J-16 a J-19 du banc du journal',[annule,apresAnnule.events-apresVente.events,X.cancelledBySeller[0],X.cancelledAt.length].join(','),'ok,2,true,1');
+   note('R2 corrige : 200 appuis identiques ne prennent qu une ligne ; 5 corrections au plus par reservation')}
 
   // =====================================================================================================================
   // Monde 3 : mise a jour du module du lot 1 (a07eae2) vers le module du lot 2, donnees conservees.
