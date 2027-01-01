@@ -29,7 +29,7 @@ Décisions appliquées dans la simulation du lot 2, sans raccordement au service
 
 Le changement de profil montre le cloisonnement visuel seulement. Les données en mémoire sont fictives et techniquement accessibles dans le navigateur. Le service reste responsable des droits, versions, relectures après attente, clés de rejeu, numéros uniques, plafonds, journaux, dépôt durable des documents et alertes privées. Les tests d’interface simulent des changements entre l’ouverture d’un formulaire et la confirmation. Ils ne démontrent aucune propriété de concurrence entre canisters.
 
-`CHROMIUM=/chemin/chromium python -u test-reservations.py` exécute 69 contrôles Playwright hors ligne, dont les réclamations et le journal plein, le paiement à zéro, les deux PDF et leur index, dix noms longs, les preuves, la limite de cinq, la dernière place, la baisse du stock, l’annulation avant confirmation et les largeurs de 320 à 1280 px. Aucun essai sur appareil physique.
+`CHROMIUM=/chemin/chromium python -u test-reservations.py` contient 76 contrôles Playwright hors ligne, dont les limites Unicode de réservation, les réclamations et le journal plein, le paiement à zéro, les deux PDF et leur index, dix noms longs, les preuves, la limite de cinq, la dernière place, la baisse du stock, l’annulation avant confirmation et les largeurs de 320 à 1280 px. Aucun essai sur appareil physique.
 
 ## Catalogue du lot 1
 
@@ -50,7 +50,7 @@ Pour un inscrit, l’écran vérifie la réponse de `hello()` avant la première
 
 La simulation utilise l’horloge monotone de la page pour le service fictif et le client. La durée est plafonnée à 60 secondes à partir du début de l’appel, sans dépasser l’échéance simulée. Cette origine commune ne démontre pas la synchronisation avec un serveur distant. Au raccordement, garder la borne précédente si l’échéance est inchangée et respecter tout refus du service.
 
-- `node test-model.cjs` : 37 contrôles de modèle et de rendu, dont 4 sur le plafond quotidien des moyens de paiement (Node 24). Ce n'est pas un test de sécurité ni de backend.
+- `node test-model.cjs` : 38 contrôles de modèle et de rendu, dont les limites Unicode de réservation et 4 sur le plafond quotidien des moyens de paiement (Node 24). Ce n'est pas un test de sécurité ni de backend.
 - Les tests couvrent l’avance et le recul de deux minutes de l’heure civile, puis le retour au premier plan après expiration avec et sans disponibilité du registre fictif. Le scénario navigateur inclut aussi les deux décalages. Sous Playwright, l’origine de l’horloge simulée pouvait valoir −1 avant le premier appel à `performance.now()`. Sur `d39c70c`, ce cas provoquait un second `hello()` dès le premier affichage. Un test Node reproduit cette initialisation différée et vérifie l’ordre des lectures ainsi que l’horodatage obtenu. Après correction, le navigateur ne sollicite la reconnaissance qu’une fois avant le rappel prévu à 55 secondes.
 - `node test-candid.cjs` (avec les dépendances de la racine disponibles) a réussi 13 contrôles, dont encodage/décodage des réponses `publicOffers` et `publicHotel` avec les types extraits du Candid gelé, prix masqués, A13, erreurs, empreinte CSP.
 - `CHROMIUM=/chemin/chromium python -u test.py` : 46 contrôles réussis sur Chromium 158.0.8127.0, 320, 360, 390, 768, 1280 px. Ancienne révision b7aa8e7 : échec du démarrage, fonction globale `top`; renommage et CSP recalculée. Vérification hors réseau. Horloge simulée à 55 et 60 secondes, panne pendant une recherche et blocage pendant la saisie des places compris. Aucun test sur téléphone physique.

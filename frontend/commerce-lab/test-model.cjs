@@ -216,4 +216,43 @@ test('Journal plein et version périmée ne consomment aucun changement',()=>{
  assert.match(run('submitPayment("En trop")'),/Plafond/);
  assert.doesNotMatch(run('JSON.stringify(bookingLab.audit)'),/Fictif accepté|Refus|Périmé/);
 });
+// Même unité que Text.size() côté Commerce, sans dépendre du navigateur.
+test('Réservation Unicode, limites du nom, du contact et de la note sans troncature',()=>{
+ let seq=0;
+ const inputs=[];
+ const formDoc={...doc,addEventListener(type,fn){if(type==="input")inputs.push(fn)}};
+ const isolated=vm.createContext({
+  document:formDoc, console, performance:{timeOrigin:0,now:()=>0},
+  FormData:class {constructor(form){return new Map(Object.entries(form.values))}},
+  crypto:{getRandomValues:bytes=>bytes.fill(++seq)}
+ });
+ vm.runInContext(script,isolated);
+ const evaluate=source=>vm.runInContext(source,isolated);
+ evaluate(`role="member";
+  const chosen=offer(1), option=chosen.options[0];
+  const form={dataset:{id:"1",option:String(option.id),version:String(offerVersion(chosen)),request:"unicode"},
+   elements:{rate:{selectedOptions:[{dataset:{price:String(total(option.rates[0]))}}]}},
+   values:{rate:"0",party:"2",couples:"0",name0:"مسافر",name1:"𐍈".repeat(80),
+    gender0:"Homme",gender1:"Femme",contact:"𐍈".repeat(40),note:"𐍈".repeat(500)}};
+ `);
+ for(const field of ["name1","contact","note"]){
+  const values=evaluate("form.values");
+  const initial=values[field];
+  const target={form:{id:"bookForm"},name:field,value:initial+"ع",setCustomValidity(msg){this.error=msg}};
+  for(const input of inputs)input({target});
+  assert.ok(target.error,field);
+  target.value=initial;
+  for(const input of inputs)input({target});
+  assert.equal(target.error,"");
+  values[field]+="ع";
+  assert.ok(evaluate("createBooking(form).error"),field);
+  assert.ok(evaluate("!bookingLab.rows.length && !bookingLab.keys.size"));
+  values[field]=initial;
+ }
+ const saved=evaluate("createBooking(form).booking");
+ assert.equal(saved.travelers[1].name,"𐍈".repeat(80));
+ assert.equal(saved.contact,"𐍈".repeat(40));
+ assert.equal(saved.note,"𐍈".repeat(500));
+ assert.equal(evaluate("createBooking(form).booking"),saved);
+});
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-XFTvuELeciT6/XgnDZzV82uiXD37rmWyQ4RoJyOFo6A='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-269HF0HiR4uuwr9CM4RklWDmDyLf6sxBaq9jwaJ1KwQ='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -334,10 +334,26 @@ function offerChoice(id,option,version){
  if(!memberAccount()||!v||!readable(o)||String(offerVersion(o))!==version)return null;
  return {o,v};
 }
+// Comme Text.size() dans Commerce, compter les points de code Unicode.
+// maxlength compte les unités UTF-16 et peut donc couper un nom valide.
+function bookingLengthError(name,value){
+ const max=/^name\d+$/.test(name)?80:name==="contact"?40:name==="note"?500:0;
+ if(!max||value.length<=max)return "";
+ const label=name==="contact"?"Téléphone":name==="note"?"Note":"Nom du voyageur "+(Number(name.slice(4))+1);
+ let count=0;
+ for(const ch of value){
+  if(++count>max)return label+" · "+max+" caractères au maximum.";
+ }
+ return "";
+}
 function createBooking(f){
  const {id,option,version}=f.dataset;
  const account=memberAccount(),d=new FormData(f);
  if(!account)return {error:"Compte indisponible."};
+ for(const [name,value] of d.entries()){
+  const error=bookingLengthError(name,value);
+  if(error)return {error};
+ }
  const key=String(account)+"/"+f.dataset.request;
  const input=JSON.stringify([id,option,version,...d.entries()]);
  const saved=bookingLab.keys.get(key);
@@ -557,8 +573,8 @@ function startBooking({id,option,version}){
   <div class="formgrid"><label class="field">Voyageurs<select name="party" id="party">${Array.from({length:bookingLab.partyLimit},(_,i)=>`<option>${i+1}</option>`).join("")}</select></label>
   ${field("Couples","couples","type=number min=0 max=0 value=0 required")}</div>
   <div class="stack" id="partyFields"></div>
-  ${field("Téléphone fictif du responsable","contact","type=tel maxlength=40 required")}
-  <label class="field">Note pour l’agence (facultatif)<textarea maxlength="500" name="note"></textarea></label>
+  ${field("Téléphone fictif du responsable","contact","type=tel required")}
+  <label class="field">Note pour l’agence (facultatif)<textarea name="note"></textarea></label>
   <div id="quote" class="summary" aria-live="polite"></div><div id="quoteDeposit"></div>
   <p>${warningText} Le prix reste fixe. Pour modifier la demande, annulez-la puis réservez de nouveau.</p>
   ${noticeBox}<button class="primary">Confirmer la demande</button></form>`);
@@ -572,7 +588,7 @@ function refreshQuote(){
  while(fields.childElementCount>n)fields.lastElementChild.remove();
  while(fields.childElementCount<n){
   const i=fields.childElementCount;
-  fields.insertAdjacentHTML("beforeend",`<div class="formgrid rate">${field(i?"Voyageur "+(i+1):"Voyageur 1 · Responsable","name"+i,"maxlength=80 dir=auto required")}
+  fields.insertAdjacentHTML("beforeend",`<div class="formgrid rate">${field(i?"Voyageur "+(i+1):"Voyageur 1 · Responsable","name"+i,"dir=auto required")}
   <label class="field">Sexe<select name="gender${i}" required><option value="">Choisir</option><option>Homme</option><option>Femme</option></select></label></div>`);
  }
  const unitDeposit=offer(+f.dataset.id)?.depositXaf;
@@ -723,6 +739,7 @@ function currentRow(data){
 }
 document.addEventListener("input",e=>{
  const el=e.target;
+ if(el.form?.id==="bookForm"&&el.name)el.setCustomValidity(bookingLengthError(el.name,el.value));
  if(el.name!=="paid"||!$("balance"))return;
  $("balance").textContent=el.value!==""&&el.validity.valid?"Reste à payer · "+fmt(+el.max-Number(el.value)):"";
 });

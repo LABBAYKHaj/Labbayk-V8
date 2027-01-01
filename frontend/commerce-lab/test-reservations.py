@@ -69,6 +69,26 @@ with sync_playwright() as driver:
             assert data[int(offset):].startswith(f"{i} 0 obj\n".encode())
         return data
 
+    # Motoko compte des points de code Unicode, y compris hors du plan de base.
+    start(1, 2)
+    samples = [("name1", 80), ("contact", 40), ("note", 500)]
+    for field, limit in samples:
+        control = get(f'[name="{field}"]')
+        value = "𐍈" * limit
+        control.fill(value)
+        check(f"{field} conserve {limit} signes de quatre octets", control.input_value() == value)
+        control.fill(value + "ع")
+        check(f"{field} refuse le dépassement sans créer de dossier",
+              not control.evaluate("el => el.checkValidity()") and
+              js("!!createBooking(document.querySelector('#bookForm')).error && !bookingLab.rows.length && !bookingLab.keys.size"))
+        control.fill(value)
+    confirm()
+    check("Les trois valeurs corrigées sont enregistrées intégralement", js("""() => {
+        const b = bookingLab.rows[0];
+        return b.travelers[1].name === "𐍈".repeat(80) && b.contact === "𐍈".repeat(40) && b.note === "𐍈".repeat(500);
+    }"""))
+    page.reload()
+
     start(1, 2)
     check("Entrée visiteur puis inscription simulée dans le parcours", get("#role").input_value()=="member")
     get('[name=couples]').fill("1")
