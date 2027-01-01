@@ -70,3 +70,35 @@ test('Avancement, solde historique après annulation et montant à régler uniqu
     }
   }
 });
+
+test('Le suivi explique les refus d’agrément Hajj et de visite libre',async t=>{
+  const role={add(){}},message={scrollIntoView(){}};
+  const root={replaceChildren(){},setAttribute(){},addEventListener(){}};
+  const elements={'#role':role,'#message':message,'#result':root,nav:{replaceChildren(){}}};
+  let reason='hajjNotApproved';
+  const mocks={
+    document:{querySelector:key=>elements[key],addEventListener(){}},
+    Option:class {},
+    fetch:async(_,request)=>{
+      const {method}=JSON.parse(request.body);
+      const data=method==='profiles'?{profiles:{client:{label:'Pèlerin',permissions:[]}}}:{err:{[reason]:null}};
+      return {ok:true,text:async()=>JSON.stringify(data)};
+    }
+  };
+  for(const [key,value] of Object.entries(mocks)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key]});
+    globalThis[key]=value;
+  }
+  await import('../commerce-suivi/app.js');
+  const messages=[message.textContent];
+  for(reason of ['browseClosed','inconnu']){
+    await role.onchange();
+    messages.push(message.textContent);
+  }
+  assert.deepEqual(messages,[
+    'L’agence doit être agréée pour le Hajj.',
+    'La visite libre est fermée. Ouvrez votre espace.',
+    'Cette opération est indisponible.'
+  ]);
+});
