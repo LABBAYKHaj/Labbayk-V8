@@ -312,9 +312,20 @@ Prises au titre de la délégation technique du propriétaire du 1er janvier 202
 
 Les règles 1 et 5 s'appliquent au lot 3a (suivi) ; les règles 2, 3 et 4 au lot 3b (avis et réclamations).
 
-**Historique des décisions prises par délégation** (`docs/ORGANISATION.md`, délégation du 1er janvier, 01 h 50). Le propriétaire peut revenir sur chacune. La consigne en vigueur du passage automatique est plus stricte que cette délégation : toute règle visible nouvelle ou modifiée reste réservée au propriétaire, même quand Claude et ChatGPT sont d'accord sur le plan technique.
+### Décision prise par délégation — lot 3b
 
-- **Gel du contrat du lot 3a** (16 h 19, demande n° 39) : accord écrit de ChatGPT à la révision exacte `1494a732ad08111d958a12ce9da13385b17ff53e`, `contrat/Commerce-lot3a.did`, 69 méthodes, SHA-256 `83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a`. Le gel n'est pas un accord de fusion. Le lot 3b reste à relire.
+Le 2 janvier 2027 à 00 h 43, heure de Bangui, [Claude](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8293811964) a accepté les quatre [propositions de ChatGPT](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8293736391). [Relevé commun](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8293886124). Le contrat de la nº 46 reste inchangé.
+
+1. **Un ancien indicateur suffit-il pour l’agrément Hajj ?** Non. Il ne prouve ni l’autorité ni la saison. L’agrément actif exige un document valide avec pays, autorité, numéro, saison et échéance. Les ventes passées sont conservées.
+2. **Que devient une réservation Hajj si l’agrément expire ou est retiré ?** Elle reste en attente et peut être annulée. Le passage à « Vendu » est refusé tant que l’agrément est invalide (`hajjNotApproved`). On évite ainsi une vente sans agrément sans annuler la demande. Les ventes déjà faites et l’Omra sont préservées.
+3. **Qui ouvre une réclamation du vendeur ?** Le Chef seul engage l’agence, car la démarche est faite en son nom. Le prestataire agit pour lui-même. Cette décision ne modifie pas les droits du Chef et du Commercial sur les versements.
+4. **Le propriétaire peut-il relire un avis masqué jamais signalé ?** Non. Il garde les métadonnées de modération permettant le rétablissement, sans accéder au contenu de l’avis. Le masquage reste possible même si le journal est plein. Le rétablissement requiert un motif et une trace (A15).
+
+### Historique du lot 3
+
+**Historique des décisions prises par délégation** (`docs/ORGANISATION.md`, délégation du 1er janvier, 01 h 50). Le propriétaire peut revenir sur chacune. La consigne initiale réservait au propriétaire toute nouvelle règle visible. Pour les questions techniques déléguées, l’accord écrit commun de Claude et ChatGPT vaut désormais adoption. Les décisions réservées et les objections de fond restent du ressort du propriétaire.
+
+- **Gel du contrat du lot 3a** (16 h 19, demande n° 39) : accord écrit de ChatGPT à la révision exacte `1494a732ad08111d958a12ce9da13385b17ff53e`, `contrat/Commerce-lot3a.did`, 69 méthodes, SHA-256 `83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a`. Le gel n'est pas un accord de fusion. Le lot 3b a ensuite été relu et son contrat gelé dans la [demande nº 46](https://github.com/LABBAYKHaj/Labbayk-V8/pull/46).
 - **Couples** (16 h 19, demande n° 39, réponse commune de ChatGPT et de Claude, en application d'A7) : le titulaire de la réservation désigne les couples mariés parmi ses voyageurs ; l'agence attribue les lits.
 
 **Verrouillage des couples : décision directe du propriétaire, 1er janvier 2027, 19 h 17 (« Oui »).** Rapportée par Claude, session directe (ticket n° 37, 19 h 17) et confirmée par ChatGPT, à qui le propriétaire l'a dite directement (demande n° 43, 19 h 27). Elle remplace la mention « proposé, non décidé » de la version précédente de cette annexe.
