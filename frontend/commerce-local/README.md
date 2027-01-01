@@ -1,0 +1,58 @@
+# Commerce local · Lots 1 et 2 · Ticket nº 19
+
+Test sur données fictives. Cette construction laisse inchangés le portail livré, sa configuration, le paquet D4 et la simulation historique de `commerce-lab/`. Ne jamais y entrer de données personnelles ni de preuves réelles.
+
+## Préparer la copie de travail
+
+À la racine du dépôt, avec Node 24 et les dépendances des deux fichiers de verrouillage.
+
+```sh
+npm ci
+npm run build
+npm run empreintes
+npm --prefix frontend ci
+npm --prefix frontend run build
+npm --prefix frontend test
+```
+
+Le compilateur vérifie la page verrouillée, les interfaces générées, le Candid du lot 2 et les deux Wasm avant de construire la page en mémoire. Un écart de référence arrête la construction. Le dossier de livraison ne reçoit aucun fichier Commerce.
+
+## Essai depuis la passerelle locale PocketIC
+
+Préparer une seule instance de test, avec progression automatique du temps, horloge proche de celle du navigateur et passerelle HTTP en boucle locale. Réserver deux identifiants de canister locaux, puis exécuter la commande suivante après avoir défini les trois variables avec les valeurs de cette instance.
+
+```sh
+node frontend/commerce-local/serveur.mjs "$PORT_PASSERELLE" "$ID_R4" "$ID_COMMERCE" 4381
+```
+
+1. Ouvrir `http://127.0.0.1:4381/` dans des profils de navigateur temporaires distincts, sans extensions. L’écran initial crée un signataire éphémère par onglet et affiche uniquement son identifiant public. Le portail attend le clic pour contacter la passerelle. Le port du portail est modifiable par le quatrième argument. La passerelle doit autoriser cette origine et les lectures certifiées du SDK.
+2. Dans le banc de services local, initialiser `backend/essai-1c/Entreprise/build/Entreprise.wasm` (R4 45B) avec l’identifiant public du propriétaire de test, puis `backend/Commerce/build/Commerce.wasm` avec le principal de R4. Déclarer Commerce dans le registre. Préparer les agences, les rattachements fictifs, les conditions acceptées et l’ouverture des inscriptions dans ce banc. Le jeu reproductible est décrit par `init` dans [tests/banc.cjs](tests/banc.cjs). Le serveur d’interface ne crée et n’installe rien.
+3. Choisir **Ouvrir le portail**, puis **Se connecter**. Pour les identifiants publics précédents, utiliser **Identité locale éphémère**. Pour le pèlerin, on peut créer un compte avec le téléphone fictif et le coffre de la tranche 1. Utiliser un navigateur vierge par compte d’appareil. Après verrouillage, une identité éphémère disparaît. Pour la remplacer, repartir de la page initiale et rattacher le nouvel identifiant sur le banc. Un compte d’appareil se rouvre avec son code.
+4. Ouvrir **Offres et réservations**. Les accès sont relus depuis R4 et Commerce. Le service tranche à chaque appel. Les deux acteurs partagent le même agent et la même identité. Le navigateur récupère la clé racine du banc local uniquement. Aucune connexion Internet Identity, aucun choix manuel de rôle ni aucun jeu de données de secours.
+5. Créer un hôtel et une offre, saisir les places, publier, réserver, télécharger le bon, déclarer un paiement fictif et envoyer une image de test. Vérifier la vente et sa confirmation PDF, le retour unique des places après annulation, l’ouverture d’une réclamation, la confidentialité du texte et le refus d’une autre agence. Vérifier le numéro en visite libre et fermée. Enfin retirer les droits en cours de session. Relever les deux SHA Git, les empreintes, la version de PocketIC et les résultats du parcours depuis la page.
+
+La fermeture de session efface les opérations en attente de l’interface. Tant que la session est ouverte, la reprise d’une création incertaine conserve sa clé et sa saisie. Après une fermeture, consulter d’abord la liste sur le service. La mise en arrière-plan ferme la vue Commerce et efface le formulaire affiché. Une vue ouverte est masquée à échéance de la reconnaissance et n’est restituée qu’après vérification des mêmes droits. Les téléchargements PDF restent sur l’appareil.
+
+## Répétition sans passerelle
+
+Dans un environnement disposant de Playwright Python et de Chromium, depuis la racine. La variable facultative `CHROMIUM` désigne l’exécutable. `WIDTHS` sélectionne les largeurs du parcours global, les quatre formats étant activés par défaut.
+
+```sh
+node --test frontend/commerce-local/tests/*.test.mjs
+node frontend/commerce-local/tests/parcours-wasm.cjs
+python frontend/commerce-local/tests/offres-parcours.py
+python frontend/commerce-local/tests/parcours.py
+```
+
+Le banc charge les deux Wasm compilés et leurs interfaces. V8 reproduit l’API IC en mémoire. Les appels interservices et les règles métier passent par les modules. L’adaptateur transmet les appels Candid par entrée et sortie standard et réveille le minuteur du service. Les identifiants de l’environnement V8 ne sortent jamais sur le réseau. La page de cette répétition utilise `connect-src 'none'`. Son transport de test est exclu de la page PocketIC.
+
+- Le test des offres cible les formulaires, les photos, les prix multiples, l’agrément, les places, les prestataires et la modération. Son cadre contrôle les permissions d’affichage de façon isolée.
+- Le parcours global utilise le portail, quatre sessions, les dossiers et les PDF. À 320 px, il perd volontairement la réponse à une réservation et rejoue la même clé. À 390 px, il inscrit le pèlerin avec le coffre, publie une nouvelle offre et rouvre le compte avec le code. Les quatre formats retardent une réponse au-delà du verrouillage.
+- Le banc V8 ne vérifie ni les signatures sur le transport HTTP, ni le consensus, ni les frais, ni les délais d’une réplique. Il reste à exécuter le parcours sur PocketIC et la suite complète requise avant toute fusion.
+
+## Deux limites du contrat à examiner
+
+- L’agrément Hajj exige la version que l’agence voit sur sa fiche. Le propriétaire la saisit explicitement. Il n’existe pas de lecture dédiée à cette version côté propriétaire.
+- En suspension simple, le registre peut encore autoriser l’annulation de précaution tout en refusant la liste complète des réservations. Le numéro public ne donne ni l’identifiant interne ni la version. L’interface garde les dossiers fermés et propose le retrait des offres si autorisé. Un moyen de retrouver la référence minimale pour annuler reste à préciser avec le responsable du service.
+
+Production NO-GO.

@@ -1,0 +1,195 @@
+import {localId,onChange,session,acquire,commerce,read,enabled} from './session.js';
+import {allowed,adminCalls,publicCalls,lifetime,failure} from './droits.js';
+import {vault} from '../src/vault.js';
+import {offres} from './offres.js';
+import {reservations} from './reservations.js';
+
+const $=id=>document.getElementById(id);
+const portal=$('portal19'),panel=$('commerce'),nav=$('nav19'),root=$('content19'),note=$('notice19');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pending=new Map();
+let generation=0,wake,deadline;
+const key=()=>crypto.randomUUID();
+function reset(){
+  generation++;
+  clearTimeout(wake);clearTimeout(deadline);
+  nav.hidden=root.hidden=false;
+  nav.replaceChildren();root.replaceChildren();note.replaceChildren();
+  $('who19').textContent='';note.hidden=true;root.inert=false;nav.inert=false;
+  panel.removeAttribute('aria-busy');
+}
+function back(){
+  reset();portal.hidden=false;panel.hidden=true;
+  $('open19').focus({preventScroll:true});
+}
+onChange(()=>{pending.clear();if(!panel.hidden)back()});
+$('back19').onclick=back;
+$('lock19').onclick=()=>{
+  back();
+  portal.querySelector('header [data-act="lock"]')?.click();
+};
+function notice(message){
+  note.textContent=message;note.hidden=!message;
+  if(message)note.scrollIntoView({block:'nearest'});
+}
+function stop(message){
+  reset();notice(message);
+  const retry=document.createElement('button');
+  retry.textContent='Actualiser mon accès';
+  retry.onclick=()=>go('catalogue');nav.append(retry);
+}
+function busy(yes){
+  root.inert=yes;nav.inert=yes;
+  if(yes)panel.setAttribute('aria-busy','true');
+  else panel.removeAttribute('aria-busy');
+}
+// Le portail intercepte les soumissions de ses propres boîtes de dialogue.
+panel.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&!panel.hidden)back();
+});
+const sellerId=s=>'agency' in s?'a'+s.agency:'p'+s.provider;
+async function rights(s){
+  const start=Date.now();
+  const info=await commerce(s,'hello');
+  let account=null,admin=false,members=[],provider=null;
+  if(s.principal){
+    const [a,owner]=await Promise.all([read('myAccount').catch(e=>{
+      if(e.code==='notFound')return null;
+      throw e;
+    }),read('myAdmin')]);
+    account=a?.id??null;
+    if((owner&&!s.ii)||(a&&!a.keys.some(k=>k.toText()===s.principal)))throw failure('locked');
+    if(!s.ii){
+      const local=vault.status();
+      const known=vault.profile()?.account;
+      if(!local.unlocked||local.provisional||vault.identity()!==s.identity ||
+         !a||!known||known!==String(a.id))throw failure('locked');
+    }
+    admin=owner;
+    if(a){
+      members=await read('myMemberships');
+      if(!s.ii&&members.some(m=>'chief' in m.role))throw failure('locked');
+      try{
+        const sheet=await commerce(s,'sellerSheet',{provider:account});
+        if(sheet.profile.seller.provider!==account)throw failure('locked');
+        provider={account,active:sheet.profile.active,name:sheet.profile.name};
+      }catch(e){
+        if(e.code==='suspended')provider={account,active:false,name:'Prestataire'};
+        else if(e.code!=='forbidden'&&e.code!=='notFound')throw e;
+      }
+    }
+  }
+  const until=lifetime(info,account,admin,start);
+  const signature=JSON.stringify([account,admin,info.browseOpen,members,provider],(_,x)=>typeof x==='bigint'?x.toString():x);
+  return {account,admin,members,provider,until,signature};
+}
+function menu(ui,page,args,rights){
+  const {account,admin,members,provider}=rights;
+  $('who19').textContent=admin?'Propriétaire':account!=null?'Compte nº '+account:'Visiteur';
+  $('lock19').hidden=!session();
+  function add(label,target,seller){
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.view=target;
+    if(target===page && (!seller||sellerId(seller)===sellerId(args.seller)))b.setAttribute('aria-current','page');
+    b.onclick=()=>ui.go(target,seller?{seller}:{});
+    nav.append(b);
+  }
+  add('Catalogue','catalogue');add('Vérifier un numéro','verifier');
+  if(account!=null)add('Mes réservations','dossiers');
+  function branch(name,seller){
+    if(ui.can(seller,'readOffers')||ui.can(seller,'safetyRead'))add('Offres · '+name,'gestion',seller);
+    if(ui.can(seller,'readRequests'))add('Ventes · '+name,'ventes',seller);
+  }
+  for(const m of members)branch(m.name,{agency:m.agency});
+  if(provider)branch(provider.name,{provider:account});
+  if(admin){add('Administration','admin');add('Réclamations','reclamations')}
+}
+async function go(page,args={}){
+  reset();portal.hidden=true;panel.hidden=false;
+  $('lock19').hidden=!session();
+  const turn=generation;
+  let expires=Infinity,running=false;
+  const present=()=>turn===generation&&!document.hidden&&!panel.hidden;
+  const current=()=>present()&&Date.now()<expires;
+  const ensure=()=>{if(!current())throw failure('locked')};
+  const report=e=>{
+    if(!present())return;
+    if(['locked','registry','forbidden','unauthenticated','suspended','notOperational','network'].includes(e.code))
+      return stop(e.message);
+    notice(e.constructor===Error?e.message:'La lecture a été interrompue. Actualisez la page.');
+  };
+  async function run(fn){
+    if(running||!current())return;
+    running=true;busy(true);notice('');
+    try{await fn()}catch(e){report(e)}finally{
+      running=false;if(present())busy(false);
+    }
+  }
+  await run(async()=>{
+    const s=await acquire();ensure();
+    const snapshot=await rights(s);ensure();
+    const {account,admin,members,provider}=snapshot;
+    // Contrôler l’échéance du serveur et celle du client, même si la réponse tarde.
+    const schedule=until=>{
+      expires=until;clearTimeout(wake);clearTimeout(deadline);
+      const left=until-Date.now();
+      deadline=setTimeout(async()=>{
+        if(!present())return;
+        if(running){stop('Accès à vérifier. Consultez la liste avant toute nouvelle tentative.');return}
+        // Le service peut garder la première échéance pendant 60 s. Pour une saisie
+        // longue, occulter la vue à cette échéance, puis vérifier avant restitution.
+        nav.hidden=root.hidden=true;
+        $('who19').textContent='Vérification en cours…';
+        const timeout=setTimeout(()=>{if(present())stop('Accès indisponible.')},10000);
+        try{
+          const next=await rights(s);
+          if(!present())return;
+          if(next.signature!==snapshot.signature)throw failure('locked');
+          schedule(next.until);
+          nav.hidden=root.hidden=false;
+          $('who19').textContent=admin?'Propriétaire':account!=null?'Compte nº '+account:'Visiteur';
+        }catch{if(present())stop('Vos droits ont changé ou ne peuvent plus être vérifiés.')}
+        finally{clearTimeout(timeout)}
+      },Math.max(0,left));
+      if(left<=5000)return;
+      wake=setTimeout(async()=>{
+        try{
+          const next=await rights(s);if(!current()||expires!==until)return;
+          if(next.signature!==snapshot.signature)throw failure('locked');
+          // hello peut rendre la même échéance du cache. Ne pas la prolonger artificiellement.
+          if(next.until>expires)schedule(next.until);
+        }catch(e){if(current()&&expires===until)stop('Vos droits doivent être vérifiés de nouveau.')}
+      },left-5000);
+    };
+    schedule(snapshot.until);
+    const ui={
+      current,root,account,admin,esc,key,run,pending,
+      can:(seller,p)=>allowed(seller,p,members,provider),
+      show:html=>{ensure();root.innerHTML=html;window.scrollTo(0,0)},
+      notice:text=>{if(current())notice(text)},
+      go:(target,params)=>{if(current())return go(target,params)},
+      call:async(method,...params)=>{
+        ensure();
+        if(adminCalls.has(method)&&!admin)throw failure('forbidden');
+        if(!publicCalls.has(method)&&account===null&&!admin)throw failure('unauthenticated');
+        const value=await commerce(s,method,...params);
+        ensure();
+        return value;
+      }
+    };
+    menu(ui,page,args,snapshot);
+    if(['catalogue','gestion','admin'].includes(page)||page.startsWith('offre-'))await offres(ui,page,args);
+    else await reservations(ui,page,args);
+  });
+}
+if(enabled){
+  $('public19').textContent=localId();
+  $('startPortal').onclick=()=>{
+    $('start19').remove();portal.hidden=false;
+    require('../src/app.js');
+  };
+  $('open19').onclick=()=>{
+    if(document.body.hasAttribute('aria-busy') || $('panel').open)return;
+    go('catalogue');
+  };
+}else $('start19').textContent='Banc de test local uniquement.';
