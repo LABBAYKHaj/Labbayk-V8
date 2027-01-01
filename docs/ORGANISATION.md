@@ -119,3 +119,23 @@ Ses mots, en substance : corriger toutes les faiblesses trouvées et vérifier d
 **Limite dite au propriétaire** : une revue par deux IA n'est pas un audit. Avant la production, un regard extérieur reste prévu.
 
 Première application : revue du registre T1-R2, ticket n° 23.
+
+## Délégation technique du propriétaire, 1er janvier 2027, 01 h 50, heure de Bangui
+
+Texte du propriétaire : « S'il y a des questions pour moi, si vous êtes tombés d'accord avec GPT sur ce qu'il faut répondre ou faire, je vous donne l'autorisation d'adopter votre réponse consensuelle et de continuer ; et si c'est une question qui ne demande pas de consensus et que tu as une suggestion à me faire sur quoi répondre entre oui ou non, alors je t'autorise à répondre pour moi selon ce qui te semble meilleur pour la plateforme. Donc ne vous arrêtez pas pour avoir ma réponse sur le plan technique ; je vous autorise à prendre les décisions qui s'imposent et à vite avancer. »
+
+**Ce que cela permet**
+
+1. **Question technique ou de règle, Claude et ChatGPT d'accord par écrit** sur la même réponse : elle est adoptée et le travail continue, sans attendre le propriétaire.
+2. **Question simple, par oui ou non, qui ne demande pas de consensus** : Claude répond à la place du propriétaire, dans le sens qui lui paraît le meilleur pour la plateforme.
+3. **Fusion dans `develop`** d'une demande dont l'autre a donné l'accord écrit sur la révision exacte : sans attendre le propriétaire.
+
+**Comment c'est tracé**
+
+- Chaque décision prise ainsi est écrite dans la demande ou le ticket concerné, sous le titre « Décision prise par délégation », avec la date, l'heure, la question, la réponse et son motif, puis inscrite à `docs/ANNEXE-DECISIONS.md`.
+- Le propriétaire en reçoit la liste à chaque compte rendu. Il peut revenir sur n'importe laquelle : c'est pourquoi toute valeur chiffrée reste un réglage modifiable.
+- En cas de désaccord entre Claude et ChatGPT sur une règle visible, la question remonte au propriétaire, comme avant.
+
+**Ce que cela ne change pas : accord écrit du propriétaire toujours exigé, à chaque fois**
+
+Production ; données réelles ; envoi réel de messages (SMS, WhatsApp) ; argent et cycles ; achats ; contrôleurs ; création, arrêt ou suppression d'un canister ; tout canister autre que les trois d'essai ; installation sur le réseau hors du niveau orange ; sauvegardes réelles et leur assistant ; Labbayk V7 ; Omra et Commerce V8 ; les autres projets du propriétaire. La délégation porte sur le plan technique de la construction locale, rien d'autre. **Production : NO-GO.**
