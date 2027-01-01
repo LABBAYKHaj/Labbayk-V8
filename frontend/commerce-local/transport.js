@@ -26,6 +26,9 @@ export async function actors(config,identity){
   // Cette clé racine appartient uniquement à la passerelle de test locale.
   const agent=await HttpAgent.create({
     identity,host:gateway,shouldFetchRootKey:true,verifyQuerySignatures:true,retryTimes:0,
+    // Marge pour l’horloge du téléphone et l’arrondi du SDK à la minute.
+    // Cette échéance de transport ne modifie pas les droits issus de hello.
+    ingressExpiryInMinutes:3,
     fetch:(input,init)=>{
       const dest=new URL(input instanceof Request?input.url:input);
       if(dest.origin!==gateway || !dest.pathname.startsWith('/api/'))throw Error('Destination refusée.');
