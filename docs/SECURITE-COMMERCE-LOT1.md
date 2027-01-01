@@ -28,9 +28,23 @@ Question posée à chaque méthode : comment la contourner, la bloquer, l'épuis
 - **Plus de recopie.** Une ligne par événement, rangée par numéro d'ordre.
 - **Moyens de paiement.** Après la décision du registre il n'y a plus aucune attente : la valeur, son auteur, sa date et la ligne du journal sont posés dans la même étape. Le texte n'entre jamais au journal. L'auteur et la date de la valeur en vigueur sont en plus gardés avec la fiche, hors journal.
 - **Un journal plein ne bloque aucune écriture**, donc aucun retrait de sûreté (retrait d'offre, blocage, désactivation d'un hôtel ou d'un prestataire, retrait d'agrément) : l'omission est comptée.
-- **Non décidé** : le comportement quand la réserve est pleine (S2b). L'essai J-6 décrit l'état actuel et le nomme comme tel.
+- Le comportement à réserve pleine a été décidé depuis : voir la section suivante.
 
 Essais (`essais/commerce-lot1-journal.cjs`) : même code, copie d'essai à capacité réduite (5 + 6) avec une lecture d'essai du journal, absente du service. Dernier emplacement ordinaire (J-1) ; retrait possible et réserve intacte quand le quota ordinaire est plein (J-2) ; paiement encore tracé avec vendeur, version et auteur, sans le texte (J-3) ; agrément d'un prestataire, réglage, blocage et déblocage tracés dans la réserve (J-4) ; deux changements pour la dernière place, ordre imposé (J-5, J-6) ; journal entièrement plein, quatre retraits aboutissent (J-7) ; compteurs et ordre (J-8).
+
+## Journal et profil prestataire : corrections du 1er janvier 2027 (S2, S2b, S4), session directe
+
+Décisions du propriétaire appliquées : journal plein, les actions qui exigent une trace sont refusées (31 décembre, 23 h 57) ; un prestataire n'a de profil public que s'il a une offre publiée (31 décembre, 22 h 57, reconfirmé à 23 h 45).
+
+- **Trois budgets séparés** : 20 000 événements ordinaires, 5 000 pour l'administration, 20 000 pour les moyens de paiement. Aucun ne peut entamer l'autre : un vendeur ne peut pas priver le propriétaire de ses traces.
+- **Pas de trace, pas d'action.** Changer les moyens de paiement, accorder l'agrément Hajj, créer, activer ou modifier un prestataire, débloquer une offre, changer un réglage : la trace est écrite d'abord, dans la même étape que la modification, sans attente entre les deux. Si elle est impossible, la réponse est `unavailable` et rien ne change (J-5 à J-6b, J-7c, K-2, K-3).
+- **Les retraits de sûreté ne sont jamais empêchés** : retirer une offre, la bloquer, retirer l'agrément Hajj, désactiver un hôtel, désactiver un prestataire sans rien changer d'autre. Ils passent, l'omission est comptée (J-7, J-7b). Désactiver un prestataire en changeant son nom ou ses rubriques n'est pas un retrait : cela exige une trace (J-5).
+- **Isolation par vendeur (S2b).** Un nombre de changements des moyens de paiement par vendeur et par jour, réglage du propriétaire `payment.changesPerDay` (1 à 100, 5 au départ). Au plafond, le vendeur reçoit `limit`, sans trace ni alerte ; les autres vendeurs et le propriétaire ne sont pas gênés (K-1). Le plafond se rouvre le lendemain (K-2). **Valeur de départ à confirmer par le propriétaire.**
+- **Alerte du propriétaire** : `unlogged`, lu par `status`, augmente d'une unité à chaque refus et à chaque omission ; il ne dépend d'aucune place libre. `eventsMax` vaut 45 000. Aucune signature ne change.
+- **Profil public du prestataire (S4)** : actif et au moins une offre publiée, relu à l'instant de la lecture, comme pour une agence (D-39a, D-40b à D-40e).
+- **Reste ouvert** : l'archivage du journal, qui rendrait de la capacité, n'existe pas dans ce lot (aucune méthode au contrat gelé). À prévoir avec le tableau de bord du lot 3. D'ici là, un budget plein se voit par `unlogged` et se traite par une nouvelle version.
+
+Essais : `essais/commerce-lot1-journal.cjs`, 18 contrôles sur deux bancs (copie d'essai 5 + 4 + 3), les deux ordres d'écriture imposés par le registre factice.
 
 ## Revue croisée de ChatGPT du 31 décembre, 21 h 42 (à `72da4dc`)
 
@@ -40,8 +54,8 @@ Essais (`essais/commerce-lot1-journal.cjs`) : même code, copie d'essai à capac
 | D-27, S6, F-13 à F-15 | Réserves levées par ChatGPT |
 | F-16 | Complété : `forbidden` aussi pour le compte inconnu |
 | F-17 | Complété : les deux pannes sont comptées par `registryFailures`, lu avant toute relecture réussie. Une faute introduite (panne non comptée), détectée |
-| S2 | Corrigé pour la part technique ; S2b au propriétaire |
-| S4 | Voir le tableau |
+| S2 | Corrigé : trace obligatoire, refus sinon ; S2b corrigé par un plafond par vendeur |
+| S4 | Corrigé |
 | S3, S5 | Gardés pour le bilan de charge |
 
 **La revue est à refaire par ChatGPT après cette correction** (règle du propriétaire : on ne clôt pas sur la parole de celui qui a corrigé).
