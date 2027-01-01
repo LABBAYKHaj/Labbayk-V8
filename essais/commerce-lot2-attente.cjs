@@ -9,7 +9,7 @@ const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const comW=process.argv.find(x=>x.startsWith('--wasm='))?.slice(7)||path.join(B,'Commerce/build/Commerce.wasm');
 const comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
-const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),holdNextAccount:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[])});
+const facIdl=({IDL})=>IDL.Service({holdNext:IDL.Func([],[],[]),holdNextAccount:IDL.Func([],[],[]),holdNextAdmin:IDL.Func([],[],[]),release:IDL.Func([],[],[]),isHolding:IDL.Func([],[IDL.Bool],['query']),setAccount:IDL.Func([IDL.Principal,IDL.Nat],[],[])});
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
 const admin=P(2),owner=P(1),chef=P(10),t0=Date.parse('2027-01-01T00:00:00Z');
 const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
@@ -98,6 +98,39 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   { await regler(20n,20n);const p=await pelerin(),id=await demande(p);
     test('W-16','« Vendu » en attente, l offre est suspendue entre-temps : pas de vente',await croise([chef,'markSold',[id,1n,0n]],async()=>k.suspendOffer(o1,(await mine()).version)),'invalid,ok');
     test('W-17','Aucun debit, la demande reste Reservee',[await pl(),await vue(p,id)].join(' | '),'Mecque:20 Medine:20 | reserved:v1:signal=non:verifier=non') }
+  // ----- 8. Autorisation individuelle arrivee trop tard (annexes A1 et A2 ; contre-lecture de ChatGPT du 1er janvier, point 3). Les reponses de
+  // accountOf et de isAdmin ne portent pas d'echeance : le service compte 60 secondes depuis le DEPART de la verification. Le registre factice
+  // retient la reponse, l'horloge avance par pas de 20 secondes (le catalogue continue d'etre relu et reste frais), puis la reponse est relachee. -----
+  { const anonyme=C(Principal.anonymous()),A=C(admin);
+    const tardif=async(retenue,appel,ms)=>{await F[retenue]();const fin=await envoi(...appel);let n=0;
+     do{if(++n>50)throw new Error('l appel n a jamais atteint le registre');await pic.tick()}while(!(await F.isHolding()));
+     for(let r=ms;r>0;r-=20_000){await pic.advanceTime(Math.min(r,20_000));for(let i=0;i<6;i++)await pic.tick()}
+     const catalogue=code(await anonyme.publicOffer(o1));await F.release();return [await fin(),catalogue]};
+    ok(await k.resumeOffer(o1,(await mine()).version));await settle(21_000);   // l'essai 7 a laisse l'offre retiree de la vente
+    await regler(20n,20n);const p=await pelerin();const d={offer:o1,option:1n,offerVersion:(await mine()).version,beds:[2],travelers:[{name:'Voyageur Fictif',gender:{man:null}}],couples:0,contact:'+236 70 00 00 01',note:''};
+    const [a,ca]=await tardif('holdNextAccount',[p,'reserve',['tard',d]],61_000);
+    test('W-22','reserve : le compte a ete lu il y a 61 secondes, le catalogue est encore frais — refuse (registry)',[code(a),ca].join(','),'registry,ok');
+    test('W-23','Rien n a ete cree sur ce droit perime',ok(await C(p).myReservations(0n,50n)).total,0);
+    const id=ok(await C(p).reserve('tard',d));const [b,cb]=await tardif('holdNextAccount',[p,'reserve',['tard',d]],61_000);const encore=await C(p).reserve('tard',d);
+    test('W-24','La meme cle aboutit ensuite ; son REJEU sur un compte lu il y a 61 secondes ne rend pas le numero (registry) ; rejoue a temps, il rend le meme numero, une seule reservation',[code(b),cb,encore.ok===id,ok(await C(p).myReservations(0n,50n)).total].join(','),'registry,ok,true,1');
+    const [t,ct]=await tardif('holdNextAccount',[p,'reserve',['temoin',d]],55_000);
+    test('W-25','Temoin : une reponse arrivee apres 55 secondes est encore acceptee',[code(t),ct].join(','),'ok,ok');
+    const [m,cm]=await tardif('holdNextAccount',[p,'myReservation',[id]],61_000);
+    test('W-26','Lecture de sa reservation sur un compte lu il y a 61 secondes : refusee, aucune donnee rendue ; a temps, elle est servie',[code(m),cm,code(await C(p).myReservation(id))].join(','),'registry,ok,ok');
+    // Proprietaire : dossier de reclamation et preuve. Aucune ligne du budget des lectures n'est prise par un refus.
+    const png=new Uint8Array([0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,1,2,3,4]);
+    ok(await C(p).setProof(id,1n,'image/png',png));ok(await C(p).openClaim(id,2n,'reclamation fictive'));
+    const ev=async()=>ok(await A.status()).events;const e0=await ev();
+    const [c1,cc1]=await tardif('holdNextAdmin',[admin,'claimReservation',[id]],61_000);const e1=await ev();
+    const [c2,cc2]=await tardif('holdNextAdmin',[admin,'proof',[id]],61_000);const e2=await ev();
+    test('W-27','Proprietaire, droit lu il y a 61 secondes : ni le dossier de reclamation ni la preuve ne sont rendus (registry), et aucune ligne de journal n est prise',[code(c1),cc1,code(c2),cc2,e1-e0,e2-e0].join(','),'registry,ok,registry,ok,0,0');
+    test('W-28','A temps, le proprietaire lit le dossier et la preuve, chaque lecture tracee',[code(await A.claimReservation(id)),code(await A.proof(id)),await ev()-e0].join(','),'ok,ok,2');
+    const [h,ch]=await tardif('holdNextAdmin',[admin,'setHajjApproved',[1n,0n,true]],61_000);
+    test('W-29','Agrement Hajj sur un droit du proprietaire lu il y a 61 secondes : refuse, rien n est ecrit (la version 0 est encore celle attendue ensuite)',[code(h),ch,code(await A.setHajjApproved(1n,0n,true))].join(','),'registry,ok,ok');
+    // Prestataire : son droit repose sur accountOf, sans echeance.
+    ok(await A.setProvider(1n,0n,'Prestataire Factice',[{visa:null}],true));const sP={provider:1n},f={status:[],offer:[]};
+    const [s1,cs1]=await tardif('holdNextAccount',[chef,'sellerReservations',[sP,f,0n,10n]],61_000);
+    test('W-30','Prestataire, compte lu il y a 61 secondes : la liste de ses demandes n est pas rendue (registry) ; a temps, elle l est',[code(s1),cs1,code(await k.sellerReservations(sP,f,0n,10n))].join(','),'registry,ok,ok') }
   console.log(`\nTOTAL ${pass+fail} — reussis ${pass}, echecs ${fail}`);process.exitCode=fail?1:0;
  }finally{if(pic)await pic.tearDown();await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -114,7 +114,13 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    await pic.upgradeCanister({canisterId:com,sender:owner,wasm:comW,arg:IDL.encode([IDL.Principal],[reg]),upgradeModeOptions:{wasm_memory_persistence:[{keep:null}],skip_pre_upgrade:[]}});await settle(21_000);
    const a3=await actes(r2);
    test('J-13','Ces deux cles sont conservees apres une mise a jour du service',[cle(a3,'soldBy')===salesA.key.toText(),cle(a3,'cancelledBy')===chiefA.key.toText()].join(','),'true,true');
-   test('J-13b','Aucune methode du contrat ne rend ces cles : la reservation lue par le pelerin et par le vendeur ne les contient pas',[J(ok(await C(p2.key).myReservation(r2))).includes(salesA.key.toText()),J(ok(await C(salesA.key).sellerReservations(sA,{status:[],offer:[]},0n,50n))).includes(chiefA.key.toText())].join(','),'false,false')}
+   test('J-13b','Aucune methode du contrat ne rend ces cles : la reservation lue par le pelerin et par le vendeur ne les contient pas',[J(ok(await C(p2.key).myReservation(r2))).includes(salesA.key.toText()),J(ok(await C(salesA.key).sellerReservations(sA,{status:[],offer:[]},0n,50n))).includes(chiefA.key.toText())].join(','),'false,false');
+   // Independamment du decodeur : le Candid GENERE par le compilateur pour la copie d'essai ne differe du contrat gele que par le lecteur d'essai.
+   // Le service du depot (la copie sans ces remplacements) n'expose donc ni le lecteur ni les champs internes.
+   const lignes=f=>fsJ.readFileSync(f,'utf8').split('\n').map(x=>x.trim()).filter(Boolean);
+   const gele=lignes(path.join(B,'../contrat/Commerce-lot2.did')),reste=gele.slice();
+   const enPlus=lignes(path.join(tmpJ,'Commerce.did')).filter(l=>{const i=reste.indexOf(l);if(i<0)return true;reste.splice(i,1);return false}).sort();
+   test('J-13c','Candid genere de la copie d essai : en plus du contrat gele, seulement le lecteur d essai et son type ; rien en moins ; le contrat gele ne nomme ni le lecteur ni les champs internes',[enPlus.join(' '),reste.length,/\b(essaiActes|soldBy|cancelledBy|Acts)\b/.test(gele.join('\n'))].join(' | '),'cancelledBy: opt principal; essaiActes: (id: nat) -> (opt Acts) query; record { soldBy: opt principal; type Acts = }; | 0 | false')}
   // Le budget des lectures (5 dans cette copie) : 3 lectures en J-1 et J-1b, 1 en J-2b, encore 1 pour le remplir.
   test('J-2c','La derniere place du budget des lectures est prise par une lecture tracee',code(await C(admin).claimReservation(r1)),'ok');
   const s1=ok(await C(admin).status());

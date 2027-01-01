@@ -279,9 +279,14 @@ persistent actor class Commerce(registry : Principal) {
 
   // ======================= Controles aupres du registre : jamais d'identite recue en argument =======================
   func mapErr(e : RError) : Error { switch e { case (#suspended) #suspended; case (#notOperational) #notOperational; case (#expired) #notOperational; case (#notFound) #notFound; case (#unauthenticated) #unauthenticated; case (#unavailable) #unavailable; case _ #forbidden } };
+  // Fraicheur d'une autorisation INDIVIDUELLE (annexes A1 et A2 : 60 secondes au plus, refus si le droit n'est plus verifiable). Les reponses de
+  // isAdmin et de accountOf ne portent pas d'echeance : leur validite est comptee ICI, depuis le DEPART de la verification. Une reponse arrivee
+  // 60 secondes ou plus apres ce depart ne vaut plus rien : erreur registry, rien n'est ecrit, rien n'est restitue. (decide porte sa propre echeance.)
+  func late(t0 : Time) : Bool { Time.now() - t0 >= FRESH_NS };
   func asAdmin(caller : Principal) : async* ?Error {
-    if (anon(caller)) return ?#unauthenticated;
-    try { switch (await reg.isAdmin(caller)) { case (#ok true) null; case (#ok false) ?#forbidden; case (#err e) ?mapErr(e) } } catch (_) { registryFailures += 1; ?#registry } };
+    if (anon(caller)) return ?#unauthenticated; let t0 = Time.now();
+    try { let r = await reg.isAdmin(caller); if (late(t0)) { registryFailures += 1; return ?#registry };
+      switch r { case (#ok true) null; case (#ok false) ?#forbidden; case (#err e) ?mapErr(e) } } catch (_) { registryFailures += 1; ?#registry } };
   // Droit d'un vendeur : pour une agence, decision du registre ; pour un prestataire, le compte de l'appelant doit etre le prestataire agree.
   func asSeller(caller : Principal, s : Seller, op : ROperation) : async* ?Error {
     if (anon(caller)) return ?#unauthenticated;
@@ -290,7 +295,8 @@ persistent actor class Commerce(registry : Principal) {
         case (#agency a) { switch (await reg.decide(a, caller, op)) {
             case (#ok d) { if (d.allowed and d.validUntil > Time.now()) null else { switch (d.blockedBy) { case (?e) ?mapErr(e); case null ?#forbidden } } };
             case (#err e) ?mapErr(e) } };
-        case (#provider p) { switch (await reg.accountOf(caller)) {
+        case (#provider p) { let t0 = Time.now(); let ra = await reg.accountOf(caller); if (late(t0)) { registryFailures += 1; return ?#registry };
+          switch ra {
             case (#ok (?acc)) { if (acc != p) return ?#forbidden; switch (Map.get(providerRows, Nat.compare, p)) { case (?row) { if (row.active or op == #suspendOffer or op == #safetyRead) null else ?#suspended }; case null ?#forbidden } };
             case (#ok null) ?#forbidden; case (#err e) ?mapErr(e) } } }
     } catch (_) { registryFailures += 1; ?#registry } };
@@ -464,7 +470,9 @@ persistent actor class Commerce(registry : Principal) {
   // ======================= Plateforme =======================
   public shared ({caller}) func setHajjApproved(agency : AgencyId, expected : Version, approved : Bool) : async Result<Version> {
     if (anon(caller)) return #err(#unauthenticated);
+    let t0 = Time.now();
     let exists : Bool = try { let fa = reg.isAdmin(caller); let fb = reg.agenciesBrief([agency]); let ra = await fa; let rb = await fb;
+      if (late(t0)) { registryFailures += 1; return #err(#registry) };   // droit du proprietaire lu depuis 60 secondes ou plus : rien n'est ecrit
       switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden); case (#err e) return #err(mapErr(e)) };
       switch rb { case (#ok x) x.items.size() == 1; case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) };
     if (not exists) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
@@ -726,9 +734,14 @@ persistent actor class Commerce(registry : Principal) {
   // =============================== LOT 2 : reservation (annexe A12) ===============================
   // Trois etats : Reserve, Vendu, Annule. Les places ne bougent qu'a « Vendu » (retrait) et a l'annulation d'une vente (retour, une seule fois).
   transient let CODE_ALPHABET : [Char] = ['A','B','C','D','E','F','G','H','J','K','L','M','N','P','Q','R','S','T','U','V','W','X','Y','Z','2','3','4','5','6','7','8','9'];
-  func asAccount(caller : Principal) : async* {#ok : AccountId; #err : Error} {
+  // accountRaw : la lecture du compte, SANS controle de fraicheur ; reserve seul l'emploie, parce qu'il a encore une attente (le tirage du numero)
+  // et controle la fraicheur lui-meme, une fois, apres cette derniere attente. Partout ailleurs : asAccount, qui refuse une reponse tardive.
+  func accountRaw(caller : Principal) : async* {#ok : AccountId; #err : Error} {
     if (anon(caller)) return #err(#unauthenticated);
     try { switch (await reg.accountOf(caller)) { case (#ok (?a)) #ok(a); case (#ok null) #err(#forbidden); case (#err e) #err(mapErr(e)) } } catch (_) { registryFailures += 1; #err(#registry) } };
+  func asAccount(caller : Principal) : async* {#ok : AccountId; #err : Error} {
+    let t0 = Time.now(); let r = await* accountRaw(caller);
+    switch r { case (#ok _) { if (late(t0)) { registryFailures += 1; return #err(#registry) } }; case _ {} }; r };
   func mintCode() : async* ?Text {
     try { let rnd = await (actor "aaaaa-aa" : actor { raw_rand : () -> async Blob }).raw_rand(); var t = "LBK-"; var i = 0;
       for (x in rnd.vals()) { if (i < 12) { t #= Text.fromChar(CODE_ALPHABET[Nat8.toNat(x) % 32]); i += 1 } }; if (i == 12) ?t else null } catch (_) null };
@@ -757,8 +770,12 @@ persistent actor class Commerce(registry : Principal) {
     if (Nat8.toNat(input.couples) * 2 > n) return #err(#invalid("couples")); if (not okText(input.contact, 40)) return #err(#invalid("contact")); if (input.note.size() > 500) return #err(#invalid("note"));
     // Les deux attentes d'abord ; ensuite tout est verifie et ecrit sans autre attente. Le compte est lu au registre AVANT le tirage du numero :
     // une cle sans compte est refusee sans que le service paie un tirage au hasard (constat R7 de la revue de securite du lot 2).
-    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    // Le compte lu au registre ne vaut que 60 secondes depuis le depart de sa lecture (A1, A2) : controle APRES la derniere attente, donc avant
+    // tout resultat de rejeu et toute creation. Une cle sans compte reste refusee sans tirage.
+    let t0 = Time.now();
+    let acc = switch (await* accountRaw(caller)) { case (#ok a) a; case (#err e) return #err(e) };
     let ?code = await* mintCode() else return #err(#unavailable);
+    if (late(t0)) { registryFailures += 1; return #err(#registry) };
     let kk = "u" # Nat.toText(acc) # "/reserve/" # key; let content = to_candid (input);
     switch (Map.get(keys, Text.compare, kk)) { case (?k) { return if (k.content == content) #ok(k.id) else #err(#conflict) }; case null {} };
     if (n > setting("travelers.max")) return #err(#invalid("travelers"));   // apres la recherche de cle : un rejeu deja enregistre reste servi

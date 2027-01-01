@@ -12,7 +12,8 @@
 //   --lot1 : module du lot 1 (revision a07eae2) pour l'essai de mise a jour lot 1 -> lot 2. Sans cet argument, le script tente de le
 //   compiler depuis l'historique git (git show a07eae2:backend/Commerce/src/Commerce.mo). Dans les deux cas l'empreinte du module doit etre celle
 //   enregistree pour le lot 1 (backend/EMPREINTES.json a la revision 9d666ca de develop). Sans module de reference conforme, l'essai U est
-//   NON CONCLUANT : le script le dit et sort avec le code 3, jamais 0.
+//   NON CONCLUANT : le script le dit et sort avec le code 3, jamais 0. Avec le module seul, sans la source du lot 1 (pas d'historique git),
+//   U-6 et U-7 ne peuvent pas etre joues : le bilan est PARTIEL, le script le dit et sort aussi avec le code 3. Code 0 : bilan COMPLET seulement.
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os'),cp=require('node:child_process');
 const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/core/candid');
 const {PocketIc,PocketIcServer}=require('@dfinity/pic');
@@ -26,7 +27,7 @@ const admin=P(2),owner=P(1),t0=Date.parse('2027-01-01T00:00:00Z'),day=86400000;
 const J=x=>JSON.stringify(x,(k,v)=>typeof v==='bigint'?v+'n':v);
 const code=r=>'ok' in r?'ok':Object.keys(r.err)[0];
 const ok=r=>{if(!(r&&'ok' in r))throw new Error('preparation : '+J(r));return r.ok};
-let pass=0,fail=0,nonConcluant=false;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
+let pass=0,fail=0,nonConcluant=false,partiel=false;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
 const note=t=>console.log('MESURE '+t);
 const image=n=>{const b=new Uint8Array(n).fill(5);b.set([0xFF,0xD8,0xFF]);return b};
 
@@ -145,7 +146,10 @@ async function monde(server,wasm){
   const REF_LOT1='0505dbce4e734125f138125aa8fc3ad4c2b1f333d9456fca1f68599471ef650d';   // backend/Commerce/build/Commerce.wasm dans backend/EMPREINTES.json, develop a 9d666ca
   const sha=f=>require('node:crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   let lot1=process.argv.find(x=>x.startsWith('--lot1='))?.slice(7),srcLot1=null;
-  if(!lot1){try{srcLot1=cp.execFileSync('git',['show','a07eae2fbb0b92422d94b74a322f00e1fdcc9e94:backend/Commerce/src/Commerce.mo'],{cwd:racine,encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','ignore']});lot1=compiler(srcLot1,path.join(tmp,'lot1'))}catch(_){lot1=null}}
+  // La SOURCE du lot 1 (historique git) sert aux copies reduites de U-6 et U-7, meme quand le module est fourni par --lot1.
+  // --sans-historique : ne pas lire l'historique (pour essayer le cas « module conforme seul »).
+  if(!process.argv.includes('--sans-historique')){try{srcLot1=cp.execFileSync('git',['show','a07eae2fbb0b92422d94b74a322f00e1fdcc9e94:backend/Commerce/src/Commerce.mo'],{cwd:racine,encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','ignore']})}catch(_){srcLot1=null}}
+  if(!lot1){try{lot1=srcLot1?compiler(srcLot1,path.join(tmp,'lot1')):null}catch(_){lot1=null}}
   if(lot1&&fs.existsSync(lot1)){const h=sha(lot1);test('U-0','Le module de reference du lot 1 (revision a07eae2) a l empreinte enregistree pour le lot 1',h,REF_LOT1);if(h!==REF_LOT1)lot1=null}else lot1=null;
   if(!lot1){nonConcluant=true;console.log('NON CONCLUANT U : pas de module de reference du lot 1 conforme (ni --lot1, ni historique git). La mise a jour lot 1 -> lot 2 n est PAS prouvee par ce passage.')}
   else{const u=await monde(server,lot1);mondes.push(u);
@@ -174,9 +178,12 @@ async function monde(server,wasm){
      test('U-6','Budget de l administration conserve a travers la mise a jour : 4 actes au lot 1, puis 2 acceptes et le 3e refuse au lot 2 (budget de 6)',[av.join('+'),ap.join('+')].join(' | '),'ok+ok+ok+ok | ok+ok+unavailable');
      const L=[];for(let i=0;i<6;i++)L.push(code(await w.C(admin).claims(0n,10n)));
      test('U-7','Budget des lectures, nouveau au lot 2 : il part de zero apres la mise a jour et reste separe (5 lectures servies, la 6e refusee), alors que le budget de l administration est plein',L.join('+'),'ok+ok+ok+ok+ok+unavailable')}}
-   else console.log('SAUTE U-6, U-7 : ces controles demandent la source du lot 1 (historique git), pas seulement son module.')}
+   else{partiel=true;console.log('SAUTE U-6, U-7 : ces controles demandent la source du lot 1 (historique git), pas seulement son module. Le bilan de la mise a jour est PARTIEL.')}}
 
   console.log(`\nRevue de securite du lot 2 : ${pass} controles conformes au constat decrit, ${fail} non conformes`);
+  // Trois bilans, jamais confondus : COMPLET (U-0 a U-7 joues, code 0 si tout est conforme) ; PARTIEL (module conforme mais sans la source du lot 1 :
+  // U-6 et U-7 non joues, code 3) ; NON CONCLUANT (pas de module de reference conforme : aucune mise a jour prouvee, code 3).
+  console.log('BILAN DE LA MISE A JOUR lot 1 -> lot 2 : '+(nonConcluant?'NON CONCLUANT (aucun module de reference conforme)':partiel?'PARTIEL (U-0 a U-5 joues ; U-6 et U-7 NON joues)':'COMPLET (U-0 a U-7 joues)'));
  }finally{for(const x of mondes){try{await x.pic.tearDown()}catch(_){}}await server.stop();fs.rmSync(tmp,{recursive:true,force:true})}
- process.exit(fail?1:nonConcluant?3:0);
+ process.exit(fail?1:(nonConcluant||partiel)?3:0);
 })().catch(e=>{console.error(e);process.exit(2)});
