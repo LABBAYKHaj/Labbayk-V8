@@ -1,0 +1,48 @@
+// Inclus dans npm --prefix frontend test avant la compilation des services.
+import '../commerce-suivi/tests/chambres.test.mjs';
+import '../commerce-suivi/tests/paiements.test.mjs';
+import '../commerce-suivi/tests/plans.test.mjs';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {checkFile,roomPage,routes,render} from '../commerce-suivi/dossier.js';
+
+test('Le contrat du suivi est celui du 3a gelé',()=>{
+  const did=readFileSync(new URL('../../contrat/Commerce-lot3a.did',import.meta.url));
+  assert.equal(createHash('sha256').update(did).digest('hex'),
+    '83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a');
+});
+
+test('Dossier du pèlerin, correspondance et absence de notes et de placements internes',()=>{
+  const r={id:3n,code:'test',seller:{agency:9n},status:{sold:null},snapshot:{totalXaf:90n}};
+  const f={reservation:r.id,code:r.code,steps:[],beds:[],status:r.status,ledger:{reservation:r.id,totalXaf:90n}};
+  checkFile(f,r,null);
+  assert.throws(()=>checkFile(f,r,{agency:8n}));
+  assert.throws(()=>checkFile(f,r,{provider:9n}));
+  for(const diff of [{reservation:1n},{code:'autre'},{status:{cancelled:null}},
+    {placements:[]},{steps:[{note:'privé'}]},{beds:[{occupants:[]}]},{ledger:{reservation:r.id,totalXaf:99n}}]){
+    assert.throws(()=>checkFile({...f,...diff},r,null));
+  }
+});
+
+test('Les profils visiteur et propriétaire ne présentent pas le menu des dossiers',()=>{
+  assert.deepEqual(routes('visite',{}).map(x=>x[0]),['verify']);
+  assert.deepEqual(routes('owner',{admin:true}).map(x=>x[0]),['model','status','verify']);
+});
+
+test('Une liste de chambres modifiée entre deux pages bloque la publication',async()=>{
+  const head={anchor:1n,total:2n,items:[{id:1n}],setVersion:3n};
+  const load=partial=>roomPage(async(_,offer,hotel,offset)=>offset===0n?head:{...head,items:[{id:2n}],...partial},1n,3n);
+  assert.equal((await load({})).items.length,2);
+  for(const change of [{anchor:2n},{setVersion:4n},{items:[]},{total:3n}])await assert.rejects(load(change));
+});
+
+test('Un reçu annulé dans la boîte ne présente aucun téléchargement',async()=>{
+  const ui={esc:String,date:String,action:()=>assert.fail(),call:async()=>({
+    total:1n,items:[{kind:{receipt:1n},number:'test',at:0n,void:true}]
+  })};
+  const html=await render(ui,{view:'box'});
+  assert.match(html,/Annulé/);
+  assert.doesNotMatch(html,/Télécharger/);
+});
