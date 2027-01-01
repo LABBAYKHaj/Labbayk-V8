@@ -54,8 +54,11 @@ async function list(ui,route){
 }
 function summary(ui,f,r){
   const p=f.progress;
+  const payment='cancelled' in f.status
+    ? ['Solde à l’annulation',ui.money(f.ledger.dueXaf)]
+    : ['Paiement',p.paymentComplete?'Soldé':ui.money(f.ledger.dueXaf)+' à régler'];
   return '<section class="card stack"><h2>Préparation du départ</h2><div class="grid">'+
-    [['Paiement',p.paymentComplete?'Soldé':ui.money(f.ledger.dueXaf)+' à régler'],
+    [payment,
      ['Pièces validées',p.docsValidated+' / '+p.docsTotal],
      ['Lits attribués',p.bedsAssigned+' / '+p.bedsTotal],
      ['Étapes obligatoires',p.stepsDone+' / '+p.stepsRequired]]

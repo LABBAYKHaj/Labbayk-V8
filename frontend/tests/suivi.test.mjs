@@ -46,3 +46,27 @@ test('Un reçu annulé dans la boîte ne présente aucun téléchargement',async
   assert.match(html,/Annulé/);
   assert.doesNotMatch(html,/Télécharger/);
 });
+
+test('Avancement, solde historique après annulation et montant à régler uniquement sur vente active',async()=>{
+  for(const seller of [null,{agency:9n}]){
+    for(const cancelled of [false,true]){
+      for(const dueXaf of [30n,0n]){
+        const status=cancelled?{cancelled:null}:{sold:null};
+        const r={id:3n,code:'test',seller:{agency:9n},status,soldAt:[1n],travelers:[],snapshot:{offerTitle:'Essai',totalXaf:90n}};
+        const f={reservation:r.id,code:r.code,status,steps:[],beds:[],ledger:{reservation:r.id,totalXaf:90n,dueXaf},
+          progress:{paymentComplete:dueXaf===0n,docsValidated:0n,docsTotal:0n,bedsAssigned:0n,bedsTotal:0n,stepsDone:0n,stepsRequired:0n}};
+        const ui={seller,can:()=>false,action:()=>'',esc:String,money:n=>n+' FCFA',
+          call:async method=>({myReservation:r,sellerReservations:{items:[r]},myFile:f,sellerFile:f})[method]};
+        const html=await render(ui,{view:'file',id:r.id,code:r.code,offset:0n,tab:'summary'});
+        if(cancelled){
+          assert.doesNotMatch(html,/à régler|Soldé/);
+          assert.match(html,/Solde à l’annulation/);
+          assert.ok(html.includes('<strong>'+dueXaf+' FCFA</strong>'));
+        }else{
+          assert.match(html,dueXaf?/30 FCFA à régler/:/Soldé/);
+          assert.doesNotMatch(html,/Solde à l’annulation/);
+        }
+      }
+    }
+  }
+});
