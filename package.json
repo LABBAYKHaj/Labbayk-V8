@@ -20,7 +20,9 @@
     "test:commerce": "npm run test:commerce-essais && npm run test:fautes-lot1 && npm run test:fautes-lot2",
     "test:sans-fautes-commerce": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite && npm run test:livraison-r3 && npm run test:registre-r4 && npm run test:commerce-essais",
     "test:securite": "node essais/securite-r3.cjs && node essais/securite-r3.cjs --avant --court && node essais/mise-a-jour-r3.cjs && node essais/garde-memoire.cjs",
-    "test": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite && npm run test:livraison-r3 && npm run test:registre-r4 && npm run test:commerce"
+    "test": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite && npm run test:livraison-r3 && npm run test:registre-r4 && npm run test:commerce",
+    "test:livraison-essai-t2": "node livraison/essai-t2/verifier.cjs",
+    "test:repetition-essai-t2": "node essais/repetition-essai-t2.cjs"
   },
   "devDependencies": {
     "@dfinity/pic": "0.25.0",

@@ -1,0 +1,11 @@
+# LABBAYK V8 — reseau d'essai : MISE A JOUR du registre vers R4 (variante 45B). Aucune creation de canister.
+# A utiliser en mode upgrade, avec no_create, sur ewgf4-nqaaa-aaaau-ahnba-cai uniquement, memoire conservee.
+# L'argument est celui du paquet d'origine ; il ne remplace pas l'administrateur en place (prouve en local, 31 decembre 2026).
+canisters:
+  - name: registre
+    build:
+      steps:
+        - type: pre-built
+          path: wasm/Entreprise-45B-R4.wasm
+          sha256: 0f924a146cd24167e4e08fb7162df06ac04a49d6645d52988aa8232027773ee3
+    init_args: '(principal "rrkah-fqaaa-aaaaa-aaaaq-cai")'
