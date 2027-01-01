@@ -1,0 +1,13 @@
+#commerce .offers-view [hidden] { display:none !important }
+#commerce .offers-view fieldset { min-inline-size:0; border:1px solid #b8d3ca; border-radius:14px; padding:12px; margin:0 }
+#commerce .offers-view legend { color:#125a4d; font-weight:700; padding-inline:6px }
+#commerce .offers-view summary { cursor:pointer; font-weight:600; color:#125a4d; padding:10px 0 }
+#commerce .offers-view input[type=checkbox] { width:1.2rem; min-height:1.2rem; height:1.2rem; flex:none; margin-right:8px }
+#commerce .offers-view input[type=file] { white-space:normal; padding:8px 4px; font-size:.9em }
+#commerce .offers-view img { width:100%; max-width:460px; display:block; border-radius:10px }
+#commerce .offers-view p { white-space:pre-line; overflow-wrap:anywhere }
+#commerce .offers-view .placesForm, #commerce .offers-view .offer-rate {
+  border-top:1px solid #d6e6df; padding-top:12px; margin-top:12px
+}
+#commerce .offers-view .offer-rate { padding:12px; background:#f4f8f6; border-radius:10px }
+#commerce .offers-view .grid > *, #commerce .offers-view .row > * { min-width:0; max-width:100% }
