@@ -1,4 +1,4 @@
-// GABARIT DE CONTRAT, lots 1, 2 et 3 de la tranche 2. Lots 1 et 2 : geles, inchanges (46 methodes). Lot 3 : PROJET a relire. Sert uniquement a produire le fichier Candid. Aucune logique.
+// GABARIT DE CONTRAT, lots 1, 2 et 3a de la tranche 2. Lots 1 et 2 : geles, inchanges (46 methodes). Lot 3a : PROJET version 2, a relire. Sert uniquement a produire le fichier Candid. Aucune logique.
 import Runtime "mo:core/Runtime";
 persistent actor class Commerce(registry : Principal) {
   public type AgencyId = Nat; public type AccountId = Nat; public type OfferId = Nat; public type HotelId = Nat; public type OptionId = Nat;
@@ -196,20 +196,23 @@ persistent actor class Commerce(registry : Principal) {
   public shared func claimReservation(reservation : ReservationId) : async BookingResult<Reservation> { todo() };
   // ===== LOT 2 — Verification publique d'un numero de reservation =====
   public query func verifyReservation(code : Text) : async BookingResult<Verification> { todo() };
-  // =============================== LOT 3 : suivi apres « Vendu » — PROJET a relire, rien n'est gele ===============================
-  // Les 46 methodes et tous les types des lots 1 et 2 ci-dessus sont inchanges : le lot 3 n'ajoute que des types et des methodes.
+  // =============================== LOT 3a : suivi apres « Vendu » — PROJET version 2, a relire, rien n'est gele ===============================
+  // Les 46 methodes et tous les types des lots 1 et 2 ci-dessus sont inchanges : le lot 3a n'ajoute que des types et des methodes.
   // Aucun depot de fichier (A11 : un etat par piece). Aucun message. Aucune purge du journal. Aucun argent ne passe par la plateforme.
+  // Avis et reclamations : lot 3b, contrat a part, cumulatif sur celui-ci. Rien de 3b n'est fige ici.
   public type TravelerId = Nat;   // rang du voyageur dans Reservation.travelers ; 0 = le responsable. Stable : une demande ne se modifie pas
-  public type PaymentId = Nat; public type RoomId = Nat; public type ReviewId = Nat; public type CaseId = Nat; public type ItemId = Nat;
-  // Erreurs des methodes du lot 3 : celles du lot 1, plus six cas. Les types Error et BookingError restent ceux des lots 1 et 2.
+  public type PaymentId = Nat; public type RoomId = Nat; public type ItemId = Nat;
+  // Erreurs des methodes du lot 3a : celles du lot 1, plus six cas. Les types Error et BookingError restent ceux des lots 1 et 2.
   public type TrackError = {#unauthenticated; #forbidden; #notFound; #invalid : Text; #stale; #conflict; #limit; #suspended; #notOperational; #unavailable; #registry; #browseClosed; #hajjNotApproved;
     #notSold;         // l'action exige une vente active : etat « Vendu », non annulee
     #overpaid : Nat;  // versement superieur au reste du ; le nombre rendu est le reste du, en francs CFA
     #bedTaken;        // lit deja occupe
     #roomType;        // la chambre a plus de lits que le type de chambre vendu a ce voyageur
     #mixedRoom;       // hommes et femmes separes ; seule exception : un couple marie designe, seul dans une chambre de 2 (A7)
-    #tooLate };       // delai depasse : avis, modification d'un avis, nouvelle reclamation
+    #bedAssigned };   // couple non modifiable : l'un des voyageurs d'une paire ajoutee, retiree ou changee a deja un lit
   public type TrackResult<T> = {#ok : T; #err : TrackError};
+  // Motif stable pour lequel une action est fermee a l'appelant ; l'ecran le traduit. Aucun detail sur un tiers.
+  public type Block = {#role; #notSold; #cancelled; #limit; #suspended; #bedAssigned; #nothingDue};
 
   // ---------- Plan de suivi d'une offre : pieces demandees et cases de la liste de controle ----------
   // Les numeros (ItemId) ne changent jamais et ne sont jamais reutilises. Une ligne retiree du plan disparait des dossiers, son historique reste au journal.
@@ -227,13 +230,14 @@ persistent actor class Commerce(registry : Principal) {
   public type Payment = {
     id : PaymentId; reservation : ReservationId;
     receipt : Text;          // numero du recu, verifiable par tous ; le PDF est fabrique par l'interface a partir de cette ligne
-    amountXaf : Nat; paidOn : Day; method : PaymentMethod; note : Text; at : Time;
-    atSale : Bool;           // vrai : le montant saisi a « Vendu » (lot 2), repris ici une seule fois, s'il n'est pas nul
-    reversedAt : ?Time; reverseReason : ?Text };   // contre-ecriture : la ligne reste, son recu devient « annule », elle ne compte plus
+    amountXaf : Nat; note : Text; at : Time;
+    atSale : Bool;           // vrai : le montant saisi a « Vendu » (lot 2), repris ici exactement une fois s'il n'est pas nul ; nul : aucune ligne, aucun recu
+    paidOn : ?Day; method : ?PaymentMethod;        // null seulement si atSale : « Vendu » ne les a pas recueillis, le service n'invente ni date ni moyen
+    reversedAt : ?Time; reverseReason : ?Text };   // contre-ecriture : annotation de la ligne, pas une ligne de plus ; le recu devient « annule » et ne compte plus
   public type Ledger = {reservation : ReservationId; totalXaf : Nat;   // prix fige a la reservation
     paidXaf : Nat;           // somme des versements non annules
     dueXaf : Nat; payments : [Payment]; version : Version};
-  public type ReceiptCheck = {receipt : Text; paidOn : Day; reversed : Bool};   // verification publique : ni nom, ni montant, ni numero de reservation
+  public type ReceiptCheck = {receipt : Text; at : Time; reversed : Bool};   // verification publique : ni nom, ni montant, ni numero de reservation
 
   // ---------- Pieces : un etat par voyageur et par piece, sans fichier ----------
   public type DocState = {#missing; #received; #validated; #redo};   // redo : a reprendre, avec un motif
@@ -242,16 +246,25 @@ persistent actor class Commerce(registry : Principal) {
   // ---------- Chambres : definies par le vendeur, par offre et par hotel ; partagees entre les reservations vendues de l'offre ----------
   public type Couple = {a : TravelerId; b : TravelerId};   // les deux membres d'un couple marie, designes ; jamais deduits du nombre de couples
   public type RoomInput = {hotel : HotelId; name : Text; beds : Nat8};   // 1 a 8 lits
+  // Vue du vendeur seulement : jamais rendue a un pelerin.
   public type Occupant = {reservation : ReservationId; code : Text; traveler : TravelerId; name : Text; gender : Gender; bed : Nat8};
   public type Room = {id : RoomId; offer : OfferId; hotel : HotelId; name : Text; beds : Nat8; occupants : [Occupant];
     published : Bool;        // faux : le pelerin ne voit pas encore sa chambre
     version : Version; updatedAt : Time};
-  // Vue d'un lit dans le dossier. Le pelerin ne recoit que les lits de SA reservation, et seulement quand la chambre est publiee :
-  // ses compagnons de chambre d'une autre reservation ne sont jamais nommes ni comptes.
-  public type Bed = {traveler : TravelerId; hotel : HotelId; room : RoomId; roomName : Text; bed : Nat8; published : Bool; changedAt : Time};
+  // Liste des chambres d'une offre dans un hotel. setVersion change a toute modification d'une chambre du lot (creation, reglage, retrait,
+  // affectation, liberation, publication) : publishRooms l'exige, pour ne jamais publier un etat que le vendeur n'a pas relu.
+  public type RoomPage = {items : [Room]; total : Nat; anchor : Nat; setVersion : Version};
+  public type Spot = {room : RoomId; roomName : Text; bed : Nat8; published : Bool};
+  // Place d'un voyageur dans un hotel de sa reservation : une ligne par (voyageur, hotel), qu'il ait un lit ou non.
+  // version : change a chaque affectation, deplacement ou liberation de CE voyageur dans CET hotel ; assignBed et unassignBed l'exigent.
+  public type Placement = {traveler : TravelerId; hotel : HotelId; spot : ?Spot; version : Version; changedAt : ?Time};
+  // Ce que le pelerin recoit : seulement les voyageurs de SA reservation, et seulement quand la chambre est publiee.
+  // Les occupants d'une autre reservation ne sont ni nommes ni comptes. L'ecran retrouve les noms par myReservation.
+  public type MyBed = {traveler : TravelerId; hotel : HotelId; roomName : Text; bed : Nat8; changedAt : Time};
 
   // ---------- Liste de controle et « pret au depart » (calcule, jamais un quatrieme etat) ----------
-  public type StepStatus = {step : ItemId; done : Bool; note : Text; at : Time};   // note interne : vide pour le pelerin
+  public type StepStatus = {step : ItemId; done : Bool; note : Text; at : Time};   // vue du vendeur : note interne
+  public type MyStep = {step : ItemId; done : Bool; at : Time};                    // vue du pelerin : pas de note
   public type Progress = {
     paymentComplete : Bool;              // calcule : reste du a zero
     docsTotal : Nat; docsValidated : Nat;   // calcule : voyageurs x pieces du plan
@@ -259,41 +272,22 @@ persistent actor class Commerce(registry : Principal) {
     stepsRequired : Nat; stepsDone : Nat;   // cases manuelles obligatoires
     ready : Bool };                      // vente active ET tout ce qui precede est complet ; une annulation ou une correction le retire
 
-  // ---------- Avis ----------
-  public type ReviewInput = {rating : Nat8; comment : Text;   // note de 1 a 5 ; 1 000 signes au plus
-    displayName : Text };    // prenom d'affichage choisi par l'auteur ; jamais tire du nom d'un voyageur
-  public type Reply = {text : Text; at : Time};
-  public type Review = {id : ReviewId; reservation : ReservationId; seller : Seller; offer : OfferId; offerTitle : Text;
-    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; editableUntil : Time;
-    reply : ?Reply; hidden : Bool; version : Version};
-  public type PublicReview = {id : ReviewId; seller : Seller; offer : OfferId; offerTitle : Text;
-    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; reply : ?Reply};
-  public type ReviewFilter = {seller : ?Seller; offer : ?OfferId};
-  public type Rating = {average100 : Nat; count : Nat};   // moyenne x 100 des avis visibles ; rendue seulement a partir du seuil regle
-  public type ReviewReport = {review : Review; reports : Nat; lastReason : Text; lastAt : Time};
-
-  // ---------- Reclamations : historique du pelerin apres cloture, et dossier distinct du vendeur ----------
-  // Dossier du pelerin, une fois clos. Tant qu'il est ouvert, il reste dans Reservation.claim (lot 2), qui redevient null a la cloture.
-  public type ClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; openedAt : Time;
-    text : Text;             // texte du pelerin : rendu a lui seul ; vide pour le vendeur et pour le proprietaire
-    closedAt : Time; conclusion : Text};   // conclusion ecrite par le proprietaire, lisible du pelerin et du vendeur
-  // Reclamation du vendeur : ne montre rien du pelerin, n'ouvre aucune lecture de la reservation, du contact ni de la preuve, ne fige rien.
-  public type SellerCase = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; status : ReservationStatus; at : Time;
-    text : Text;             // rendu au vendeur et au proprietaire ; vide pour le pelerin, qui voit seulement qu'elle existe et sa date
-    closedAt : ?Time; conclusion : ?Text};
-
-  // ---------- Dossier de suivi d'une reservation : une seule lecture, reponse selon le role ----------
+  // ---------- Dossier de suivi d'une reservation : un type par role, aucun champ « vide » a la place d'un champ interdit ----------
   public type FileVersions = {payments : Version; docs : Version; couples : Version; steps : Version};
-  // Ce que l'appelant peut faire maintenant sur ce dossier, et les echeances utiles a l'ecran.
-  public type Allowed = {addPayment : Bool; setDocState : Bool; setCouples : Bool; assignBed : Bool; setStep : Bool;
-    postReview : Bool; reviewUntil : ?Time; replyReview : Bool;
-    openClaim : Bool; claimUntil : ?Time; openSellerCase : Bool};
-  public type File = {reservation : ReservationId; code : Text; status : ReservationStatus;
+  // null : action permise a l'appelant maintenant ; sinon le motif. Le service recontrole le droit a chaque ecriture.
+  public type SellerAllowed = {addPayment : ?Block; paymentsLeft : Nat;
+    reversePayment : ?Block; reversible : [PaymentId]; reversalsLeft : Nat;
+    setDocState : ?Block; assignBed : ?Block; setStep : ?Block};
+  public type SellerFile = {reservation : ReservationId; code : Text; status : ReservationStatus;
     plan : Plan; ledger : Ledger;
-    docs : [DocStatus]; docsShown : Bool;   // faux : l'appelant n'a pas le droit de lire les etats des pieces ; seuls les compteurs de progress sont rendus
-    couples : [Couple]; beds : [Bed]; steps : [StepStatus]; progress : Progress;
-    review : ?Review; closedClaims : [ClosedClaim]; sellerCases : [SellerCase];
-    versions : FileVersions; allowed : Allowed};
+    docs : ?[DocStatus];     // null : l'appelant n'a pas le droit readFiles ; seuls les compteurs de progress sont rendus
+    couples : [Couple]; placements : [Placement]; steps : [StepStatus]; progress : Progress;
+    versions : FileVersions; allowed : SellerAllowed};
+  public type MyAllowed = {setCouples : ?Block};
+  public type MyFile = {reservation : ReservationId; code : Text; status : ReservationStatus;
+    plan : Plan; ledger : Ledger; docs : [DocStatus];
+    couples : [Couple]; beds : [MyBed]; steps : [MyStep]; progress : Progress;
+    couplesVersion : Version; allowed : MyAllowed};
 
   // ---------- Boite du pelerin : acces durable a ses documents, fabriques par l'interface a partir des donnees figees ----------
   public type BoxKind = {#voucher; #confirmation; #receipt : PaymentId};
@@ -309,56 +303,40 @@ persistent actor class Commerce(registry : Principal) {
     placeAlerts : Nat; placeAlertLastAt : ?Time; placesChecks : Nat; placesCheckLastAt : ?Time };   // signaux dates, distincts du stock
   // Stock actuel d'une option : le plus petit nombre de places parmi ses hotels. Jamais la somme des deux hotels d'une paire.
   public type OptionStock = {offer : OfferId; offerTitle : Text; option : OptionId; optionLabel : Text; available : ?Nat; full : Bool};
-  public type TrackStatus = {payments : Nat; rooms : Nat; reviews : Nat; reviewReports : Nat; openClaims : Nat; openSellerCases : Nat;
-    events : Nat; eventsMax : Nat; unlogged : Nat};
+  public type TrackStatus = {payments : Nat; rooms : Nat; plans : Nat; events : Nat; eventsMax : Nat; unlogged : Nat};
 
-  // ===== LOT 3 — Proprietaire =====
+  // ===== LOT 3a — Proprietaire =====
   public query func planModel() : async Plan { todo() };                                     // modele public des pieces et des cases
   public shared func setPlanModel(expected : Version, input : PlanInput) : async TrackResult<Version> { todo() };
-  // Cloture d'une reclamation du pelerin : conclusion ecrite, trace obligatoire. Met fin a la lecture exceptionnelle du proprietaire
-  // et leve le seul verrou de la reclamation ; apres une vente la preuve reste figee (A16).
-  public shared func closeClaim(reservation : ReservationId, expected : Version, conclusion : Text) : async TrackResult<Version> { todo() };
-  public shared func closedClaims(offset : Nat, limit : Nat) : async TrackResult<Page<ClosedClaim>> { todo() };
-  // Lecture des versements d'une reservation : seulement reclamation du pelerin ouverte, chaque lecture tracee.
-  public shared func claimLedger(reservation : ReservationId) : async TrackResult<Ledger> { todo() };
-  public shared func sellerCases(offset : Nat, limit : Nat) : async TrackResult<Page<SellerCase>> { todo() };
-  public shared func closeSellerCase(id : CaseId, conclusion : Text) : async TrackResult<()> { todo() };
-  public shared func reviewReports(offset : Nat, limit : Nat) : async TrackResult<Page<ReviewReport>> { todo() };
-  // Masquer passe toujours (retrait de surete) ; retablir exige la trace.
-  public shared func setReviewHidden(review : ReviewId, expected : Version, hidden : Bool, reason : Text) : async TrackResult<Version> { todo() };
   public shared func trackStatus() : async TrackResult<TrackStatus> { todo() };
-  // ===== LOT 3 — Vendeur : droits existants du registre, aucun droit nouveau =====
+  // ===== LOT 3a — Vendeur : operations que le registre sait deja decider, aucun droit nouveau =====
   public shared func offerPlan(offer : OfferId) : async TrackResult<Plan> { todo() };                                        // readOffers
   public shared func setOfferPlan(offer : OfferId, expected : Version, input : PlanInput) : async TrackResult<Version> { todo() };   // editOffer
   // Versement : cle de rejeu ; expected = Ledger.version. Deux versements simultanes sur le meme reste du : un seul passe, l'autre recoit stale.
-  public shared func addPayment(reservation : ReservationId, key : Text, expected : Version, input : PaymentInput) : async TrackResult<PaymentId> { todo() };   // decideRequest
-  public shared func reversePayment(reservation : ReservationId, payment : PaymentId, expected : Version, reason : Text) : async TrackResult<Version> { todo() };   // decideRequest
+  // Le droit exige (qui note, qui contre-passe) est une decision du proprietaire ; il ne change aucune signature.
+  public shared func addPayment(reservation : ReservationId, key : Text, expected : Version, input : PaymentInput) : async TrackResult<PaymentId> { todo() };
+  public shared func reversePayment(reservation : ReservationId, payment : PaymentId, expected : Version, reason : Text) : async TrackResult<Version> { todo() };
   public shared func setDocState(reservation : ReservationId, expected : Version, traveler : TravelerId, doc : ItemId, state : DocState, reason : Text) : async TrackResult<Version> { todo() };   // verifyDoc
   public shared func createRoom(offer : OfferId, key : Text, input : RoomInput) : async TrackResult<RoomId> { todo() };       // manageTasks
   public shared func updateRoom(room : RoomId, expected : Version, name : Text, beds : Nat8) : async TrackResult<Version> { todo() };
   public shared func removeRoom(room : RoomId, expected : Version) : async TrackResult<()> { todo() };                        // chambre vide seulement
-  // Un voyageur a au plus un lit par hotel : l'affecter ailleurs le deplace. expected = Room.version de la chambre d'arrivee.
-  public shared func assignBed(room : RoomId, expected : Version, reservation : ReservationId, traveler : TravelerId, bed : Nat8) : async TrackResult<Version> { todo() };
-  public shared func unassignBed(room : RoomId, expected : Version, reservation : ReservationId, traveler : TravelerId) : async TrackResult<Version> { todo() };
-  public shared func publishRooms(offer : OfferId, hotel : HotelId, published : Bool) : async TrackResult<Nat> { todo() };    // rend le nombre de chambres changees
-  public shared func offerRooms(offer : OfferId, hotel : HotelId, offset : Nat, limit : Nat) : async TrackResult<Page<Room>> { todo() };   // readRequests
+  // Affecter ou deplacer : un voyageur a au plus un lit par hotel. DEUX preconditions, verifiees puis appliquees en une seule operation :
+  // expected = Room.version de la chambre d'arrivee ; placement = Placement.version du voyageur dans cet hotel (depart compris).
+  // Deux deplacements simultanes du meme voyageur vers deux chambres : un seul reussit, l'autre recoit stale.
+  public shared func assignBed(room : RoomId, expected : Version, reservation : ReservationId, traveler : TravelerId, placement : Version, bed : Nat8) : async TrackResult<Version> { todo() };
+  public shared func unassignBed(reservation : ReservationId, traveler : TravelerId, hotel : HotelId, placement : Version) : async TrackResult<Version> { todo() };
+  // Rend la nouvelle setVersion. expected = RoomPage.setVersion lue par le vendeur.
+  public shared func publishRooms(offer : OfferId, hotel : HotelId, expected : Version, published : Bool) : async TrackResult<Version> { todo() };
+  public shared func offerRooms(offer : OfferId, hotel : HotelId, offset : Nat, limit : Nat) : async TrackResult<RoomPage> { todo() };   // readRequests
   public shared func setStep(reservation : ReservationId, expected : Version, step : ItemId, done : Bool, note : Text) : async TrackResult<Version> { todo() };   // manageTasks
-  public shared func sellerFile(reservation : ReservationId) : async TrackResult<File> { todo() };                            // readRequests ; etats des pieces : readFiles
+  public shared func sellerFile(reservation : ReservationId) : async TrackResult<SellerFile> { todo() };                      // readRequests ; etats des pieces : readFiles
   public shared func dashboard(seller : Seller) : async TrackResult<Dashboard> { todo() };                                    // readRequests
   public shared func sellerStock(seller : Seller, offset : Nat, limit : Nat) : async TrackResult<Page<OptionStock>> { todo() };
-  public shared func replyReview(review : ReviewId, expected : Version, text : Text) : async TrackResult<Version> { todo() };   // une seule reponse ; decideRequest
-  public shared func openSellerCase(reservation : ReservationId, key : Text, text : Text) : async TrackResult<CaseId> { todo() };   // supportManage, ou le prestataire lui-meme
-  // ===== LOT 3 — Pelerin : compte verifie au registre a chaque appel =====
-  public shared func myFile(reservation : ReservationId) : async TrackResult<File> { todo() };
+  // ===== LOT 3a — Pelerin : compte verifie au registre a chaque appel =====
+  public shared func myFile(reservation : ReservationId) : async TrackResult<MyFile> { todo() };
   public shared func myBox(offset : Nat, limit : Nat) : async TrackResult<Page<BoxItem>> { todo() };
   public shared func setCouples(reservation : ReservationId, expected : Version, couples : [Couple]) : async TrackResult<Version> { todo() };
-  // Avis : expected = 0 pour le premier depot, sinon Review.version. Un seul avis par reservation, meme apres masquage.
-  public shared func postReview(reservation : ReservationId, expected : Version, input : ReviewInput) : async TrackResult<Version> { todo() };
-  public shared func reportReview(review : ReviewId, reason : Text) : async TrackResult<()> { todo() };                       // tout inscrit ; une fois par personne et par avis
-  // ===== LOT 3 — Lectures publiques rapides (soumises au reglage de visite libre) =====
-  public query func publicReviews(filter : ReviewFilter, offset : Nat, limit : Nat) : async TrackResult<Page<PublicReview>> { todo() };
-  public query func sellerRating(seller : Seller) : async TrackResult<?Rating> { todo() };
-  public query func offerRating(offer : OfferId) : async TrackResult<?Rating> { todo() };
+  // ===== LOT 3a — Lecture publique rapide =====
   public query func verifyReceipt(receipt : Text) : async TrackResult<ReceiptCheck> { todo() };
   ignore registry;
 };
