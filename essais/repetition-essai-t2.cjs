@@ -8,7 +8,7 @@ const {Principal}=require('@icp-sdk/core/principal'),{IDL}=require('@icp-sdk/cor
 const {PocketIc,PocketIcServer}=require('@dfinity/pic');
 const B=path.resolve(__dirname,'../backend');
 const sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
-const R3=path.join(B,'ref/Entreprise-R3-45B.wasm'),R4=path.join(B,'essai-1c/Entreprise/build/Entreprise.wasm'),COM=path.join(B,'Commerce/build/Commerce.wasm');
+const R3=path.join(B,'ref/Entreprise-R3-45B.wasm'),R4=path.join(B,'essai-1c/Entreprise/build/Entreprise.wasm'),COM=path.join(B,'ref/Commerce-lot2.wasm');   // module des lots 1 et 2, celui du paquet ; la source du depot produit depuis le lot 3a un autre module
 const REF=JSON.parse(fs.readFileSync(path.join(B,'EMPREINTES.json'),'utf8'));
 const regIdl=require(path.join(B,'Entreprise/build/Entreprise.idl.cjs')).idlFactory,comIdl=require(path.join(B,'Commerce/build/Commerce.idl.cjs')).idlFactory;
 const P=n=>{const b=new Uint8Array(32);b[0]=n;b[3]=6;return Principal.selfAuthenticating(b)};
@@ -22,7 +22,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
  const server=await PocketIcServer.start();let pic;
  try{
   test('E-0','Modules de la repetition = references du depot : registre en ligne R3 45B, registre R4 45B, Commerce lots 1 et 2',
-   [sha(R3)===REF['backend/ref/Entreprise-R3-45B.wasm'],sha(R3).slice(0,8),sha(R4)===REF['backend/essai-1c/Entreprise/build/Entreprise.wasm'],sha(R4).slice(0,8),sha(COM)===REF['backend/Commerce/build/Commerce.wasm'],sha(COM).slice(0,8)].join(','),'true,0bcd259a,true,0f924a14,true,'+REF['backend/Commerce/build/Commerce.wasm'].slice(0,8));
+   [sha(R3)===REF['backend/ref/Entreprise-R3-45B.wasm'],sha(R3).slice(0,8),sha(R4)===REF['backend/essai-1c/Entreprise/build/Entreprise.wasm'],sha(R4).slice(0,8),sha(COM)===REF['backend/ref/Commerce-lot2.wasm'],sha(COM).slice(0,8)].join(','),'true,0bcd259a,true,0f924a14,true,'+REF['backend/ref/Commerce-lot2.wasm'].slice(0,8));
   pic=await PocketIc.create(server.getUrl());await pic.setTime(t0);await pic.tick();
   const settle=async(ms=0)=>{if(ms)await pic.advanceTime(ms);for(let i=0;i<10;i++)await pic.tick()};
   const solde=async c=>Number(await pic.getCyclesBalance(c));const T=n=>(n/1e12).toFixed(4)+' T';

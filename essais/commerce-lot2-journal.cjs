@@ -133,7 +133,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    // Independamment du decodeur : le Candid GENERE par le compilateur pour la copie d'essai ne differe du contrat gele que par le lecteur d'essai.
    // Le service du depot (la copie sans ces remplacements) n'expose donc ni le lecteur ni les champs internes.
    const lignes=f=>fsJ.readFileSync(f,'utf8').split('\n').map(x=>x.trim()).filter(Boolean);
-   const gele=lignes(path.join(B,'../contrat/Commerce-lot2.did')),reste=gele.slice();
+   const gele=lignes(path.join(B,'../contrat/Commerce-lot3a.did')),reste=gele.slice();
    const enPlus=lignes(path.join(tmpJ,'Commerce.did')).filter(l=>{const i=reste.indexOf(l);if(i<0)return true;reste.splice(i,1);return false}).sort();
    test('J-13c','Candid genere de la copie d essai : en plus du contrat gele, seulement le lecteur d essai et son type ; rien en moins ; le contrat gele ne nomme ni le lecteur ni les champs internes',[enPlus.join(' '),reste.length,/\b(essaiActes|essaiOrdinaire|soldBy|cancelledBy|Acts)\b/.test(gele.join('\n'))].join(' | '),'cancelledBy: opt principal; essaiActes: (id: nat) -> (opt Acts) query; essaiOrdinaire: () -> (nat) query; record { soldBy: opt principal; type Acts = }; | 0 | false')}
   // Le budget des lectures (5 dans cette copie) : 3 lectures en J-1 et J-1b, 1 en J-2b, encore 1 pour le remplir.
