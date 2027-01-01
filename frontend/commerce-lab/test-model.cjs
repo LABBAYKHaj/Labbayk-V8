@@ -282,7 +282,7 @@ for(const [op,name,limit,key] of [
  });
 }
 for(const [id,name,limit] of [
- ["hotelForm","name",100],["blockForm","reason",300],["offerForm","title",120],
+ ["hotelForm","name",120],["blockForm","reason",500],["offerForm","title",120],
  ["offerForm","about",4000],["offerForm","optionLabel",120],["methodsForm","methods",500]
 ]){
  test(id+" : limite Unicode de "+name,()=>checkInput(id,"",name,limit));

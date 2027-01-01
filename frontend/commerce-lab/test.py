@@ -43,10 +43,18 @@ with sync_playwright() as p:
     click('Enregistrer les places');click('Catalogue')
     check('zéro hôtel = complet', 'Complet' in card('Hajj · séjour complet').inner_text())
     click('Mes hôtels');click('Ajouter un hôtel')
-    unicode_limit('#hotelForm [name=name]', 100)
-    page.locator('input[name=name]').fill('Test hôtel');page.locator('input[name=dist]').fill('365')
+    unicode_limit('#hotelForm [name=name]', 120)
+    hotel = 'Hôtel ' + '𐍈' * 114
+    count = page.evaluate('model.hotels.length')
+    page.locator('input[name=dist]').fill('365')
+    page.locator('input[name=name]').fill(hotel + 'ع')
     click('Ajouter')
-    check('ajout hôtel',text('Test hôtel'))
+    check('121 signes, aucun hôtel créé', page.evaluate('model.hotels.length') == count)
+    page.locator('input[name=name]').fill(hotel)
+    click('Ajouter')
+    check('ajout hôtel à 120 signes sans troncature',
+          text(hotel) and page.evaluate('model.hotels.at(-1).name') == hotel)
+    check('nom complet sans débordement', page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
     role('travel');click('Mes offres');click('Créer une offre')
     check('Travel sans Hajj',page.locator('#newKind option').count()==1)
     unicode_limit('#offerForm [name=title]', 120)
@@ -62,11 +70,22 @@ with sync_playwright() as p:
     check('publication locale',card('Visa LAB').count()==1)
     role('admin');click('Contrôle')
     card('Visa LAB').get_by_role('button',name='Bloquer').click()
-    unicode_limit('#blockForm [name=reason]', 300)
-    page.locator('textarea[name=reason]').fill('Contrôle fictif')
+    unicode_limit('#blockForm [name=reason]', 500)
+    reason = 'Motif ' + '𐍈' * 494
+    state = """() => {
+        const o = model.offers.find(o => o.title === 'Visa LAB');
+        return [o.status, String(offerVersion(o)), o.reason];
+    }"""
+    initial_offer = page.evaluate(state)
+    page.locator('textarea[name=reason]').fill(reason + 'ع')
+    click('Confirmer le blocage')
+    check('501 signes, état et version de l’offre inchangés', page.evaluate(state) == initial_offer)
+    page.locator('textarea[name=reason]').fill(reason)
     click('Confirmer le blocage')
     page.locator('#adminFilter').select_option('blocked')
-    check('filtre et motif blocage','Contrôle fictif' in card('Visa LAB').inner_text())
+    check('filtre et motif de blocage à 500 signes sans troncature',
+          page.evaluate(state)[2] == reason and reason in card('Visa LAB').inner_text())
+    check('motif complet sans débordement', page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
     click('Catalogue')
     check('bloqué absent',card('Visa LAB').count()==0)
     click('Réglages');page.locator('#prices').uncheck();role('visitor')

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-nlPFqQGo/hqphhVOhcgkWkzxzAT/LU/gRsPiOdfSB9w='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-KdnxAK94EhkpQHkz+Fuxn+YdmFGl4XNjJtzxl7angdI='; script-src 'sha256-eZ8gPHbVUkSNIVhMCciKnfqC0w+gfnao/3ZfEvHUVGo='; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Labbayk — Commerce LAB</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#142f2c;background:#f6f8f6;--green:#065548;--muted:#576e6a;--line:#dfe8e4;--mint:#e5f4ee}
@@ -424,14 +424,14 @@ function offerChoice(id,option,version){
 }
 // Comme Text.size() dans Commerce, compter les points de code Unicode.
 // maxlength compte les unités UTF-16 et peut donc couper un nom valide.
-// Conserver les plafonds actuels du LAB, y compris pour l’hôtel et le blocage.
+// Le blocage d’une offre et l’annulation d’une réservation ont des plafonds distincts.
 const textLimits={
  bookForm:{contact:[40,"Téléphone"],note:[500,"Note"]},
  declare:{ref:[80,"Référence"]},
  cancel:{reason:[300,"Motif d’annulation"]},
  claim:{reason:[1000,"Réclamation"]},
- hotelForm:{name:[100,"Nom de l’hôtel"]},
- blockForm:{reason:[300,"Motif de blocage"]},
+ hotelForm:{name:[120,"Nom de l’hôtel"]},
+ blockForm:{reason:[500,"Motif de blocage"]},
  offerForm:{title:[120,"Intitulé"],about:[4000,"Description"],optionLabel:[120,"Nom de l’option"]},
  methodsForm:{methods:[500,"Modalités"]}
 };
