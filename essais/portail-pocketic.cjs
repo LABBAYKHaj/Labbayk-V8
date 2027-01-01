@@ -2,7 +2,7 @@
 // Contre-verification de la n° 40 : parcours depuis la page qui utilise le SDK, sur PocketIC en direct.
 // R4 d'essai 45B + Commerce lots 1 et 2, passerelle HTTP sur 127.0.0.1. Donnees fictives. Aucun reseau exterieur.
 // Apres npm ci, npm run build, npm --prefix frontend ci, npm --prefix frontend run build. Playwright (Node) et Chromium doivent etre installes sur la machine.
-// node essais/portail-pocketic.cjs [largeurs...]   (par defaut 390 320 820 1366 ; SANS_VISITE=1 saute la bascule de visite libre)
+// node essais/portail-pocketic.cjs [largeurs...]   (par defaut 390 320 820 1366 ; SANS_VISITE=1 saute les bascules de visite libre ; ATTENTE_MS regle l attente apres chaque bascule, 95 s par defaut, plus longue qu une relecture des droits par l ecran)
 // Une instance PocketIC neuve par largeur : ports 4980+n (passerelle) et 4381+n (portail). Les identites sont celles, ephemeres, que chaque onglet affiche.
 const path=require('node:path'),fs=require('node:fs'),{spawn}=require('node:child_process'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
@@ -199,7 +199,24 @@ async function scenario(server,browser,width,index){
     await visitor.waitForFunction(()=>document.querySelector('#content19')?.innerText.includes('Séjour Essai'));
     await tab(visitor,'verifier');await visitor.fill('#checkForm [name=code]',codeR);await click(visitor,'#checkForm [type=submit]');const v1=await doc(visitor);
     if(process.env.SANS_VISITE){note(width,'E-18','(bascule de visite libre sautee dans ce passage)',true)}else{
-    ok(await admin.setSetting('public.browse',0n));await sleep(26_000);
+    // ----- Bascule de la visite libre, dossier ouvert : attente plus longue qu une relecture des droits par l ecran (60 s) -----
+    const WAIT=Number(process.env.ATTENTE_MS||95_000);
+    const kept=async p=>{const t=await p.locator('#commerce').innerText();return {ok:!t.includes('Actualiser mon accès')&&!t.includes('Vérification en cours'),t:t.replace(/\s+/g,' ')}};
+    const dossierShown=async()=>!!(await client.locator('#reservationCode').count())&&(await client.locator('#reservationCode').innerText())===codeR;
+    const phase=async(sens,ids3)=>{
+      const k=await kept(client),shown=k.ok&&await dossierShown();
+      note(width,ids3[0],'Visite libre '+sens+', dossier du pelerin inscrit ouvert pendant plus d une relecture des droits : la vue reste ouverte',k.ok&&shown,k.ok&&shown?'':'ecran : « '+k.t.slice(-140)+' »');
+      let reread=false;if(k.ok&&shown){await act(client,'refresh');reread=await dossierShown()&&(await kept(client)).ok}
+      note(width,ids3[1],'Visite libre '+sens+' : le dossier se relit sur le service depuis l ecran',reread);
+      const ko=await kept(owner);
+      note(width,ids3[2],'Visite libre '+sens+' : la vue du proprietaire, reclamation ouverte, reste ouverte',ko.ok&&ko.t.includes('Confidentiel 19'),ko.ok?'':'ecran : « '+ko.t.slice(-140)+' »');
+    };
+    await tab(visitor,'catalogue');
+    const visBefore=(await doc(visitor)).includes('Séjour Essai');
+    ok(await admin.setSetting('public.browse',0n));await sleep(WAIT);
+    await phase('fermee',['V-1','V-2','V-3']);
+    {const t=(await visitor.locator('#commerce').innerText()).replace(/\s+/g,' ');
+     note(width,'V-4','Visite libre fermee : la vue du visiteur sans compte, ouverte sur le catalogue, ne montre plus aucune offre',visBefore&&!t.includes('Séjour Essai')&&!t.includes('Omra du portail'),'avant : offre visible '+visBefore+' ; apres : « '+t.slice(0,150)+' »')}
     await click(visitor,'#back19');await click(visitor,'#open19');await sleep(1500);
     const closedCat=await visitor.locator('#commerce').innerText();
     let v2='(onglet absent)';
@@ -207,7 +224,11 @@ async function scenario(server,browser,width,index){
     const svc=await anon.verifyReservation(codeR),svcCat=await anon.publicOffers?.({kind:[],rubric:[],seller:[]},0n,10n).catch(e=>({err:{appel:String(e.message).slice(0,60)}}));
     note(width,'E-17','Visiteur sans compte, visite libre ouverte : numero verifiable, sans nom',v1.toLowerCase().includes('annul')&&!v1.includes('Client Fictif'));
     note(width,'E-18','Visite libre fermee : aucune offre lisible sans compte a l ecran',!closedCat.includes('Séjour Essai')&&!closedCat.includes('Omra du portail'),'ecran : « '+closedCat.replace(/\s+/g,' ').slice(0,170)+' » ; verification du numero : « '+v2.replace(/\s+/g,' ').slice(0,140)+' » ; service : verifyReservation '+code(svc));
-    ok(await admin.setSetting('public.browse',1n));await sleep(24_000);}
+    ok(await admin.setSetting('public.browse',1n));await sleep(WAIT);
+    await phase('rouverte',['V-5','V-6','V-7']);
+    await click(visitor,'#back19');await click(visitor,'#open19');
+    let back=false;for(let i=0;i<20&&!back;i++){await sleep(1000);back=(await visitor.locator('#commerce').innerText()).includes('Séjour Essai')}
+    note(width,'V-8','Visite libre rouverte : le visiteur sans compte relit le catalogue',back);}
     // ----- Retrait des droits en cours de session -----
     ok(await admin.suspendChief(a.agency,ok(await admin.agency(a.agency)).version));
     await sleep(1000);
@@ -220,7 +241,7 @@ async function scenario(server,browser,width,index){
     const svcAfter=await C(P('chief')).sellerReservations(seller,{offer:[],status:[]},0n,50n);
     note(width,'E-19','Chef suspendu pendant sa session : les menus Ventes et Offres disparaissent, plus aucun nom de client a l ecran ; le service refuse la lecture',gone&&!chiefDoc.includes('Client Fictif')&&code(svcAfter)!=='ok','ecran a jour en '+delay+' s ; service : '+code(svcAfter));
     {const t=await client.locator('#commerce').innerText();const stopped=t.includes('Actualiser mon accès');
-     note(width,'O-1','Observation : ecran du pelerin inscrit apres la bascule de visite libre (information, pas un critere)',true,stopped?'vue fermee : « '+t.replace(/\s+/g,' ').slice(-90)+' »':'vue conservee');
+     note(width,'V-9','Apres les deux bascules et le retrait des droits du chef : la vue du pelerin, dont les droits n ont pas change, est restee ouverte',!stopped,stopped?'vue fermee : « '+t.replace(/\s+/g,' ').slice(-90)+' »':'');
      if(stopped){await click(client,'#nav19 button');await tab(client,'dossiers');await act(client,'open')}}
     // ----- Reponse tardive apres verrouillage -----
     let release,held=false;const gate=new Promise(r=>release=r);
