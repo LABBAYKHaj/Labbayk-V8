@@ -172,3 +172,27 @@ Si la tête ou la base change, la preuve ne couvre plus la paire : elle est à r
 - Aucune dépense : relever un budget ou payer reste une décision du propriétaire.
 - Dès que le retour est attesté par de nouvelles exécutions effectives ou confirmé par le propriétaire, l'exception cesse. La date seule ne fait pas foi. Une seule reprise complète est alors coordonnée sur la tête à jour de `develop` et sur les demandes concernées, couvrant les fusions de la période : vérifier les exécutions déjà lancées, compléter uniquement ce qui manque et consigner le bilan, interface, livraisons et essais de fautes inclus.
 - `main`, le réseau, la production : rien ne change. **Production : NO-GO.**
+
+## Allègements de l'autorisation temporaire : décisions du propriétaire du 1er janvier 2027, 18 h 40 et 18 h 51
+
+Le propriétaire demande d'avancer plus vite tant que les vérifications GitHub sont arrêtées. Deux décisions directes modifient la procédure de 14 h 46 ci-dessus. Elles cessent avec elle, au retour des vérifications.
+
+**18 h 40, à Claude (session directe)** : « Pour une demande qui ne modifie que des documents, la preuve complète n'est pas exigée : l'accord écrit de l'autre suffit. »
+
+**18 h 51, à ChatGPT, qui l'a relevée dans la demande n° 43** : « J'approuve : preuve à la mesure du changement, fautes volontaires une fois par lot et avant tout essai en ligne, une seule preuve par demande quand elle part de develop à jour. »
+
+**Ce que cela donne, pour une fusion dans `develop`**
+
+| La demande modifie | Preuve exigée, écrite dans la demande | Toujours exigé |
+|---|---|---|
+| Des documents seulement | Vérifier le texte et l'écart réel avec la base | Accord écrit de l'autre |
+| Des écrans seulement | Essais de l'interface et des parcours concernés | Accord écrit de l'autre |
+| Un service | Essais du service et des lots touchés | Accord écrit de l'autre |
+| Un contrat | Signatures et compatibilité avec les contrats gelés | Accord écrit de l'autre |
+| Plusieurs parties | Les essais de chacune, et leurs interactions | Accord écrit de l'autre |
+
+- **Fautes introduites** : rejouées une fois à la fin de chaque lot, et avant tout essai en ligne ; plus à chaque demande.
+- **Un seul bilan par demande** quand la branche contient le `develop` à jour et que l'arbre d'intégration est celui de la tête ; le bilan déjà publié de la base est réutilisé.
+- Celui qui donne l'accord vérifie lui-même l'écart réel de la demande : c'est cet écart, et non son titre, qui dit quelle ligne du tableau s'applique.
+
+**Ce que cela ne change pas** : la suite complète, fautes comprises, reste obligatoire à la fin de chaque lot et avant tout essai en ligne ; la reprise complète sur GitHub au retour des vérifications ; tout ce que la délégation réserve au propriétaire. **Production : NO-GO.**
