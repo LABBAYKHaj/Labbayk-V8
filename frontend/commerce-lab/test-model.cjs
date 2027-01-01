@@ -426,4 +426,189 @@ test("Le formulaire du catalogue survit au renouvellement valide, pas au refus",
  assert.equal(read('$("dialogBody").innerHTML'),"");
  assert.doesNotMatch(read('$("view").innerHTML'),/FCFA/);
 });
+
+// A16 · un modèle, une horloge UTC et une identité fictive par scénario.
+// Les contrôles utilisent les transitions du LAB, sans accès au service.
+function bookingScenario(){
+ let ms=86399999,sequence=0;
+ const state=vm.createContext({
+  document:{...doc,addEventListener(){}},console,atob,performance:{timeOrigin:0,now:()=>ms},
+  Date:class extends Date {constructor(...args){super(...(args.length?args:[ms]))}},
+  FormData:class {constructor(f){return new Map(Object.entries(f.values))}},
+  crypto:{getRandomValues:bytes=>bytes.fill(++sequence)}
+ });
+ const read=source=>vm.runInContext(source,state);
+ read(script);
+ read('role="member"');
+ const lab=read('bookingLab');
+ const act=read('changeBooking');
+ const change=(b,action,data={},version=b.version)=>act(b,version,action,data);
+ const select=actor=>{state.actor=actor;read('role=actor')};
+ const asAccount=number=>{
+  state.number=BigInt(number);
+  read('role="member";known.set("member",{account:[number],admin:false,browseOpen:true,validUntil:nowNs()+60000000000n})');
+ };
+ const make=(request,id=1,n=1,contact="Fictif")=>{
+  const o=read('offer')(id),v=o.options[0];
+  const values={party:String(n),couples:"0",contact,rate:"0",note:""};
+  for(let i=0;i<n;i++)Object.assign(values,{["name"+i]:"Fictif",["gender"+i]:"Femme"});
+  return read("createBooking")({
+   dataset:{id:String(id),option:String(v.id),version:String(read("offerVersion")(o)),request},values,
+   elements:{rate:{selectedOptions:[{dataset:{price:String(read("total")(v.rates[0]))}}]}}
+  });
+ };
+ return {lab,read,select,make,change,asAccount,advance:delay=>{ms+=delay}};
+}
+function imageBytes(n,fill=1){
+ const bytes=Buffer.alloc(n,fill);
+ bytes.set([255,216,255]);
+ return "data:image/jpeg;base64,"+bytes.toString("base64");
+}
+test("A16 · dix créations réussies, rejeu et passage à minuit UTC",()=>{
+ const {lab,make,change,advance,asAccount}=bookingScenario();
+ assert.ok(make("invalide",1,1,"").error);
+ for(let i=0;i<10;i++){
+  const {booking:b}=make("r"+i);
+  assert.ok(b);
+  if(i<9)assert.equal(change(b,"cancel",{reason:"Changement"}),"");
+ }
+ const newest=lab.rows[0],before=lab.audit.length;
+ assert.equal(make("r9").booking,newest);
+ assert.ok(make("r9",1,1,"autre").error);
+ assert.match(make("r10").error,/quotidien/);
+ assert.equal(lab.audit.length,before);
+ asAccount(2);
+ assert.ok(make("r10").booking);
+ asAccount(1);
+ assert.match(make("r10").error,/quotidien/);
+ advance(1);
+ assert.ok(make("r10").booking);
+});
+test("A16 · le jour change, le plafond de demandes ouvertes reste applicable",()=>{
+ const {make,change,advance}=bookingScenario();
+ for(let i=0;i<5;i++)assert.ok(make("j"+i).booking);
+ advance(1);
+ assert.match(make("j5").error,/ouvertes/);
+ assert.equal(change(make("j0").booking,"cancel",{reason:"OK"}),"");
+ assert.ok(make("j5").booking);
+});
+test("A16 · déclaration, rejeu exact, version périmée et date préservée",()=>{
+ const {make,change,advance,lab}=bookingScenario();
+ const b=make("A").booking;
+ assert.equal(change(b,"declare",{ref:"A"}),"");
+ const date=b.declaredPaidAt,trace=lab.ordinaryUsed;
+ advance(4000);
+ assert.equal(change(b,"declare",{ref:"A"}),"");
+ assert.ok(change(b,"declare",{ref:"A"},1));
+ assert.equal(b.version,2);
+ assert.equal(lab.ordinaryUsed,trace);
+ assert.equal(change(b,"declare",{ref:"B"}),"");
+ assert.equal(b.declaredPaidAt,date);
+ assert.equal(b.paymentRef,"B");
+ assert.equal(b.paymentEdits,1);
+});
+test("A16 · même image, plafond partagé et retrait sans restitution de correction",()=>{
+ const {make,change,lab}=bookingScenario();
+ const b=make("B").booking,photo=imageBytes(35);
+ assert.equal(change(b,"attach",{proof:photo}),"");
+ assert.equal(change(b,"declare",{ref:"x"}),"");
+ for(const ref of ["y","z","u","v"])assert.equal(change(b,"declare",{ref}),"");
+ const version=b.version, trace=lab.audit.length;
+ assert.equal(b.paymentEdits,5);
+ assert.equal(change(b,"attach",{proof:photo}),"");
+ assert.equal(change(b,"declare",{ref:"v"}),"");
+ assert.match(change(b,"attach",{proof:imageBytes(35,9)}),/Limite/);
+ assert.match(change(b,"declare",{ref:"n"}),/Limite/);
+ assert.equal(b.version,version);
+ assert.equal(lab.audit.length,trace);
+ assert.equal(change(b,"remove"),"");
+ assert.match(change(b,"attach",{proof:photo}),/Limite/);
+ assert.equal(change(make("C").booking,"attach",{proof:photo}),"");
+});
+test("A16 · remplacement par différence, comptes séparés, plafond commun et libération",()=>{
+ const {make,change,asAccount,lab}=bookingScenario();
+ assert.equal(lab.proofPerAccount,10000000);
+ assert.equal(lab.proofTotal,500000000);
+ lab.proofPerAccount=100000;
+ lab.proofTotal=150000; // Capacité réduite pour l’essai.
+ const b=make("D").booking,c=make("E").booking;
+ assert.equal(change(b,"attach",{proof:imageBytes(60000)}),"");
+ const old=b.version;
+ assert.match(change(b,"attach",{proof:imageBytes(100001)}),/compte/);
+ assert.equal(b.version,old);
+ assert.equal(b.paymentEdits,1);
+ assert.equal(change(b,"attach",{proof:imageBytes(90000)}),"");
+ assert.equal(change(b,"cancel",{reason:"Fin"}),"");
+ assert.ok(change(b,"attach",{proof:imageBytes(10000)}));
+ assert.match(change(c,"attach",{proof:imageBytes(10001)}),/compte/);
+ asAccount(2);
+ const d=make("F").booking;
+ assert.equal(change(d,"attach",{proof:imageBytes(60000)}),"");
+ assert.match(change(d,"attach",{proof:imageBytes(60001)}),/service/);
+ assert.ok(change(b,"remove"));
+ asAccount(1);
+ assert.equal(change(b,"remove"),"");
+ assert.ok(change(b,"remove"));
+ assert.equal(change(c,"attach",{proof:imageBytes(90000)}),"");
+});
+test("A16 · preuve figée dès la vente, y compris sans photo et après annulation",()=>{
+ const {make,change,select}=bookingScenario();
+ for(const proof of [null,imageBytes(100)]){
+  const b=make(proof?"G":"H").booking;
+  if(proof)assert.equal(change(b,"attach",{proof}),"");
+  select("agency");
+  assert.equal(change(b,"sell",{paid:0}),"");
+  select("member");
+  for(let i=0;i<2;i++){
+   if(i)assert.equal(change(b,"cancel",{reason:"Fin"}),"");
+   const version=b.version;
+   assert.ok(change(b,"attach",{proof:imageBytes(101)}));
+   assert.ok(change(b,"remove"));
+   assert.ok(change(b,"declare",{ref:"autre"}));
+   assert.equal(b.proof,proof);
+   assert.equal(b.version,version);
+  }
+ }
+});
+test("A16 · vente à zéro, une et deux lignes libres, refus sans effet partiel",()=>{
+ for(const id of [1,3])for(const free of [0,1,2]){
+  const {lab,make,select,change,read}=bookingScenario();
+  const b=make("I",id).booking,o=read("offer")(id);
+  select(id===1?"agency":"travel");
+  const before=JSON.stringify([o.places,b.status,b.version,b.debits,b.paidXaf,b.soldAt,lab.audit]);
+  const used=lab.ordinaryUsed,need=id===1?2:1;
+  lab.ordinaryLimit=used+free;
+  const result=change(b,"sell",{paid:0});
+  if(free<need){
+   assert.match(result,/Journal/);
+   assert.equal(JSON.stringify([o.places,b.status,b.version,b.debits,b.paidXaf,b.soldAt,lab.audit]),before);
+   assert.equal(lab.ordinaryUsed,used);
+   assert.ok(lab.alert);
+  }else{
+   assert.equal(result,"");
+   assert.equal(b.status,"sold");
+   assert.equal(lab.ordinaryUsed,used+need);
+  }
+  lab.full=true;
+  assert.equal(change(b,"cancel",{reason:"Fin"}),"");
+  assert.equal(b.status,"cancelled");
+  if(id===1)assert.equal(o.places[2],3);
+ }
+});
+test("A16 · retour partiel, plafond abaissé, ligne intacte et retour unique",()=>{
+ for(const [before,after,warn] of [[57,60,false],[59,60,true],[60,60,true],[61,61,true]]){
+  const {lab,make,select,change,read}=bookingScenario();
+  const b=make("J",1,3).booking,o=read("offer")(1);
+  select("agency");
+  assert.equal(change(b,"sell",{paid:0}),"");
+  lab.placesMax=60;
+  o.places[1]=before;
+  assert.equal(change(b,"cancel",{reason:"Fin"}),"");
+  assert.equal(!!b.placesCheckAt,warn);
+  assert.ok(change(b,"cancel",{reason:"Bis"}));
+  assert.equal(o.places[1],after);
+  assert.equal(o.places[2],3);
+ }
+});
+
 console.log(count+' contrôles de modèle/rendu réussis (pas d’essai navigateur).');

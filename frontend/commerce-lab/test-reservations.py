@@ -59,6 +59,10 @@ with sync_playwright() as driver:
         get('[name=reason]').fill("Changement fictif")
         click("Confirmer l’annulation")
 
+    def attach(png):
+        get("#receipt").set_input_files({"name":"essai.png","mimeType":"image/png","buffer":base64.b64decode(png)})
+        get("#preview img").wait_for()
+
     def pdf(button):
         with page.expect_download() as event:
             click(button)
@@ -121,8 +125,7 @@ with sync_playwright() as driver:
     get('[name=ref]').fill("REF-ESSAI")
     image = js("""() => {const c=document.createElement("canvas");c.width=2000;c.height=1200;
                   c.getContext("2d").fillText("FACTICE",10,20);return c.toDataURL().split(",")[1]}""")
-    get("#receipt").set_input_files({"name":"essai.png","mimeType":"image/png","buffer":base64.b64decode(image)})
-    get("#preview img").wait_for()
+    attach(image)
     check("Aperçu réduit, format mobile", fit(320) and js("document.querySelector('#preview img').naturalWidth<=1440"))
     click("Enregistrer la déclaration")
     check("Photo compressée unique, toujours réservé sans débit",
@@ -132,8 +135,7 @@ with sync_playwright() as driver:
     click("Confirmer le retrait")
     check("Photo retirée sans perte de déclaration", js("!bookingLab.rows[0].proof&&!!bookingLab.rows[0].declaredPaidAt"))
     click("Référence et preuve")
-    get("#receipt").set_input_files({"name":"essai.png","mimeType":"image/png","buffer":base64.b64decode(image)})
-    get("#preview img").wait_for()
+    attach(image)
     click("Enregistrer la déclaration")
     click("Fermer")
 
@@ -415,7 +417,8 @@ with sync_playwright() as driver:
     role("agency")
     click("Réservations")
     open_row(code)
-    check("L’agence repère la ligne à vérifier", "hôtels retirés" in get("#bookingDetail").inner_text())
+    check("L’agence repère la ligne à vérifier après le retrait d’un hôtel",
+          "Places à vérifier" in get("#bookingDetail").inner_text() and js("!!bookingLab.rows[0].placesCheckAt"))
     click("Fermer")
 
     page.reload()
@@ -439,6 +442,138 @@ with sync_playwright() as driver:
         control.fill(value)
         click(submit)
         check(f"{label} conserve les {limit} signes", js("bookingLab.rows[0]." + prop) == value)
+
+    # A16. Répéter la déclaration et le même fichier ne consomme ni version ni correction.
+    page.reload()
+    role("member")
+    start(1, 2)
+    code = confirm()
+    click("J’ai payé")
+    get("[name=ref]").fill("REF-0")
+    attach(image)
+    click("Enregistrer la déclaration")
+    js("window.b=bookingLab.rows[0];window.firstDate=b.declaredPaidAt;window.firstProof=b.proof")
+    before_payment = js("[b.version,bookingLab.ordinaryUsed]")
+    click("Référence et preuve")
+    attach(image)
+    click("Enregistrer la déclaration")
+    check("Déclaration et photo identiques sans nouvel enregistrement",
+          js("[b.version,bookingLab.ordinaryUsed]")==before_payment and
+          js("b.declaredPaidAt===firstDate && b.proof===firstProof && b.paymentEdits===1"))
+    for i in range(1, 4):
+        click("Référence et preuve")
+        get("[name=ref]").fill(f"REF-{i}")
+        click("Enregistrer la déclaration")
+    other_image = js("""() => {const c=document.createElement("canvas");
+                     c.getContext("2d").fillRect(0,0,100,100);return c.toDataURL().split(",")[1]}""")
+    click("Référence et preuve")
+    get("[name=ref]").fill("REF-4")
+    attach(other_image)
+    check("Dernière modification, avertissement avant le double envoi",
+          "Seule la référence" in get("#editSummary").inner_text() and fit(320))
+    click("Enregistrer la déclaration")
+    check("Une photo et quatre références corrigées épuisent le même plafond",
+          js("b.paymentEdits===5 && b.declaredPaidAt===firstDate && b.paymentRef==='REF-4'"))
+    check("Référence enregistrée en premier, refus de la deuxième photo explicite",
+          js("b.proof===firstProof") and "Photo non enregistrée" in get("#bookingDetail").inner_text())
+    click("Référence et preuve")
+    attach(other_image)
+    click("Enregistrer la déclaration")
+    check("Photo seule au plafond, erreur dans le formulaire et aucune écriture",
+          "Limite" in get("#reservationMessage").inner_text() and
+          js("b.proof===firstProof && b.paymentEdits===5") and
+          js("[b.version,bookingLab.ordinaryUsed]")==[v+4 for v in before_payment])
+    click("Retour au dossier")
+    click("Référence et preuve")
+    get("[name=ref]").fill("REF-5")
+    before_refusal = js("[b.version,bookingLab.ordinaryUsed]")
+    click("Enregistrer la déclaration")
+    check("Sixième correction refusée sans écraser la référence ni la preuve",
+          "Limite" in get("#reservationMessage").inner_text() and
+          js("[b.version,bookingLab.ordinaryUsed]")==before_refusal and
+          js("b.paymentRef==='REF-4' && b.proof===firstProof && b.paymentEdits===5"))
+    click("Fermer")
+
+    # Deux hôtels débités par une seule vente, donc deux traces au total.
+    role("agency")
+    click("Réservations")
+    open_row(code)
+    js("bookingLab.ordinaryLimit=bookingLab.ordinaryUsed")
+    sell(500)
+    check("Journal plein, vente refusée sans changement de version ni de stock",
+          "Journal" in get("#reservationMessage").inner_text() and
+          js("[b.version,bookingLab.ordinaryUsed]")==before_refusal and
+          js("bookingLab.alert && b.status==='reserved' && offer(1).places[1]===10 && offer(1).places[2]===3"))
+    js("bookingLab.ordinaryLimit=bookingLab.ordinaryUsed+1")
+    click("Confirmer « Vendu »")
+    check("Une seule ligne libre, aucune vente partielle ni débit",
+          "Journal" in get("#reservationMessage").inner_text() and
+          js("[b.version,bookingLab.ordinaryUsed]")==before_refusal and
+          js("b.status==='reserved' && !b.soldAt && !b.debits.length && offer(1).places[1]===10 && offer(1).places[2]===3"))
+    js("bookingLab.ordinaryLimit=bookingLab.ordinaryUsed+2")
+    click("Confirmer « Vendu »")
+    check("Deux lignes exactement, vente et retrait des places enregistrés",
+          js("b.status==='sold' && bookingLab.ordinaryUsed===bookingLab.ordinaryLimit && offer(1).places[1]===8 && offer(1).places[2]===1"))
+    click("Fermer")
+    role("member")
+    click("Mes réservations")
+    open_row(code)
+    check("Vente sans réclamation, preuve visible mais figée",
+          get("#bookingDetail .proof").count()==1 and not get("[data-book=remove],[data-book=declare]").count())
+    js("bookingLab.placesMax=9")
+    cancel()
+    check("Journal plein, annulation possible et retour plafonné sur un seul hôtel",
+          js("b.status==='cancelled' && !!b.placesCheckAt && offer(1).places[1]===9 && offer(1).places[2]===3"))
+    check("Vente annulée, preuve encore figée",
+          js("b.proof===firstProof") and get("#bookingDetail .proof").count()==1 and
+          not get("[data-book=remove],[data-book=declare]").count())
+    click("Fermer")
+    role("agency")
+    click("Réservations")
+    check("Retour incomplet signalé dans la liste de l’agence", "Places à vérifier" in get("#view").inner_text())
+    open_row(code)
+    check("Alerte de places dans le dossier à 320 px", "Places à vérifier" in get("#bookingDetail").inner_text() and fit(320))
+
+    # Limites réduites pour une seule demande, jamais vendue et sans réclamation.
+    page.reload()
+    role("admin")
+    click("Réglages")
+    check("Réglages A16 initiaux en unités affichées",
+          [get("#"+key).input_value() for key in ("dailyLimit","editLimit","proofPerAccount","placesMax")]==["10","5","10","10000"])
+    for key in ("dailyLimit","editLimit","proofPerAccount"):
+        get("#"+key).fill("1")
+        get("#"+key).press("Tab")
+    check("Réglages modifiés et conversion du Mo en octets",
+          js("bookingLab.dailyLimit===1 && bookingLab.editLimit===1 && bookingLab.proofPerAccount===1000000") and fit(320))
+    role("member")
+    start()
+    confirm()
+    click("J’ai payé")
+    get("[name=ref]").fill("REF-ESSAI")
+    attach(image)
+    # Réduire la capacité disponible à un octet de moins que la pièce préparée.
+    js("bookingLab.proofPerAccount=atob(document.getElementById('changeBooking').photo.split(',')[1]).length-1")
+    click("Enregistrer la déclaration")
+    check("Stockage insuffisant, déclaration conservée et refus de photo visible",
+          "Limite de stockage" in get("#bookingDetail").inner_text() and
+          js("bookingLab.rows[0].paymentRef==='REF-ESSAI' && !bookingLab.rows[0].proof && bookingLab.rows[0].paymentEdits===0"))
+    js("bookingLab.proofPerAccount=1000000")
+    click("Référence et preuve")
+    attach(image)
+    click("Enregistrer la déclaration")
+    cancel()
+    check("Annulation avant vente, photo conservée et retrait proposé",
+          get("#bookingDetail .proof").count()==1 and get("[data-book=remove]").count()==1)
+    click("Retirer la photo")
+    click("Confirmer le retrait")
+    check("Retrait après annulation possible au plafond sans effacer la déclaration",
+          js("!bookingLab.rows[0].proof && bookingLab.rows[0].paymentEdits===1 && bookingLab.rows[0].paymentRef==='REF-ESSAI'"))
+    click("Fermer")
+    click("Catalogue")
+    get('[data-book="start"][data-id="1"]').click()
+    check("Annuler libère la demande ouverte mais pas la création du jour",
+          "Plafond quotidien" in get("#flash").inner_text() and
+          js("bookingLab.rows.length===1 && bookingLab.keys.size===1 && openCount(1n)===0"))
     page.reload()
     check("Aucune conservation au rechargement", js("bookingLab.rows.length===0"))
     check("Aucune erreur JavaScript", not errors)
