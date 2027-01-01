@@ -7,7 +7,7 @@ import Array "mo:core/Array";
 persistent actor class RegistreFactice(admin : Principal) {
   type RError = {#recoveryRequired; #conflict; #expired; #notOperational; #invalid : Text; #forbidden; #limit; #alreadyLinked; #stale; #notFound; #unauthenticated; #policyRequired; #suspended; #unavailable};
   type RResult<T> = {#ok : T; #err : RError};
-  type ROperation = {#createDraft; #editOffer; #publishOffer; #suspendOffer; #resumeOffer; #readOffers; #safetyRead; #manageTeam; #readRequests; #decideRequest; #cancelRequest};
+  type ROperation = {#createDraft; #editOffer; #publishOffer; #suspendOffer; #resumeOffer; #readOffers; #safetyRead; #manageTeam; #readRequests; #decideRequest; #cancelRequest; #readFiles; #verifyDoc; #manageTasks};
   type RDecision = {allowed : Bool; blockedBy : ?RError; decidedAt : Int; stateSeq : Nat; validUntil : Int};
   type RAgencyState = {#active; #closed; #expired; #pending; #suspended};
   type RBrief = {id : Nat; name : Text; state : RAgencyState; seq : Nat};
@@ -23,6 +23,11 @@ persistent actor class RegistreFactice(admin : Principal) {
   // Retenue : la prochaine reponse de decide ou de accountsExist (une seule) n'est rendue qu'apres release(). L'essai impose ainsi l'ordre de deux ecritures.
   var holdAcc : Bool = false; var holdAdm : Bool = false;
   var hold : Bool = false; var holding : Bool = false; var released : Bool = false;
+  // Lot 3a, par operation : echeance absolue imposee a l'accord d'UNE operation ; retenue de la reponse d'UNE operation ; refus d'UNE operation.
+  var opUntil : ?(ROperation, Int) = null; var opHold : ?ROperation = null; var opDeny : ?ROperation = null;
+  public func setOpUntil(x : ?(ROperation, Int)) : async () { opUntil := x };
+  public func holdOp(op : ROperation) : async () { opHold := ?op; released := false };
+  public func denyOp(x : ?ROperation) : async () { opDeny := x };
   func step() { switch next { case (?s) { state := s; seq += 1; next := null }; case null {} } };
   // ----- commandes de l'essai -----
   public func setState(s : RAgencyState) : async () { state := s; seq += 1; next := null };
@@ -43,10 +48,15 @@ persistent actor class RegistreFactice(admin : Principal) {
   public func decide(agency : Nat, _who : Principal, op : ROperation) : async RResult<RDecision> {
     await* retain();
     decides += 1; let now = Time.now();
-    let r : RResult<RDecision> = if (agency != 1) #err(#notFound)
-      else if (state == #active or (state == #suspended and (op == #suspendOffer or op == #safetyRead))) #ok({allowed = true; blockedBy = null; decidedAt = now; stateSeq = seq; validUntil = now + validFor})
+    let until : Int = switch opUntil { case (?(o, t)) { if (o == op) t else now + validFor }; case null now + validFor };
+    let r0 : RResult<RDecision> = if (agency != 1) #err(#notFound)
+      else if (opDeny == ?op) #ok({allowed = false; blockedBy = ?#forbidden; decidedAt = now; stateSeq = seq; validUntil = now + 60_000_000_000})
+      else if (state == #active or (state == #suspended and (op == #suspendOffer or op == #safetyRead))) #ok({allowed = true; blockedBy = null; decidedAt = now; stateSeq = seq; validUntil = until})
       else #ok({allowed = false; blockedBy = ?(if (state == #suspended) #suspended else #notOperational); decidedAt = now; stateSeq = seq; validUntil = now + 60_000_000_000});
-    step(); r };
+    step();
+    // La reponse est calculee a l'arrivee, puis retenue si l'essai l'a demande pour cette operation.
+    if (opHold == ?op) { opHold := null; holding := true; while (not released) { await noop() }; holding := false };
+    r0 };
   // Tout appelant a le compte 1, sauf ceux que l'essai a designes (lot 2 : un pelerin distinct du vendeur).
   public func setAccount(p : Principal, n : Nat) : async () { accounts := Array.concat(Array.filter<(Principal, Nat)>(accounts, func(x : (Principal, Nat)) : Bool { x.0 != p }), [(p, n)]) };
   // Retenue de la prochaine reponse de accountOf (une seule), a part de l'autre : elle impose l'ordre quand la premiere ecriture est celle d'un prestataire.
