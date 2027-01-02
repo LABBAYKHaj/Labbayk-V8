@@ -82,8 +82,8 @@ function closeForm(ui, seller, id, version) {
   const notice = seller
     ? 'Seuls l’agence et le propriétaire verront la conclusion.'
     : 'Le pèlerin et l’agence verront la conclusion. La clôture libère la photo de preuve et met fin à votre accès au texte et aux versements.';
-  return ui.form(seller ? 'Clôturer le dossier' : 'Clôturer la réclamation',
-    hint(notice) + description('Conclusion', 'conclusion'),
+  return ui.form(seller ? 'Clôturer le dossier nº ' + id : 'Clôturer la réclamation',
+    hint(notice) + description(seller ? 'Conclusion du dossier nº ' + ui.esc(id) : 'Conclusion', 'conclusion'),
     data => ui.write(seller ? 'closeSellerCase' : 'closeClaim', id, version, requiredText(data, 'conclusion')));
 }
 
@@ -196,7 +196,7 @@ async function admin(ui) {
   return nav + (page.items.length ? hint('Chaque consultation de réservation est inscrite au journal.') : '') +
     list(page, row => card('<h3>Réservation ' + ui.esc(row.code) + '</h3>' +
       hint('Déposée le ' + stamp(ui, row.at)) +
-      ui.action('Examiner la réclamation', () => examine(ui, row), 'primary')), 'Aucune réclamation en cours.');
+      ui.action('Examiner la réclamation · ' + row.code, () => examine(ui, row), 'primary')), 'Aucune réclamation en cours.');
 }
 
 export async function reclamations(ui) {
