@@ -1,5 +1,5 @@
 import {createDemo} from './demo.js';
-import {date, esc, money, page, transport} from './contrat.js';
+import {caseSession, date, esc, money, page, transport} from './contrat.js';
 import {agence, moderation, personnel, publics} from './avis.js';
 import {reclamations} from './reclamations.js';
 import {agrement, synthese} from './agrement.js';
@@ -29,7 +29,7 @@ const root = document.querySelector('#result'), message = document.querySelector
 let revision = 0, busy = false;
 const callbacks = new Map();
 // Seules les clés d'opérations incertaines survivent à la relecture du même profil.
-let caseKeys = new Map();
+const caseKeys = caseSession(role, window);
 
 function notify(text = '', error = false) {
   message.hidden = !text;
@@ -100,7 +100,7 @@ async function show(view, params = {}, success = '') {
     return id;
   }
   const ui = {
-    caseKeys, role:who, reservation:1n, agency:1n, seller:{agency:1n}, offer:1n, params,
+    caseKeys:caseKeys(), role:who, reservation:1n, agency:1n, seller:{agency:1n}, offer:1n, params,
     esc, money, date,
     call:(...args) => invoke(false, ...args),
     page:(...args) => page(ui, ...args),
@@ -151,9 +151,9 @@ root.addEventListener('submit', event => {
   event.preventDefault();
   execute(event.target.dataset.form, new FormData(event.target));
 });
-role.addEventListener('change', () => { caseKeys = new Map(); show(); });
+role.addEventListener('change', () => show());
 document.addEventListener('visibilitychange', () => document.hidden ? clear() : show());
-window.addEventListener('pagehide', () => { caseKeys = new Map(); clear(); });
+window.addEventListener('pagehide', clear);
 window.addEventListener('pageshow', event => {
   if (event.persisted && !nav.childElementCount) show();
 });

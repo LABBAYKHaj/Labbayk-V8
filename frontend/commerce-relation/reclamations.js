@@ -104,7 +104,18 @@ async function seller(ui) {
     conclusions ? 'conclusions' : 'mine');
   if (conclusions) return nav + history(ui, await ui.page('sellerClosedClaims', ui.seller));
   const page = await ui.page('mySellerCases', ui.seller);
-  const key = ui.caseKeys.get(ui.reservation) ?? crypto.randomUUID();
+  const previous = ui.caseKeys.get(ui.reservation);
+  const key = previous ?? crypto.randomUUID();
+  function render(row) {
+    const content = sellerCase(ui, row);
+    if (!previous || row.reservation !== ui.reservation) return content;
+    // Le contrat ne renvoie pas la clé. Une date ou un texte semblable
+    // ne prouve pas à lui seul qu'il s'agit bien du dépôt en attente.
+    return card(content + ui.action('Je reconnais le dossier nº ' + row.id, () => {
+      if (ui.caseKeys.get(ui.reservation) === previous) ui.caseKeys.delete(ui.reservation);
+      return ui.go({});
+    }));
+  }
   function submit(data) {
     const message = requiredText(data, 'text');
     // Aucune relance automatique. Après perte de réponse, une nouvelle saisie
@@ -119,11 +130,13 @@ async function seller(ui) {
       throw error;
     });
   }
-  return nav + card('<h3>Nouvelle réclamation de l’agence</h3>' +
+  const form = card('<h3>' + (previous ? 'Reprendre le dépôt' : 'Nouvelle réclamation de l’agence') + '</h3>' +
     hint('Réservation n° ' + ui.esc(ui.reservation) + ' · Le pèlerin verra seulement la date du dépôt.') +
     ui.form('Ouvrir un dossier', description('Motif de l’agence', 'text'),
-      submit)) +
-    list(page, row => sellerCase(ui, row), 'Aucun dossier déposé par l’agence.');
+      submit));
+  const rows = list(page, render, 'Aucun dossier déposé par l’agence.');
+  if (!previous) return nav + form + rows;
+  return nav + card(hint('Réponse incertaine. Vérifiez vos dossiers avant de renvoyer. Si vous reconnaissez le dépôt, confirmez-le pour préparer un autre dossier. Sinon, reprenez le même texte avec la clé conservée.')) + rows + form;
 }
 
 // Les lectures tracées sont déclenchées exclusivement par les deux boutons.
