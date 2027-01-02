@@ -135,14 +135,15 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
     test('W-30','Prestataire, compte lu il y a 61 secondes : la liste de ses demandes n est pas rendue (registry) ; a temps, elle l est',[code(s1),cs1,code(await k.sellerReservations(sP,f,0n,10n))].join(','),'registry,ok,ok') }
   // ----- 9. hello() : meme regle (contre-lecture de ChatGPT du 1er janvier, 06 h 45 UTC, point 3). Une reponse du registre arrivee 60 secondes
   // ou plus apres le depart n'est ni retenue ni rendue ; une reponse lente ne remplace jamais une reconnaissance plus recente du meme appelant. -----
-  { const anonyme=C(Principal.anonymous());
+  { const anonyme=C(Principal.anonymous());const S=1_000_000_000n;
     const pas=async ms=>{for(let r=ms;r>0;r-=20_000){await pic.advanceTime(Math.min(r,20_000));for(let i=0;i<6;i++)await pic.tick()}};
     const retenu=async p=>{await F.holdNextAccount();const fin=await envoi(p,'hello',[]);let n=0;
      do{if(++n>50)throw new Error('hello n a jamais atteint le registre');await pic.tick()}while(!(await F.isHolding()));return fin};
     const p1=await pelerin();const f1=await retenu(p1);await pas(61_000);const c1=code(await anonyme.publicOffer(o1));await F.release();
     test('W-31','hello : le registre repond 61 secondes apres le depart, le catalogue est encore frais — refuse (registry), pas de reponse deja echue',[code(await f1()),c1].join(','),'registry,ok');
     const p2=await pelerin();const f2=await retenu(p2);await pas(55_000);await F.release();const t2=await f2();const m2=await C(p2).hello();await pas(6_000);const n2=await C(p2).hello();
-    test('W-32','Temoin : a 55 secondes la reponse est acceptee et retenue jusqu a son echeance (meme echeance relue aussitot, nouvelle echeance 6 secondes plus tard)',[code(t2),m2.ok.validUntil===t2.ok.validUntil,n2.ok.validUntil>t2.ok.validUntil].join(','),'ok,true,true');
+    test('W-32','Temoin : a 55 secondes la reponse est acceptee et retenue (echeance : 60 secondes apres le DEPART). Relue aussitot, a 5 secondes de l echeance, le registre est redemande : nouvelle echeance, 55 secondes plus tard ; 6 secondes apres, elle est rendue inchangee',
+     [code(t2),m2.ok.validUntil-t2.ok.validUntil>=55n*S&&m2.ok.validUntil-t2.ok.validUntil<56n*S,n2.ok.validUntil===m2.ok.validUntil].join(','),'ok,true,true');
     const p3=await pelerin();const f3=await retenu(p3);await pas(40_000);const b3=await C(p3).hello();await pas(21_000);const c3=code(await anonyme.publicOffer(o1));await F.release();const a3=await f3();const r3=await C(p3).hello();
     test('W-33','Retour tardif (61 s) apres une reconnaissance plus recente du meme appelant : refuse (registry), et la reconnaissance recente n est pas ecrasee (meme echeance relue)',[code(a3),c3,code(b3),r3.ok.validUntil===b3.ok.validUntil].join(','),'registry,ok,ok,true');
     const p4=await pelerin();const f4=await retenu(p4);await pas(20_000);const b4=await C(p4).hello();await F.release();const a4=await f4();const r4=await C(p4).hello();
@@ -157,7 +158,38 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
     const p7=await pelerin();const b7=await C(p7).hello();await pas(61_000);await F.setNoAccount(p7,true);const c7=await C(p7).hello();await F.setNoAccount(p7,false);
     test('W-37','Sans croisement : reconnu, puis le compte est retire ; a l echeance la nouvelle reponse (aucun compte) est rendue et rien n est garde',[b7.ok.account.length,code(c7),c7.ok.account.length].join(','),'1,ok,0');
     const p8=await pelerin();const g1=await retenu(p8);const h8=await C(p8).hello();await F.release();const a8=await g1();const again=await C(p8).hello();
-    test('W-38','Le suivi des appels en vol ne garde rien : apres deux appels croises du meme appelant, un nouvel appel est servi normalement',[code(h8),code(a8),code(again)].join(','),'ok,registry,ok') }
+    test('W-38','Le suivi des appels en vol ne garde rien : apres deux appels croises du meme appelant, un nouvel appel est servi normalement',[code(h8),code(a8),code(again)].join(','),'ok,registry,ok');
+    // ----- Renouvellement anticipe de hello() (anomalie n° 1 de l'essai sur telephone, ticket n° 19) -----
+    // Une reconnaissance vaut 60 secondes depuis le depart de la question au registre. Dans ses 20 dernieres secondes, hello() REDEMANDE le registre :
+    // l'ecran peut ainsi renouveler avant l'echeance. Rien n'est jamais prolonge sans une nouvelle reponse du registre.
+    const entre=(x,a,b)=>x>=BigInt(a)*S&&x<BigInt(b)*S;
+    const p9=await pelerin();const b9=await C(p9).hello();await pas(30_000);const m9=await C(p9).hello();
+    test('W-41','Reconnu ; 30 secondes plus tard (30 restantes) : la reconnaissance en place est rendue, meme echeance — le registre n est pas redemande avant la fenetre',[code(m9),m9.ok.validUntil===b9.ok.validUntil].join(','),'ok,true');
+    await pas(15_000);const r9=await C(p9).hello();await pas(16_000);const s9=await C(p9).hello();
+    test('W-42','45 secondes apres (15 restantes) : le registre est redemande, nouvelle echeance 60 secondes apres CE depart (45 de plus) ; passe l ancienne echeance, la reconnaissance renouvelee tient, inchangee',
+     [code(r9),entre(r9.ok.validUntil-b9.ok.validUntil,45,46),r9.ok.account.length,s9.ok?.validUntil===r9.ok.validUntil].join(','),'ok,true,1,true');
+    const p10=await pelerin();const b10=await C(p10).hello();await pas(45_000);await F.setNoAccount(p10,true);const r10=await C(p10).hello();await F.setNoAccount(p10,false);await F.holdNextAccount();const f10=await envoi(p10,'hello',[]);let n10=0;
+    do{if(++n10>50)break;await pic.tick()}while(!(await F.isHolding()));const h10=await F.isHolding();await F.release();const a10=await f10();
+    test('W-43','Retrait vu des le renouvellement : dans la fenetre, le registre ne reconnait plus l appelant ; la reponse le dit et la reconnaissance en place est retiree AUSSITOT, avant son echeance (l appel suivant doit redemander le registre)',
+     [b10.ok.account.length,code(r10),r10.ok.account.length,h10,code(a10)].join(','),'1,ok,0,true,ok');
+    const p11=await pelerin();const b11=await C(p11).hello();await pas(45_000);const f11=await retenu(p11);await pas(5_000);const c11=await C(p11).hello();await F.release();const a11=await f11();
+    test('W-44','Renouvellement double par un autre, parti plus tard et revenu plus tot : le premier est ecarte et rend la reconnaissance en place, celle du second (jamais une reponse plus ancienne)',
+     [code(c11),entre(c11.ok.validUntil-b11.ok.validUntil,50,51),code(a11),a11.ok?.validUntil===c11.ok.validUntil].join(','),'ok,true,ok,true');
+    const p12=await pelerin();await C(p12).hello();await pas(45_000);const f12=await retenu(p12);await pas(61_000);await F.release();const a12=await f12();
+    test('W-45','Renouvellement dont la reponse arrive 61 secondes apres son depart : la reconnaissance en place est echue entre-temps, rien n est rendu ni retenu (registry)',code(a12),'registry');
+    const p13=await pelerin();const b13=await C(p13).hello();await pas(45_000);await pic.stopCanister({canisterId:reg,sender:owner});const c13=await C(p13).hello();await pas(16_000);const d13=await C(p13).hello();
+    await pic.startCanister({canisterId:reg,sender:owner});await pas(20_000);const e13=await C(p13).hello();
+    test('W-46','Registre en panne pendant la fenetre : le renouvellement n aboutit pas, la reconnaissance en place est rendue avec son echeance d ORIGINE (rien n est prolonge) ; passe cette echeance : registry ; registre revenu : reconnu de nouveau',
+     [code(c13),c13.ok?.validUntil===b13.ok.validUntil,code(d13),code(e13),e13.ok?.account.length].join(','),'ok,true,registry,ok,1');
+    // Le menage des reconnaissances echues suit la relecture du registre (toutes les 20 secondes). Pour que la reconnaissance echue soit ENCORE en table
+    // quand le renouvellement echoue, l'essai se cale sur ce rythme, au pas de 5 secondes : premiere reconnaissance 12,5 secondes apres une relecture ; les
+    // relectures suivantes tombent alors 10, 30, 50 et 70 secondes apres elle. Elle echoit a 60 secondes et l'echec arrive a 65 : entre deux relectures.
+    const depuis=async()=>{const a=await anonyme.hello();return Number((BigInt(Math.round(await pic.getTime()))*1_000_000n-(a.ok.validUntil-60n*S))/1_000_000n)%20_000};
+    for(let i=0;i<40;i++){const d=await depuis();if(d>=11_000&&d<=14_000)break;await pic.advanceTime(2_500);for(let j=0;j<4;j++)await pic.tick()}const cale=await depuis();
+    const fin=async ms=>{for(let r=ms;r>0;r-=5_000){await pic.advanceTime(Math.min(r,5_000));for(let i=0;i<4;i++)await pic.tick()}};   // pas de 5 secondes : les relectures tombent a leur heure
+    const p14=await pelerin();await C(p14).hello();await fin(45_000);const f14=await retenu(p14);await fin(20_000);await pic.stopCanister({canisterId:reg,sender:owner});const a14=await f14();
+    await pic.startCanister({canisterId:reg,sender:owner});await F.release();await pas(20_000);
+    test('W-47','Renouvellement parti dans la fenetre, qui echoue 20 secondes plus tard (registre en panne), apres l echeance de la reconnaissance en place : elle n est PAS rendue (registry)',[cale>=11_000&&cale<=14_000,code(a14)].join(','),'true,registry') }
   // ----- Accord du registre pour un vendeur, deja echu a l'arrivee (demande de ChatGPT) : « verification indisponible » (registry), pas « interdit » -----
   { await regler(20n,20n);const p=await pelerin(),id=await demande(p);const avant=await pl();
     await F.setValidFor(0n);const z=code(await k.markSold(id,1n,0n));await F.setValidFor(-5_000_000_000n);const neg=code(await k.markSold(id,1n,0n)),lec=code(await k.sellerReservations({agency:1n},{status:[],offer:[]},0n,10n));await F.setValidFor(60_000_000_000n);
