@@ -127,6 +127,8 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
     test('W-28','A temps, le proprietaire lit le dossier et la preuve, chaque lecture tracee',[code(await A.claimReservation(id)),code(await A.proof(id)),await ev()-e0].join(','),'ok,ok,2');
     const [h,ch]=await tardif('holdNextAdmin',[admin,'setHajjApproval',[1n,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}]],61_000);
     test('W-29','Agrement Hajj sur un droit du proprietaire lu il y a 61 secondes : refuse, rien n est ecrit (la version 0 est encore celle attendue ensuite)',[code(h),ch,code(await A.setHajjApproval(1n,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}))].join(','),'registry,ok,ok');
+    {const [hw,chw]=await tardif('holdNextAdmin',[admin,'setHajjApproved',[1n,1n,false]],61_000);
+     test('W-29b','Retrait d agrement Hajj sur un droit du proprietaire lu il y a 61 secondes : refuse, rien n est ecrit (agrement toujours en cours, version 1)',[code(hw),chw,(s=>s.version+'/'+s.approval.length)(ok(await A.sellerHajjApproval(1n)))].join(','),'registry,ok,1/1')}
     // Prestataire : son droit repose sur accountOf, sans echeance.
     ok(await A.setProvider(1n,0n,'Prestataire Factice',[{visa:null}],true));const sP={provider:1n},f={status:[],offer:[]};
     const [s1,cs1]=await tardif('holdNextAccount',[chef,'sellerReservations',[sP,f,0n,10n]],61_000);

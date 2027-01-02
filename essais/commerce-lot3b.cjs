@@ -65,7 +65,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const cles=x=>Object.keys(x).sort().join(',');
   const inconnu=C(P(250));   // identite sans compte au registre
 
-  const r1=await vendre(p1,'r1'),r2=await reserver(p2,'r2'),r3=await vendre(p3,'r3'),r4=await vendre(p4,'r4'),r5=await vendre(p5,'r5'),r6=await vendre(p6,'r6',o2),r7=await vendre(p7,'r7'),r8=await vendre(p8,'r8');
+  const r1=await vendre(p1,'r1'),r2=await reserver(p2,'r2'),r3=await vendre(p3,'r3'),r4=await vendre(p4,'r4'),r5=await vendre(p5,'r5'),r6=await vendre(p6,'r6',o2),r7=await vendre(p7,'r7'),r8=await vendre(p8,'r8'),r10=await vendre(p2,'r10');
 
   // ===== Droit de publier =====
   test('V-1','Droit lu avant tout depot : vente active permise sans echeance ; simple demande jamais vendue ; reservation d un autre introuvable ; anonyme arrete au filtre ; identite sans compte refusee',
@@ -168,16 +168,17 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   await annuler(p4,r4);
   test('V-27','Vente annulee APRES l avis : l avis est garde, toujours public, encore modifiable dans son delai',
    [(await pub()).items.some(x=>x.id===a4),await MR(p4,r4),J(await C(p4.key).postReview(r4,1n,avis(5,'Toujours tres bien (fictif)','Binta')))].join(' | '),'true | avis v1/permis/echeance | '+J({ok:2n}));
+  ok(await C(p8.key).postReview(r8,0n,avis(4,'Avis du jour (fictif)','Hawa')));
   await annuler(p3,r3);await annuler(p7,r7);
   {const s=ok(await C(p3.key).myReview(r3));const x=ok(await C(p3.key).myReservation(r3));
    test('V-28','Vente annulee SANS avis : premier depot encore permis, echeance = annulation + 30 jours',[s.review.length,s.post.length,s.until[0]-x.cancelledAt[0]===ns(30*day)].join(','),'0,0,true')}
   await settle(29*day);
-  test('V-29','29 jours apres l annulation : premier depot accepte',[J(await C(p3.key).postReview(r3,0n,avis(1,'Annule par l agence (fictif)','Cisse'))),await MR(p3,r3)].join(' | '),J({ok:1n})+' | avis v1/permis/echeance');
+  test('V-29','29 jours apres l annulation : premier depot accepte ; un avis depose il y a 29 jours se modifie encore',[J(await C(p3.key).postReview(r3,0n,avis(1,'Annule par l agence (fictif)','Cisse'))),await MR(p3,r3),J(await C(p8.key).postReview(r8,1n,avis(3,'Avis revu au 29e jour (fictif)','Hawa')))].join(' | '),J({ok:1n})+' | avis v1/permis/echeance | '+J({ok:2n}));
   await settle(2*day);
   test('V-30','31 jours apres l annulation : premier depot refuse (tooLate), le droit lu dit la meme chose avec l echeance passee ; rien n est cree',
    [await MR(p7,r7),code(await C(p7.key).postReview(r7,0n,avis(1))),await MR(p7,r7)].join(' | '),'aucun/tooLate/echeance | tooLate | aucun/tooLate/echeance');
-  test('V-31','Plus de 30 jours apres le depot : modification refusee (tooLate) avant meme le controle de version ; le droit lu le dit ; une vente active sans avis garde son droit sans echeance',
-   [code(await C(p1.key).postReview(r1,6n,avis(5))),code(await C(p1.key).postReview(r1,1n,avis(5))),await MR(p1,r1),await MR(p8,r8),J(await C(p8.key).postReview(r8,0n,avis(5,'Avis tardif (fictif)','Hawa')))].join(' | '),'tooLate | tooLate | avis v6/tooLate/echeance | aucun/permis/sans | '+J({ok:1n}));
+  test('V-31','Plus de 30 jours apres le PREMIER depot : modification refusee (tooLate) avant meme le controle de version, meme si l avis a ete modifie il y a 2 jours (le delai ne repart pas) ; le droit lu le dit ; une vente active sans avis garde son droit sans echeance',
+   [code(await C(p1.key).postReview(r1,6n,avis(5))),code(await C(p1.key).postReview(r1,1n,avis(5))),await MR(p1,r1),code(await C(p8.key).postReview(r8,2n,avis(5))),await MR(p8,r8),await MR(p2,r10),J(await C(p2.key).postReview(r10,0n,avis(5,'Avis tardif (fictif)','Kadi')))].join(' | '),'tooLate | tooLate | avis v6/tooLate/echeance | tooLate | avis v2/tooLate/echeance | aucun/permis/sans | '+J({ok:1n}));
 
   // ===== Mise a jour du service, donnees conservees =====
   {const lire=async()=>J(await pub())+J(ok(await vente.sellerReviews(sA,0n,50n)))+J(ok(await prop.reviewReports(true,0n,50n)))+J(ok(await prop.reviewReports(false,0n,50n)))+J(ok(await C(p1.key).myReview(r1)))+await note();

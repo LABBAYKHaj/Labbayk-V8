@@ -90,8 +90,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    test('Y-6','Budget plein : CLORE une reclamation est refuse ; elle reste ouverte, la version de la reservation ne bouge pas, aucun dossier clos de plus ; le refus est compte',
     [code(await prop.closeClaim(r2,v,'Conclusion fictive')),await droit(p2,r2),(await RV(p2,r2)).version===v,ok(await prop.closedClaims(0n,50n)).total,await omis()-u0].join(' | '),'unavailable | alreadyOpen | true | 1 | 7')}
   {const k=ok(await prop.sellerCases(true,0n,50n)).items[0];
+   const etatK=async()=>{for(const ouvert of [true,false]){const x=ok(await prop.sellerCases(ouvert,0n,50n)).items.find(y=>y.id===k.id);if(x)return (ouvert?'ouvert':'clos')+'/'+x.version}return 'absent'};
    test('Y-7','Budget plein : CLORE un dossier vendeur est refuse ; il reste ouvert, version inchangee',
-    [code(await prop.closeSellerCase(k.id,k.version,'Conclusion fictive')),(x=>x.closedAt.length+'/'+x.version)(ok(await prop.sellerCases(true,0n,50n)).items[0]),await omis()-u0].join(' | '),'unavailable | 0/1 | 8')}
+    [code(await prop.closeSellerCase(k.id,k.version,'Conclusion fictive')),await etatK(),await omis()-u0].join(' | '),'unavailable | ouvert/1 | 8')}
   const AGR={country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231};
   test('Y-8','Budget plein : ENREGISTRER un agrement Hajj est refuse, rien n est ecrit (version 0, aucun agrement) ; le RETRAIT, lui, passe toujours',
    [code(await prop.setHajjApproval(A,0n,AGR)),(s=>s.version+'/'+s.approval.length)(ok(await prop.sellerHajjApproval(A))),J(await prop.setHajjApproved(A,0n,false)),await omis()-u0].join(' | '),'unavailable | 0/0 | '+J({ok:1n})+' | 10');

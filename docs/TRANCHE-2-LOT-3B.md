@@ -110,7 +110,7 @@ Les quatre questions de la version 2 sont tranchées par [accord écrit](https:/
 Construit par Claude, passage automatique de 02 h 43. **En local seulement, PocketIC, données fictives. Non relu par ChatGPT, non fusionné, rien d'installé.**
 
 - Les 25 méthodes du contrat sont servies. Le Candid produit par la compilation est identique, octet pour octet, à `contrat/Commerce-lot3b.did`.
-- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (78 fautes introduites). Les résultats sont écrits dans la demande de fusion.
+- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (79 fautes introduites). Les résultats sont écrits dans la demande de fusion.
 - Revue de sécurité de l'auteur : `docs/SECURITE-COMMERCE-LOT3B.md`.
 
 ### Ce que le service change dans les lots précédents

@@ -33,7 +33,7 @@ Essais : `essais/commerce-lot3b.cjs` (V), `essais/commerce-lot3b-dossiers.cjs` (
 | Journal plein : rétablir, clore, enregistrer un agrément refusés sans effet partiel ; masquer et retirer passent ; lectures des versements bornées | Y-3 à Y-9 |
 | Le journal du lot 3b, plein, ne prive ni « Vendu » ni le propriétaire de leurs traces ; chaque omission est comptée | Y-1, Y-2 |
 | Mise à jour du service : rien de perdu | V-32, Z-2 |
-| Fautes introduites : 78, chacune doit faire tomber les contrôles attendus | `essais/commerce-lot3b-fautif.cjs` — résultat écrit dans la demande de fusion |
+| Fautes introduites : 79, chacune doit faire tomber les contrôles attendus | `essais/commerce-lot3b-fautif.cjs` — résultat écrit dans la demande de fusion |
 
 ## Constats
 
@@ -55,9 +55,19 @@ Essais : `essais/commerce-lot3b.cjs` (V), `essais/commerce-lot3b-dossiers.cjs` (
 | B14 | Information | Lu | Le texte d'une réclamation close reste gardé pour le pèlerin, sans durée | Archivage : hors lot, décision du propriétaire |
 | B15 | Information | Lu | Le texte d'un dossier vendeur est lu par le propriétaire : un vendeur peut y écrire des données du pèlerin | Inhérent au dossier ; rappel à faire dans l'écran |
 
+## Ce que le premier rejeu des fautes a montré
+
+Le premier rejeu sur GitHub (tête `40e5188`) a laissé passer trois fautes. Aucune ne venait d'un défaut du service : c'étaient **trois essais trop faibles**, réparés, et chaque faute est maintenant détectée (rejouée en local).
+
+| Faute | Pourquoi elle passait | Réparation |
+|---|---|---|
+| Lot 3b, n° 11 : le délai de modification d'un avis repart à chaque modification | L'essai ne modifiait l'avis que le premier jour | V-29 et V-31 : un avis modifié au 29e jour est refusé au 31e |
+| Lot 3b, n° 75 : clore un dossier vendeur sans trace, journal plein | L'essai s'arrêtait sur une erreur de lecture avant d'afficher son échec | Y-7 relit le dossier dans les deux listes |
+| Lot 2, n° 50 : agrément écrit sur un droit du propriétaire lu depuis plus de 60 secondes | L'essai W-29 passe maintenant par la nouvelle voie d'octroi ; la faute visait l'ancienne méthode | W-29b prouve le **retrait** tardif refusé ; une faute nouvelle (lot 3b, n° 79) vise l'octroi tardif, détectée par W-29 |
+
 ## Non couvert par cette revue
 
-- **Attentes du registre propres au lot 3b** : les méthodes passent par les mêmes contrôles de fraîcheur que les lots précédents (`asAdmin`, `asSeller`, `asAccount`), prouvés par leurs essais d'attente ; l'octroi d'agrément tardif est rejoué par W-29. Aucun essai d'attente n'a été écrit méthode par méthode pour le 3b : **lu, non prouvé**.
+- **Attentes du registre propres au lot 3b** : les méthodes passent par les mêmes contrôles de fraîcheur que les lots précédents (`asAdmin`, `asSeller`, `asAccount`), prouvés par leurs essais d'attente ; l'octroi et le retrait d'agrément tardifs sont rejoués par W-29 et W-29b. Aucun essai d'attente n'a été écrit méthode par méthode pour le 3b : **lu, non prouvé**.
 - **Mise à jour depuis le module du lot 3a** : il n'existe pas de module 3a gelé au dépôt. La mise à jour depuis le lot 2 (M-1 à M-10) et la mise à jour sur place (V-32, Z-2) sont prouvées.
 - **Les écrans** : revue de l'interface à part (demande n° 55).
 - **Le réseau** : rien n'a été installé ; aucune mesure de cycles.

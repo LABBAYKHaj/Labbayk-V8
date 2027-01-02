@@ -1,6 +1,6 @@
 'use strict';
 // LOT 3b : essais qui DOIVENT echouer sur un code fautif (methode de la tranche 2). Chaque faute est introduite dans une copie du service
-// Commerce, compilee a part, puis la suite indiquee (avis et moderation, dossiers et agrement, ou journal plein) est rejouee dessus : elle doit sortir en erreur
+// Commerce, compilee a part, puis la suite indiquee (avis et moderation, dossiers et agrement, journal plein, ou attentes du registre) est rejouee dessus : elle doit sortir en erreur
 // ET les controles attendus doivent etre ceux qui tombent. Aucune copie fautive n'est conservee. node essais/commerce-lot3b-fautif.cjs [--part=i/N]
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
 const racine=path.resolve(__dirname,'..'),src=fs.readFileSync(path.join(racine,'backend/Commerce/src/Commerce.mo'),'utf8');
@@ -82,7 +82,8 @@ const FAUTES=[
  ["commerce-lot3b-journal.cjs", "clore un dossier vendeur sans trace quand le journal est plein", "if (not logMust(caller, \"sellerCase.closed\", id, false)) return #err(#unavailable);", "ignore logMust(caller, \"sellerCase.closed\", id, false);", ["Y-7"]],
  ["commerce-lot3b-journal.cjs", "enregistrer un agrement sans trace quand le journal est plein", "if (not logMust(caller, \"hajj.approved\", agency, false)) return #err(#unavailable);   // accorder exige sa trace", "ignore logMust(caller, \"hajj.approved\", agency, false);", ["Y-8"]],
  ["commerce-lot3b-journal.cjs", "les versements lus par le proprietaire sans trace", "if (not logRead(caller, \"ledger.readByAdmin\", reservation)) return #err(#unavailable);", "ignore logRead(caller, \"ledger.readByAdmin\", reservation);", ["Y-9"]],
- ["commerce-lot3b.cjs", "les avis d un prestataire sans offre publiee encore publics", "case (?x) x.active and Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }); case null false } } } };", "case (?x) x.active; case null false } } } };", ["V-25b"]]
+ ["commerce-lot3b.cjs", "les avis d un prestataire sans offre publiee encore publics", "case (?x) x.active and Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }); case null false } } } };", "case (?x) x.active; case null false } } } };", ["V-25b"]],
+ ["commerce-lot2-attente.cjs", "un agrement Hajj enregistre sur un droit du proprietaire lu depuis plus de 60 secondes", "      if (late(t0)) { registryFailures += 1; return #err(#registry) };\n      switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden);", "      switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden);", ["W-29"]]
 ];
 // Chaque ouvrier compile une copie fautive puis rejoue aussitot sa suite, avec son propre serveur PocketIC et ses propres dossiers
 // temporaires : plusieurs fautes avancent en meme temps (autant que de processeurs, 4 au plus). Aucun cas n'est retire ; les
