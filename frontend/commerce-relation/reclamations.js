@@ -92,7 +92,7 @@ function sellerCase(ui, row) {
   check(closed === (row.conclusion.length > 0));
   return card('<div class="row"><h3>' + ui.esc(row.code) + '</h3>' +
     '<span class="badge">' + (closed ? 'Clôturé' : 'En cours') + '</span></div>' +
-    hint('Dossier n° ' + ui.esc(row.id) + ' · Déposé le ' + stamp(ui, row.at)) +
+    hint('Dossier nº ' + ui.esc(row.id) + ' · Déposé le ' + stamp(ui, row.at)) +
     '<p>' + ui.esc(row.text) + '</p>' +
     (closed ? '<strong>Conclusion du ' + stamp(ui, row.closedAt[0]) + '</strong><p>' +
       ui.esc(row.conclusion[0]) + '</p>' : ui.role === 'admin' ? closeForm(ui, true, row.id, row.version) : ''));
@@ -131,7 +131,7 @@ async function seller(ui) {
     });
   }
   const form = card('<h3>' + (previous ? 'Reprendre le dépôt' : 'Nouvelle réclamation de l’agence') + '</h3>' +
-    hint('Réservation n° ' + ui.esc(ui.reservation) + ' · Le pèlerin verra seulement la date du dépôt.') +
+    hint('Réservation nº ' + ui.esc(ui.reservation) + ' · Le pèlerin verra seulement la date du dépôt.') +
     ui.form('Ouvrir un dossier', description('Motif de l’agence', 'text'),
       submit));
   const rows = list(page, render, 'Aucun dossier déposé par l’agence.');

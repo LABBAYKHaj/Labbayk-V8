@@ -28,7 +28,7 @@ function contenu(ui,r){
       '<small>'+esc(date(reply.at))+'</small></blockquote>':'');
 }
 function liste(p,render){
-  return p.items.length?p.items.map(r=>'<article class="card stack">'+render(r)+'</article>').join('')+
+  return p.items.length?p.items.map((r,index)=>'<article class="card stack">'+render(r,index)+'</article>').join('')+
     p.pager:'<p class="card muted">Aucun avis dans cette liste.</p>';
 }
 const same=(s,t)=>['agency','provider'].some(k=>Object.hasOwn(s,k)&&s[k]===t[k]);
@@ -97,14 +97,18 @@ export async function agence(ui){
   const p=await ui.page('sellerReviews',ui.seller);
   if(p.items.some(r=>'reservation' in r||'account' in r))throw Error('Liste des avis incohérente.');
   const max=p.items.some(r=>!r.reply.length)?await reviewLimit(ui):null;
-  return '<h2>Avis reçus</h2>'+liste(p,r=>(r.hidden?'<span class="badge">Masqué</span>':'')+
-    contenu(ui,r)+(r.reply.length?'':ui.form('Publier la réponse',
-    '<label>Réponse publique de l’agence<textarea name="reply" rows="2" required></textarea></label>'+
-    '<p class="muted">Une seule réponse par avis. '+limitHint(max)+'</p>',fd=>{
-      const reply=text(fd,'reply');
-      if(!reply)throw Error('Saisissez votre réponse.');
-      return ui.write('replyReview',r.id,r.version,borne(reply,max,'la réponse'));
-    })));
+  return '<h2>Avis reçus</h2>'+liste(p,(r,index)=>{
+    const position=(ui.params.offset??0n)+BigInt(index)+1n;
+    const repere=' · avis '+position+' sur '+p.total;
+    return (r.hidden?'<span class="badge">Masqué</span>':'')+
+      contenu(ui,r)+(r.reply.length?'':ui.form('Publier la réponse'+repere,
+      '<label>Réponse publique de l’agence'+repere+'<textarea name="reply" rows="2" required></textarea></label>'+
+      '<p class="muted">Une seule réponse par avis. '+limitHint(max)+'</p>',fd=>{
+        const reply=text(fd,'reply');
+        if(!reply)throw Error('Saisissez votre réponse.');
+        return ui.write('replyReview',r.id,r.version,borne(reply,max,'la réponse'));
+      }));
+  });
 }
 export async function moderation(ui){
   const {params,esc,action,go}=ui;

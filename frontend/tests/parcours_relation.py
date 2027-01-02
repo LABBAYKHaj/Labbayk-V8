@@ -109,8 +109,12 @@ def _verifier_ecrans(page):
     ouvrir("seller", "seller")
     recu = resultat.locator("article").filter(has_text=avis)
     expect(recu).to_contain_text("120 caractères maximum")
-    recu.locator('[name="reply"]').fill("Merci pour ce retour.")
-    bouton("Publier la réponse", recu)
+    for rang in range(1, 6):
+        repere = f" · avis {rang} sur 5"
+        expect(resultat.get_by_role("button", name="Publier la réponse" + repere, exact=True)).to_have_count(1)
+        expect(resultat.get_by_role("textbox", name="Réponse publique de l’agence" + repere, exact=True)).to_have_count(1)
+    recu.get_by_role("textbox", name="Réponse publique de l’agence · avis 1 sur 5", exact=True).fill("Merci pour ce retour.")
+    bouton("Publier la réponse · avis 1 sur 5", recu)
     expect(recu.locator("form")).to_have_count(0)
     ouvrir("public", "public")
     expect(recu.locator("blockquote")).to_contain_text("Merci pour ce retour.")
