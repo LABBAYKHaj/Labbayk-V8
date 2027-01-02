@@ -10,7 +10,8 @@ function screen(role, actor) {
   const ui = {
     caseKeys:new Map(), role, reservation:1n, seller:{agency:1n}, esc, date, money,
     action(label, fn) {
-      if (!actions.has(label)) actions.set(label, fn);
+      assert.ok(!actions.has(label), 'Commande ambiguë : ' + label);
+      actions.set(label, fn);
       return '<button>' + esc(label) + '</button>';
     },
     form:(label, fields, fn) => fields + ui.action(label, fn),
@@ -51,7 +52,7 @@ test('Réclamation du pèlerin, lecture explicite, clôture et conclusions selon
   const rows = await owner.show();
   assert.doesNotMatch(rows, /mon-texte|Consulter les versements/);
   assert.deepEqual(owner.calls, [['claims',0n,8n]]);
-  const detail = await owner.click('Examiner la réclamation');
+  const detail = await owner.click('Examiner la réclamation · DEMO-001');
   assert.match(detail,/&lt;mon-texte&gt;/);
   assert.equal(owner.calls.length,2);
   assert.deepEqual(owner.calls.at(-1), ['claimReservation',1n]);
@@ -115,7 +116,7 @@ test('Dossier de l’agence, une date pour le pèlerin avant comme après la cl�
   const cases = await owner.click('Agences');
   assert.match(cases,/&lt;interne&gt;/);
   assert.doesNotMatch(cases,/Consulter les versements|Examiner la réclamation/);
-  await owner.click('Clôturer le dossier',{conclusion:'<réponse privée>'});
+  await owner.click('Clôturer le dossier nº 3',{conclusion:'<réponse privée>'});
   assert.deepEqual(owner.calls.find(([name]) => name === 'closeSellerCase'),['closeSellerCase',3n,1n,'<réponse privée>']);
   assert.equal(await mine.show(),before);
   assert.match(await seller.show(), /&lt;réponse privée&gt;/);
@@ -162,10 +163,10 @@ test('Pas de consultation hors rôle ni de mélange de réservations', async () 
   const read = actor.claimReservation;
   await owner.show();
   actor.claimReservation = async id => ({ok:{...(await read(id)).ok,id:44n}});
-  await assert.rejects(owner.click('Examiner la réclamation'),/dossier a changé/);
+  await assert.rejects(owner.click('Examiner la réclamation · DEMO-002'),/dossier a changé/);
   actor.claimReservation = read;
   await owner.show();
-  await owner.click('Examiner la réclamation');
+  await owner.click('Examiner la réclamation · DEMO-002');
   actor.claimLedger = async id => ({ok:{reservation:id,payments:[{reservation:99n}]}});
   await assert.rejects(owner.click('Consulter les versements'),/dossier a changé/);
   assert.ok(!owner.params().ledger);
@@ -276,3 +277,53 @@ for (const role of ['files','accounting','logistics']) {
     assert.deepEqual(await actor.openSellerCase(1n,'clé','motif'),{err:{forbidden:null}});
   });
 }
+
+test('Deux réclamations, la seconde lecture reste liée à la réservation choisie', async () => {
+  const demo = createDemo();
+  await demo('pilgrim').openClaim(1n,1n,'Première demande privée');
+  const owner = screen('admin',demo('admin'));
+  const rows = await owner.show();
+  assert.match(rows,/Examiner la réclamation · DEMO-001/);
+  assert.match(rows,/Examiner la réclamation · DEMO-002/);
+  assert.doesNotMatch(rows,/Première demande privée|Le reçu de mon acompte/);
+  const detail = await owner.click('Examiner la réclamation · DEMO-002');
+  assert.deepEqual(owner.calls,[['claims',0n,8n],['claimReservation',2n]]);
+  assert.match(detail,/Le reçu de mon acompte/);
+  assert.doesNotMatch(detail,/Première demande privée|RECU-/);
+  const ledger = await owner.click('Consulter les versements');
+  assert.match(ledger,/RECU-2/);
+  assert.doesNotMatch(ledger,/RECU-1/);
+});
+
+test('Deux dossiers sur la même réservation, seule la clôture ciblée est envoyée', async () => {
+  const demo = createDemo();
+  const seller = demo('seller');
+  await seller.openSellerCase(1n,'premier','Dossier à clore');
+  await seller.openSellerCase(1n,'second','Dossier à conserver');
+  const actor = demo('admin');
+  const owner = screen('admin',actor);
+  await owner.show();
+  const rows = await owner.click('Agences');
+  assert.match(rows,/Clôturer le dossier nº 4/);
+  assert.match(rows,/Clôturer le dossier nº 3/);
+  assert.match(rows,/Conclusion du dossier nº 3/);
+  await owner.click('Clôturer le dossier nº 3',{conclusion:'Résolu'});
+  assert.deepEqual(owner.calls.filter(([name])=>name==='closeSellerCase'),
+    [['closeSellerCase',3n,1n,'Résolu']]);
+  const list = async open => (await actor.sellerCases(open,0n,8n)).ok.items.map(c=>c.id);
+  assert.deepEqual(await list(true),[4n,2n]);
+  assert.deepEqual(await list(false),[3n,1n]);
+});
+
+test('Le parcours commun refuse une commande ambiguë sans appeler le service', async () => {
+  const {screen:shared} = await import('./parcours.mjs');
+  const actor = createDemo()('admin');
+  let calls = 0;
+  const owner = shared(actor,'admin',{});
+  await owner.render(ui => {
+    ui.action('Ouvrir', () => { calls++; });
+    ui.action('Ouvrir', () => { calls++; });
+  });
+  await assert.rejects(owner.choose('Ouvrir'),/Commande ambiguë/);
+  assert.equal(calls,0);
+});

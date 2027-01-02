@@ -16,8 +16,9 @@ export function screen(actor, role, context) {
     page:(...args) => page(ui, ...args),
     go:params => { ui.params = params; },
     action(label, fn) {
-      if (!callbacks.has(label)) callbacks.set(label, fn);
-      return label;
+      if (!callbacks.has(label)) callbacks.set(label, []);
+      callbacks.get(label).push(fn);
+      return esc(label);
     },
     form(label, fields, fn) {
       return fields + ui.action(label, fn);
@@ -28,9 +29,13 @@ export function screen(actor, role, context) {
       callbacks.clear();
       return view(ui);
     },
-    async choose(label, values = {}) {
+    async choose(label, values = {}, index) {
       assert.ok(callbacks.has(label), 'Commande introuvable : ' + label);
-      await callbacks.get(label)(new Map(Object.entries(values)));
+      const choices = callbacks.get(label);
+      if (index === undefined) assert.equal(choices.length, 1, 'Commande ambiguë : ' + label);
+      const callback = choices[index ?? 0];
+      assert.ok(callback, 'Ligne introuvable : ' + label);
+      await callback(new Map(Object.entries(values)));
     }
   };
 }
@@ -41,8 +46,14 @@ export async function parcours(actors, context) {
   const visitor = screen(actors.public, 'public', context);
   // Perte après écriture effective, uniquement sur la première réponse.
   let sends = 0;
+  let replyIds = [];
   const seller = screen({
     ...actors.seller,
+    async sellerReviews(...args) {
+      const result = await actors.seller.sellerReviews(...args);
+      replyIds = result.ok?.items.filter(row => !row.reply.length).map(row => row.id) ?? [];
+      return result;
+    },
     async openSellerCase(...args) {
       sends++;
       const result = await actors.seller.openSellerCase(...args);
@@ -54,7 +65,12 @@ export async function parcours(actors, context) {
   await pilgrim.render(personnel);
   await pilgrim.choose('Publier mon avis', {rating:'4', displayName:'Démo', comment:'Séjour <fictif>'});
   assert.match(await seller.render(agence), /Séjour &lt;fictif&gt;/);
-  await seller.choose('Publier la réponse', {reply:'Réponse fictive'});
+  const {ok:posted} = await actors.pilgrim.myReview(context.reservation);
+  const index = replyIds.indexOf(posted.review[0].id);
+  assert.ok(index >= 0, 'Avis du pèlerin absent des réponses possibles');
+  await seller.choose('Publier la réponse', {reply:'Réponse fictive'}, index);
+  const {ok:mine} = await actors.pilgrim.myReview(context.reservation);
+  assert.equal(mine.review[0].reply[0].text, 'Réponse fictive');
   const publicPage = await visitor.render(publics);
   assert.match(publicPage, /Réponse fictive/);
   assert.doesNotMatch(publicPage, /<fictif>/);
@@ -62,7 +78,8 @@ export async function parcours(actors, context) {
   await pilgrim.render(reclamations);
   await pilgrim.choose('Envoyer la réclamation', {text:'Question privée'});
   assert.doesNotMatch(await owner.render(reclamations), /Question privée/);
-  await owner.choose('Examiner la réclamation');
+  const {ok:booking} = await actors.pilgrim.myReservation(context.reservation);
+  await owner.choose('Examiner la réclamation · ' + booking.code);
   const detail = await owner.render(reclamations);
   assert.match(detail, /Question privée/);
   assert.doesNotMatch(detail, /Reçu /);

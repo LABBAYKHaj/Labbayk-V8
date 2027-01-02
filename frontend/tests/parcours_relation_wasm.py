@@ -167,7 +167,10 @@ def _views(page, calls, exchange):
     visit("admin", "claims")
     absent(question, reason)
     assert ("admin", "claimReservation") not in calls
-    click("Examiner la réclamation")
+    heading = root.get_by_role("heading", name="Réservation ").inner_text()
+    code = heading.removeprefix("Réservation ")
+    assert code and code != heading
+    click("Examiner la réclamation · " + code)
     expect(root).to_contain_text(question)
     assert ("admin", "claimLedger") not in calls
     click("Consulter les versements")
