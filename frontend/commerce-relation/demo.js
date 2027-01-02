@@ -15,7 +15,7 @@ const publicApproval='country authority number season validUntil';
 const closedKeys='id reservation code openedAt closedAt conclusion';
 
 function validDay(value){
-  if(!Number.isInteger(value)||value<10000101||value>99991231)return false;
+  if(!Number.isInteger(value)||value<20260101||value>21001231)return false;
   const s=String(value),iso=s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6);
   return Number.isFinite(Date.parse(iso))&&new Date(iso).toISOString().startsWith(iso);
 }
@@ -32,7 +32,7 @@ function booking(id,sold,seller){
   };
 }
 
-export function createDemo({now=Date.now,providerId,moderationLog=[],moderationLimit=Infinity}={}){
+export function createDemo({now=Date.now,providerId,moderationLog=[],moderationLimit=Infinity,reportsPerDay=10,openPerSeller=20}={}){
   const isAgency=providerId===undefined;
   const seller=isAgency?{agency}:{provider:providerId};
   const sameSeller=s=>isAgency?sameVariant(s,'agency',agency):sameVariant(s,'provider',providerId);
@@ -90,7 +90,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
   const underClaim=id=>reservations.find(r=>r.id===id&&r.claim.length);
   let version=1n;
   let approval={agency,authority:'Autorité de démonstration',country:'CF',number:'LAB-2027-01',
-    season:2027,validUntil:20271231,recordedAt:start-day};
+    season:1448,validUntil:20271231,recordedAt:start-day};
   const expired=()=>approval.validUntil<today();
 
   const common={
@@ -102,13 +102,18 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
     offerRating:id=>rating(id===offer),
     hajjApproval:id=>ok(id===agency&&approval&&!expired()?[pick(approval,publicApproval)]:[])
   };
+  const reportDays=new Map();
   function report(role,id,reason){
     const row=visible().find(r=>r.id===id);
     if(!row)return err('notFound');
-    if(!text(reason))return invalid('reason');
+    if(!text(reason)||[...reason].length>300)return invalid('reason');
     if(row.reporters.has(role))return err('conflict');
+    const date=today(), previous=reportDays.get(role);
+    const count=previous?.date===date?previous.count:0;
+    if(count>=reportsPerDay)return err('limit');
+    reportDays.set(role,{date,count:count+1});
     row.reporters.add(role);
-    row.reports++;row.lastReason=[reason];row.lastAt=[clock()];row.version++;
+    row.reports++;row.lastReason=[reason];row.lastAt=[clock()];
     return changed(null);
   }
 
@@ -121,8 +126,9 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       if((ownReview?.version??0n)!==expected)return err('stale');
       const {displayName,comment,rating}=input;
       if(!Number.isInteger(rating)||rating<1||rating>5)return invalid('rating');
-      if(!text(displayName))return invalid('displayName');
+      if(!text(displayName)||[...displayName].length>40)return invalid('displayName');
       if(typeof comment!=='string'||[...comment].length>1000)return invalid('comment');
+      if(ownReview&&ownReview.rating===rating&&ownReview.comment===comment&&ownReview.displayName===displayName)return ok(ownReview.version);
       if(ownReview)ownReview.editedAt=[clock()];
       else{
         ownReview={id:BigInt(reviews.length+1),offer,offerTitle,at:clock(),editedAt:[],reply:[],
@@ -139,7 +145,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       if(mine.version!==expected)return err('stale');
       if(mine.claim.length)return err('conflict');
       if(claimRight().open.length)return err('forbidden');
-      if(!text(message))return invalid('text');
+      if(!text(message)||[...message].length>1000)return invalid('text');
       mine.updatedAt=clock();mine.claim=[{at:mine.updatedAt,text:message}];
       return changed(++mine.version);
     },
@@ -164,7 +170,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       if(!r)return err('notFound');
       if(r.version!==expected)return err('stale');
       if(r.reply.length)return err('conflict');
-      if(!text(message))return invalid('text');
+      if(!text(message)||[...message].length>1000)return invalid('text');
       r.reply=[{at:clock(),text:message}];
       return changed(++r.version);
     },
@@ -176,9 +182,11 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
     openSellerCase(id,key,message){
       const r=reservations.find(r=>r.id===id);
       if(!r)return err('notFound');
-      if(!text(key)||!text(message))return invalid('case');
+      if(!text(key)||[...key].length>64)return invalid('key');
+      if(!text(message)||[...message].length>1000)return invalid('text');
       const prior=sellerKeys.get(key);
       if(prior)return prior.reservation===id&&prior.text===message?ok(prior.id):err('conflict');
+      if(cases.filter(c=>!c.closedAt.length).length>=openPerSeller)return err('limit');
       const row={id:nextCase++,reservation:id,code:r.code,text:message,at:clock(),
         version:1n,closedAt:[],conclusion:[]};
       cases.unshift(row);sellerKeys.set(key,row);
@@ -197,8 +205,8 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
     setReviewHidden(id,expected,hidden,reason){
       const row=reviews.find(r=>r.id===id);
       if(!row)return err('notFound');
-      if(row.version!==expected)return err('stale');
-      if(!text(reason))return invalid('reason');
+      if(!(hidden===true&&expected===0n)&&row.version!==expected)return err('stale');
+      if(!text(reason)||[...reason].length>300)return invalid('reason');
       if(row.hidden===hidden)return err('conflict');
       // A15. Un journal de modération plein ne bloque que le rétablissement.
       const at=clock();
@@ -229,7 +237,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       const r=underClaim(id);
       if(!r)return err('noClaim');
       if(r.version!==expected)return err('stale');
-      if(!text(conclusion))return invalid('conclusion');
+      if(!text(conclusion)||[...conclusion].length>1000)return invalid('conclusion');
       const [{text:message,at:openedAt}]=r.claim;
       r.updatedAt=clock();r.claim=[];r.hasProof=false;
       closed.unshift({id:nextCase++,reservation:id,code:r.code,text:message,
@@ -249,7 +257,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       if(!c)return err('notFound');
       if(c.closedAt.length)return err('closed');
       if(c.version!==expected)return err('stale');
-      if(!text(conclusion))return invalid('conclusion');
+      if(!text(conclusion)||[...conclusion].length>1000)return invalid('conclusion');
       c.closedAt=[clock()];c.conclusion=[conclusion];
       return changed(++c.version);
     },
@@ -261,8 +269,11 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       if(id!==agency)return err('notFound');
       if(expected!==version)return err('stale');
       const {country,authority,number,season,validUntil}=input;
-      if(typeof country!=='string'||!/^[A-Z]{2}$/.test(country)||!text(authority)||!text(number)||
-        !Number.isInteger(season)||season<=0||season>4294967295||!validDay(validUntil))return invalid('approval');
+      if(typeof country!=='string'||!/^[A-Z]{2}$/.test(country))return invalid('country');
+      if(!text(authority)||[...authority].length>120)return invalid('authority');
+      if(!text(number)||[...number].length>60)return invalid('number');
+      if(!Number.isInteger(season)||season<1400||season>1600)return invalid('season');
+      if(!validDay(validUntil)||validUntil<today())return invalid('validUntil');
       approval={agency,country,authority,number,season,validUntil,recordedAt:clock()};
       return changed(++version);
     },
@@ -277,7 +288,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       const n=(list,where)=>BigInt(list.filter(where).length);
       return ok({
         reviews:BigInt(reviews.length),hiddenReviews:n(reviews,r=>r.hidden),
-        reviewReports:reviews.reduce((sum,r)=>sum+r.reports,0n),
+        reviewReports:n(reviews,r=>!r.hidden&&r.reports>0n),
         openClaims:n(reservations,r=>r.claim.length),closedClaims:BigInt(closed.length),
         openSellerCases:n(cases,c=>!c.closedAt.length),closedSellerCases:n(cases,c=>c.closedAt.length),
         hajjApprovals:approval&&!expired()?1n:0n,hajjExpired:approval&&expired()?1n:0n
@@ -290,14 +301,16 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
   const registered={reportReview:report};
   const groups=[common,registered,pilgrim,sellerApi,admin];
   return (role,identity={chef:agency})=>{
-    const specific=new Map([['pilgrim',pilgrim],['seller',sellerApi],['admin',admin]]).get(role);
-    const representsSeller=isAgency?sameVariant(identity,'chef',agency):sameSeller(identity);
+    const specific=new Map([['pilgrim',pilgrim],['seller',sellerApi],['commercial',sellerApi],['admin',admin]]).get(role);
+    const representsSeller=role==='seller'&&(isAgency?sameVariant(identity,'chef',agency):sameSeller(identity));
+    const commercial=role==='commercial'&&isAgency&&sameVariant(identity,'commercial',agency);
     const actor={};
     for(const group of groups)for(const [name,method] of Object.entries(group)){
       actor[name]=async(...args)=>{
         if(group!==common&&!specific)return err('unauthenticated');
         if(group!==common&&group!==registered&&group!==specific)return err('forbidden');
-        if(group===sellerApi&&!representsSeller)return err('forbidden');
+        if(role==='commercial'&&group!==common&&!(commercial&&name==='sellerClosedClaims'))return err('forbidden');
+        if(group===sellerApi&&!representsSeller&&!commercial)return err('forbidden');
         if(group===registered)args.unshift(role);
         if(args.length!==method.length)throw Error('Arguments incorrects pour '+name);
         return structuredClone(method(...args));

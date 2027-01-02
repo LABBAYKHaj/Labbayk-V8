@@ -1,10 +1,11 @@
+import {borne} from './contrat.js';
 const text=(fd,k)=>String(fd.get(k)??'').trim();
 function motif(ui,title,button,callback){
   return '<details><summary>'+title+'</summary>'+ui.form(button,
     '<label>Motif<textarea name="reason" rows="2" required></textarea></label>',fd=>{
       const reason=text(fd,'reason');
       if(!reason)throw Error('Saisissez le motif.');
-      return callback(reason);
+      return callback(borne(reason,300,'le motif'));
     })+'</details>';
 }
 const nombre=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n)/100);
@@ -42,8 +43,16 @@ export async function publics(ui){
   return '<section class="scores">'+score('Note de l’offre',or)+score('Note de l’agence',sr)+'</section>'+
     '<div class="tabs row">'+action('Cette offre',()=>go({}),agency?'':'active')+
     action('Toute l’agence',()=>go({filter:'agency'}),agency?'active':'')+'</div>'+
-    liste(p,r=>contenu(ui,r)+(ui.role==='public'?'':motif(ui,'Signaler cet avis','Envoyer le signalement',
-      reason=>ui.write('reportReview',r.id,reason))));
+    liste(p,r=>{
+      const card=contenu(ui,r);
+      if(ui.role==='public')return card;
+      if(ui.role==='admin')return card +
+        '<p>Le retrait de sûreté masque la dernière version de cet avis, même modifiée depuis votre lecture.</p>'+
+        motif(ui,'Retrait de sûreté','Confirmer le retrait de sûreté',
+          reason=>ui.write('setReviewHidden',r.id,0n,true,reason));
+      return card+motif(ui,'Signaler cet avis','Envoyer le signalement',
+        reason=>ui.write('reportReview',r.id,reason));
+    });
 }
 export async function personnel(ui){
   const {call,reservation,esc,date}=ui;
@@ -61,13 +70,15 @@ export async function personnel(ui){
     '" required '+(r?.rating===n?'checked':'')+'><span>'+n+' ★</span></label>').join('');
   const fields='<fieldset><legend>Votre note sur 5</legend><div class="rating">'+rating+'</div></fieldset>'+
     '<label>Prénom affiché<input name="displayName" autocomplete="off" required value="'+esc(r?.displayName)+'"></label>'+
-    '<label>Votre commentaire<textarea name="comment" rows="4" required>'+esc(r?.comment)+'</textarea></label>'+
+    '<label>Votre commentaire (facultatif)<textarea name="comment" rows="4">'+esc(r?.comment)+'</textarea></label>'+
     '<p class="muted">1 000 caractères maximum. Votre prénom et votre avis seront publics. Évitez les coordonnées et les numéros de dossier.</p>';
   return summary+'<section class="card stack"><h2>'+(r?'Modifier mon avis':'Comment s’est passé votre séjour ?')+'</h2>'+
     deadline+ui.form(r?'Enregistrer mon avis':'Publier mon avis',fields,fd=>{
       const rating=Number(fd.get('rating')), displayName=text(fd,'displayName'), comment=text(fd,'comment');
-      if(!Number.isInteger(rating)||rating<1||rating>5||!displayName||!comment||[...comment].length>1000)
+      if(!Number.isInteger(rating)||rating<1||rating>5||!displayName)
         throw Error('Vérifiez votre note, le prénom et la longueur du commentaire.');
+      borne(displayName,40,'le prénom');
+      borne(comment,1000,'le commentaire');
       return ui.write('postReview',reservation,r?.version??0n,{rating,displayName,comment});
     })+'</section>';
 }
@@ -80,7 +91,7 @@ export async function agence(ui){
     '<p class="muted">Une seule réponse par avis.</p>',fd=>{
       const reply=text(fd,'reply');
       if(!reply)throw Error('Saisissez votre réponse.');
-      return ui.write('replyReview',r.id,r.version,reply);
+      return ui.write('replyReview',r.id,r.version,borne(reply,1000,'la réponse'));
     })));
 }
 export async function moderation(ui){
