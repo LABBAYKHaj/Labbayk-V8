@@ -151,8 +151,30 @@ def check(browser,proc):
     click(chief,'Ajouter un tarif')
     chief.locator('[name=beds]').last.select_option('3')
     chief.locator('[name=priceXaf]').last.fill('1550000')
+    # Une option appartient à l'offre. Retirer celle du milieu conserve les deux autres.
+    options=chief.locator('#offerForm .offer-option')
+    legends=options.locator('legend')
+    assert chief.locator('.offer-guide').is_visible() and chief.locator('#optionHelp').is_visible()
+    assert chief.locator('#addOption').get_attribute('aria-describedby')=='optionHelp'
+    assert options.count()==1 and options.first.locator('.removeOption').is_hidden()
+    click(chief,'Ajouter une option')
+    options.last.locator('[name=optionLabel]').fill('À retirer')
     click(chief,'Ajouter une option')
     chief.locator('[name=optionLabel]').last.fill('Option B')
+    assert legends.all_inner_texts()==['Option 1','Option 2','Option 3']
+    # À 320 px, la commande d'enregistrement doit rester accessible en milieu de formulaire.
+    options.nth(1).locator('[name=optionLabel]').evaluate("e=>e.scrollIntoView({block:'center'})")
+    assert chief.locator('#offerForm button[type=submit]').evaluate('''b=>{
+      const r=b.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }''')
+    assert options.nth(1).evaluate('''box=>box.querySelector('.removeOption').getBoundingClientRect().top
+        < box.querySelector('[name=optionLabel]').getBoundingClientRect().top''')
+    options.nth(1).locator('.removeOption').click()
+    assert legends.all_inner_texts()==['Option 1','Option 2']
+    assert options.locator('[name=optionLabel]').evaluate_all('els=>els.map(e=>e.value)')==['Option A','Option B']
+    assert options.first.locator('[name=priceXaf]').count()==2
+    assert chief.evaluate("!calls.includes('createOffer')")
     chief.locator('[name=priceXaf]').last.fill('1300000')
     chief.locator('[name=makkah]').last.select_option('1')
     chief.locator('[name=madinah]').last.select_option('2')
@@ -160,6 +182,9 @@ def check(browser,proc):
     submit(chief,'#offerForm')
     card=chief.locator('article').filter(has_text=title)
     card.wait_for()
+    assert chief.evaluate("calls.filter(m=>m==='createOffer').length===1 && !calls.includes('publishOffer')")
+    assert chief.locator('[data-saved-offer]').count()==1 and card.locator('[data-saved-offer]').is_visible()
+    assert card.locator('[data-saved-offer]').get_by_role('button',name='Publier',exact=True).is_enabled()
     assert 'Complet' in card.inner_text()
     fits(chief)
     for i,amount in enumerate(['12','5']):
@@ -175,6 +200,7 @@ def check(browser,proc):
     submit(chief,'#offerForm')
     click(card,'Publier')
     click(card,'Retirer')
+    assert chief.evaluate("calls.filter(m=>m==='publishOffer').length===1")
     click(card,'Reprendre')
     card.get_by_text('Publié',exact=True).wait_for()
     enter(chief,'catalogue')

@@ -22,15 +22,16 @@ function newRecord(ui,method){
   const submit=async(input,token)=>{
     // Conserver la clé aussi si le compte reste ouvert mais que la vue expire avant la réponse.
     pending.set(ref,{token,input});
+    let id;
     try{
-      await call(method,seller,token,input);
+      id=await call(method,seller,token,input);
     }catch(err){
       if(ui.current()&&['invalid','conflict','limit'].includes(err.code))pending.delete(ref);
       throw err;
     }
     if(!ui.current())return;
     pending.delete(ref);
-    await back();
+    await back(method==='createOffer'?id:undefined);
   };
   if(existing){
     const title=ui.esc(existing.input.title??existing.input.name);
@@ -132,6 +133,7 @@ export async function offerEditor(ui,hotels,o) {
     '" min="2026-01-01" max="2100-12-31" value="'+iso(d?.[0])+'"></label>';
   const ids=new WeakMap();
   const root=ui.show(nav+'<h3>'+(o?'Modifier l’offre':'Créer une offre')+'</h3>'+
+    (o?'':'<p class="offer-guide">Remplissez l’offre, puis choisissez <strong>Enregistrer le brouillon</strong>. Dans « Mes offres », vérifiez les places et appuyez sur <strong>Publier</strong> pour la rendre visible.</p>')+
     form('<label>Titre<input name="title" required value="'+e(o?.title??'')+'"></label>'+
       '<div class="grid">'+select('Voyage','kind',kinds,o?kindOf(o.kind):'omra')+
       select('Rubrique','rubric',headings,o?kindOf(o.rubric):'ticket')+
@@ -139,7 +141,9 @@ export async function offerEditor(ui,hotels,o) {
       date('departure','Départ',o?.departure)+date('return','Retour',o?.return)+'</div>'+
       '<label>Description<textarea name="about">'+e(o?.about??'')+'</textarea></label>'+
       amount('depositXaf','Acompte par personne (FCFA)',o?.depositXaf[0])+
-      '<p id="conditions"></p><div id="options" class="stack"></div><button type="button" id="addOption">Ajouter une option</button>',
+      '<p id="conditions"></p><h4>Options de cette offre</h4>'+
+      '<p id="optionHelp">Une option est une formule de la même offre. Elle peut avoir ses propres hôtels, chambres et tarifs. Une seule option suffit.</p>'+
+      '<div id="options" class="stack"></div><button type="button" id="addOption" aria-describedby="optionHelp">Ajouter une option</button>',
       o?'Enregistrer les modifications':'Enregistrer le brouillon',async f=>{
         const input=readOffer(ui,f,ids);
         if(!o)return create(input);
@@ -162,6 +166,14 @@ export async function offerEditor(ui,hotels,o) {
   };
   kind.onchange=conditions;rubric.onchange=conditions;conditions();
   const options=editor.querySelector('#options');
+  function numberOptions(){
+    [...options.children].forEach((box,i)=>{
+      box.querySelector('legend').textContent='Option '+(i+1);
+      const remove=box.querySelector('.removeOption');
+      remove.hidden=options.children.length===1;
+      remove.setAttribute('aria-label','Retirer cette option (option '+(i+1)+')');
+    });
+  }
   function addRate(section,price){
     const list=section.querySelector('.rates');
     if(list.children.length>=7)return ui.notice('Sept tarifs au maximum par option.');
@@ -188,20 +200,27 @@ export async function offerEditor(ui,hotels,o) {
     const box=document.createElement('fieldset');
     box.className='offer-option stack';
     if(option)ids.set(box,option.id);
-    box.innerHTML='<legend>Option</legend><label>Libellé<input name="optionLabel" value="'+e(option?.optionLabel??'')+'"></label>'+
+    box.innerHTML='<legend></legend><button type="button" class="removeOption danger">Retirer cette option</button>'+
+      '<label>Libellé<input name="optionLabel" value="'+e(option?.optionLabel??'')+'"></label>'+
       '<div class="grid">'+pickHotel('makkah')+pickHotel('madinah')+amount('bedsMax','Maximum de lits par chambre',option?.bedsMax[0],1,8)+'</div>'+
-      '<div class="rates stack"></div><div class="row"><button type="button" class="addRate">Ajouter un tarif</button>'+
-      '<button type="button" class="removeOption">Retirer cette option</button></div>';
+      '<div class="rates stack"></div><div class="row"><button type="button" class="addRate">Ajouter un tarif</button></div>';
     options.append(box);
     if(option?.prices.length)option.prices.forEach(p=>addRate(box,p));
     else addRate(box);
     box.querySelector('.addRate').onclick=()=>addRate(box);
     box.querySelector('.removeOption').onclick=()=>{
       if(options.children.length===1)return ui.notice('Conservez une option dans votre offre.');
-      box.remove();
+      const sibling=box.nextElementSibling||box.previousElementSibling;
+      box.remove();numberOptions();
+      sibling.scrollIntoView({block:'start'});
     };
+    numberOptions();
+    return box;
   }
-  editor.querySelector('#addOption').onclick=()=>addOption();
+  editor.querySelector('#addOption').onclick=event=>{
+    const box=addOption();
+    if(event.isTrusted)box?.scrollIntoView({block:'start'});
+  };
   if(o?.options.length)o.options.forEach(addOption);
   else addOption();
 }

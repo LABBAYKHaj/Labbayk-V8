@@ -76,8 +76,8 @@ export async function offres(ui,page,args={}) {
     (price.beds.length?' · Chambre de '+e(price.beds[0])+' lits':'')+'</p>'+
     (price.breakdown.length?'<details><summary>Détail tarifaire</summary>'+
       price.breakdown.map(line=>'<p>'+rubrics[key(line.rubric)]+' · '+money(line.amountXaf)+'</p>').join('')+'</details>':'');
-  const description = (o,price=true) =>
-    '<p class="muted">'+label(o)+'</p><h3>'+e(o.title)+'</h3>'+
+  const description = (o,price=true,afterTitle='') =>
+    '<p class="muted">'+label(o)+'</p><h3>'+e(o.title)+'</h3>'+afterTitle+
     (o.about?'<p>'+e(o.about)+'</p>':'')+
     (o.departure.length?'<p>Départ le '+e(day(o.departure[0]))+'</p>':'')+
     (o.return.length?'<p>Retour le '+e(day(o.return[0]))+'</p>':'')+
@@ -233,7 +233,7 @@ export async function offres(ui,page,args={}) {
   if(!seller||account==null)invalid('Accès vendeur requis.');
   const can=permission=>ui.can(seller,permission);
   const read=(method,...params)=>call(method,seller,...params);
-  const back=()=>go('gestion',{seller});
+  const back=savedOffer=>go('gestion',{seller,savedOffer});
   const move = (o,restricted=false) => {
     const step=transitions[key(o.status)];
     if(!step || (restricted && !('published' in o.status)) || !can('published' in o.status?'safety':'sell'))return '';
@@ -316,6 +316,7 @@ export async function offres(ui,page,args={}) {
   if(page==='offre-saisie'&&sell)return offerEditor(edit,await loadHotels(),args.offer);
   if(page!=='gestion')invalid('Opération indisponible.');
   const result=await read('sellerOffers',offset,pageSize);
+  const outside=typeof args.savedOffer==='bigint'&&!result.items.some(o=>o.id===args.savedOffer);
   const needed=new Set(result.items.flatMap(o=>o.places.map(p=>p.hotel)));
   const names=new Map(needed.size?(await loadHotels(needed)).map(h=>[h.id,h.name]):[]);
   const hotelName=id=>names.has(id)?names.get(id)+' · nº '+id:'Hôtel nº '+id;
@@ -339,15 +340,21 @@ export async function offres(ui,page,args={}) {
     });
     const full=details.length&&details.every(d=>d.n===0n);
     const warning=full&&!blocked&&!('published' in o.status)?'<p>La publication indiquera « Complet ». Vérifiez les places.</p>':'';
-    return '<article class="card"><span class="badge">'+states[key(o.status)]+'</span>'+description(o)+
-      details.map(d=>d.html).join('')+stock.join('')+warning+
+    // Le numéro vient de la création confirmée. La liste relue fournit la version et l’état.
+    const saved=o.id===args.savedOffer&&'draft' in o.status&&sell;
+    const next=saved?'<div class="offer-guide stack" data-saved-offer><p role="status">Brouillon enregistré. Vous pouvez le publier maintenant ou plus tard.</p>'+
+      warning+move(o)+'</div>':'';
+    return '<article class="card"><span class="badge">'+states[key(o.status)]+'</span>'+description(o,true,next)+
+      details.map(d=>d.html).join('')+stock.join('')+(saved?'':warning)+
       (blocked?'<p>'+e(o.blockedReason[0]||'')+'</p>':'<div class="row">'+
-        (sell?link('Modifier','offre-saisie',{seller,offer:o}):'')+move(o)+'</div>')+'</article>';
+        (sell?link('Modifier','offre-saisie',{seller,offer:o}):'')+(saved?'':move(o))+'</div>')+'</article>';
   });
   const root=show(nav+('agency' in seller?'<p>'+e(sellerLabel(seller))+' · Agrément Hajj '+
     (sheet.profile.hajjApproved?'accordé':'absent')+' · Version '+e(sheet.hajjVersion)+'</p>':'')+
+    (outside?'<p role="status" class="offer-guide">Offre nº '+e(args.savedOffer)+' enregistrée. Consultez les autres pages de « Mes offres » pour la retrouver.</p>':'')+
     '<div class="row">'+(sell?link('Créer une offre','offre-saisie',{seller},'primary'):'')+
     (sell&&lodging?link('Ajouter un hôtel','offre-hotel',{seller}):'')+'</div>'+
     '<div class="grid">'+cards.join('')+'</div>'+pageNav(result));
   root?.querySelectorAll('form[data-line]').forEach(f=>f.classList.add('placesForm'));
+  root?.querySelector('[data-saved-offer]')?.closest('article').scrollIntoView({block:'start'});
 }
