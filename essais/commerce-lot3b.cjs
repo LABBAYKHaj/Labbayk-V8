@@ -153,6 +153,14 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    ok(await e.setHold(A,false,ok(await e.agency(A)).version));await settle(21_000);
    test('V-25','Agence suspendue au registre : ses avis et ses notes sortent des lectures publiques, puis reviennent a la levee de la suspension',[fermes,(await pub()).total,await note()].join(' | '),'0,aucune,aucune | 3 | 367/3')}
 
+  // Agence : derniere offre retiree, puis remise — profil, avis, notes coherents, AVANT et APRES la relecture du registre ; le repere des pages change sans nouvel avis.
+  {const prof=async()=>code(await anonyme.sellerProfile(sA));const etat=async()=>[await prof(),(await pub()).total,await note(),await noteOffre()].join('/');
+   const p1=await pub();const a0=p1.anchor;
+   ok(await vente.suspendOffer(o1,await OV(o1)));ok(await vente.suspendOffer(o2,await OV(o2)));
+   const toutDeSuite=await etat();const a1=(await pub()).anchor;await settle(21_000);const apres=await etat();
+   ok(await vente.resumeOffer(o1,await OV(o1)));const remise=await etat();const a2=(await pub()).anchor;await settle(21_000);const remiseApres=await etat();ok(await vente.resumeOffer(o2,await OV(o2)));await settle(21_000);
+   test('V-25c','Agence : derniere offre retiree, le profil, les avis et les notes se ferment ENSEMBLE, tout de suite et apres la relecture du registre ; offre remise, ils reviennent ensemble a la relecture suivante du registre (jamais l un sans l autre) ; le repere des pages d avis change a chaque fois, sans nouvel avis',
+    [toutDeSuite,apres,remise,remiseApres,a1!==a0,a2!==a1].join(' | '),'notFound/0/aucune/aucune | notFound/0/aucune/aucune | notFound/0/aucune/aucune | ok/3/367/3/aucune | true | true')}
   // Prestataire : meme regle que son profil public — actif ET au moins une offre publiee.
   {ok(await prop.setProvider(prov.account,0n,'Prestataire Fictif',[{visa:null}],true));const pr=C(prov.key);
    const oV=ok(await pr.createOffer(sP,'visa',{kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa Essai',about:'fictif',departure:[],return:[],depositXaf:[],options:[opt('Visa seul',[],[prix(null,50_000n)])]}));ok(await pr.publishOffer(oV,1n));await settle(21_000);

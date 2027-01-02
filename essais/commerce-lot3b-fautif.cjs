@@ -85,7 +85,11 @@ const FAUTES=[
  ["commerce-lot3b.cjs", "les avis d un prestataire sans offre publiee encore publics", "case (?x) x.active and Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }); case null false } } } };", "case (?x) x.active; case null false } } } };", ["V-25b"]],
  ["commerce-lot2-attente.cjs", "un agrement Hajj enregistre sur un droit du proprietaire lu depuis plus de 60 secondes", "      if (late(t0)) { registryFailures += 1; return #err(#registry) };\n      switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden);", "      switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden);", ["W-29"]],
  ["commerce-lot3b.cjs", "masquer sans version lue refuse au proprietaire", "if (w.version != expected and not (hidden and expected == 0)) return #err(#stale);", "if (w.version != expected) return #err(#stale);", ["V-22b"]],
- ["commerce-lot3b.cjs", "retablir un avis sans version lue", "not (hidden and expected == 0)", "not (expected == 0)", ["V-22b"]]
+ ["commerce-lot3b.cjs", "retablir un avis sans version lue", "not (hidden and expected == 0)", "not (expected == 0)", ["V-22b"]],
+ ["commerce-lot3b.cjs", "les avis et notes d une agence encore publics sans offre publiee, jusqu a la relecture du registre", "case (?x) x.state == #active and hasPublished(s); case null false } };", "case (?x) x.state == #active; case null false } };", ["V-25c"]],
+ ["commerce-lot3b.cjs", "le repere des pages d avis ignore la visibilite du vendeur", "func careAnchor() : Nat { careSeq + changeSeq + snapGen };", "func careAnchor() : Nat { careSeq };", ["V-25c"]],
+ ["commerce-lot3b-dossiers.cjs", "le repere des dossiers vendeurs ignore l etat de la reservation", "func careAnchor() : Nat { careSeq + changeSeq + snapGen };", "func careAnchor() : Nat { careSeq + snapGen };", ["K-5b"]],
+ ["commerce-lot3b-dossiers.cjs", "l agrement public d une agence sans offre publiee encore affiche", "case (?x) x.state == #active and hasPublished(s); case null false } };", "case (?x) x.state == #active; case null false } };", ["H-9b"]]
 ];
 // Chaque ouvrier compile une copie fautive puis rejoue aussitot sa suite, avec son propre serveur PocketIC et ses propres dossiers
 // temporaires : plusieurs fautes avancent en meme temps (autant que de processeurs, 4 au plus). Aucun cas n'est retire ; les

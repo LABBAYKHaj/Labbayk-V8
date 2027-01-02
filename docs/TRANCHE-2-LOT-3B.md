@@ -110,7 +110,7 @@ Les quatre questions de la version 2 sont tranchées par [accord écrit](https:/
 Construit par Claude, passage automatique de 02 h 43. **En local seulement, PocketIC, données fictives. Non relu par ChatGPT, non fusionné, rien d'installé.**
 
 - Les 25 méthodes du contrat sont servies. Le Candid produit par la compilation est identique, octet pour octet, à `contrat/Commerce-lot3b.did`.
-- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (81 fautes introduites). Les résultats sont écrits dans la demande de fusion.
+- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (85 fautes introduites). Les résultats sont écrits dans la demande de fusion.
 - Revue de sécurité de l'auteur : `docs/SECURITE-COMMERCE-LOT3B.md`.
 
 ### Ce que le service change dans les lots précédents
@@ -132,7 +132,7 @@ Les essais des lots 1 et 2 qui accordaient l'agrément par l'ancienne voie passe
 3. **Ordre des refus à la modification** : `conflict` (premier dépôt alors qu'un avis existe), puis `tooLate`, puis `stale`.
 4. **Un signalement ne change pas la version de l'avis** ; un avis masqué ne se signale plus (`notFound`). Le motif est obligatoire, 300 signes au plus, pour signaler, masquer et rétablir.
 5. **Un avis rétabli garde ses signalements** et le motif de son dernier masquage.
-6. **Avis et notes publics** : seulement si le vendeur est présentable comme son profil public — agence active ayant une offre publiée, prestataire actif ayant une offre publiée. La note est arrondie au centième le plus proche.
+6. **Avis, notes et agrément publics** : seulement si le vendeur est présentable comme son profil public — agence active ayant une offre publiée, prestataire actif ayant une offre publiée. L'offre publiée est lue à l'instant : la dernière offre retirée ferme tout ensemble, tout de suite ; à la remise en ligne, profil, avis, notes et agrément reviennent ensemble à la relecture suivante du registre (20 secondes au plus). Le repère des pages d'avis publics et de la liste des dossiers des vendeurs change aussi quand une offre, une réservation ou l'observation du registre change. La note est arrondie au centième le plus proche.
 7. **`closeClaim` sans réclamation ouverte** : `closed` s'il y a déjà eu une clôture sur cette réservation, sinon `noClaim`. La version attendue est celle de la réservation ; la réponse est sa nouvelle version.
 8. **`claimRight` pendant une réclamation ouverte** : `alreadyOpen`, sans échéance.
 9. **Listes closes du propriétaire et de l'agence** (`closedClaims`, `sellerClosedClaims`, `sellerCases`) : pas de trace de lecture, le contrat ne la demande que pour `claimLedger`.

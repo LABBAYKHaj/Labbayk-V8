@@ -1774,9 +1774,13 @@ persistent actor class Commerce(registry : Principal) {
     let n = if hidden ({w with hidden = true; hiddenReason = ?reason; hiddenAt = ?Time.now(); hiddenBy = ?caller; version = w.version + 1}) else ({w with hidden = false; version = w.version + 1});
     Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; #ok(n.version) };
   // ----- Lectures publiques rapides : meme porte que le catalogue ; seulement les avis visibles d'un vendeur presentable -----
-  // Une agence n'est « vue » du service que si elle a au moins une offre publiee (relecture du registre) : sans offre publiee, ni avis ni note publics.
+  // Meme regle que le profil public (sellerProfile), pour l'agence comme pour le prestataire : vendeur actif ET au moins une offre publiee, lue a
+  // l'instant. L'observation du registre peut dater de quelques secondes ; la derniere offre retiree ferme donc avis, notes et agrement tout de suite.
+  func hasPublished(s : Seller) : Bool { Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }) };
+  // Repere des listes dont le contenu depend aussi des offres, des reservations ou de l'observation du registre : il change quand l'un d'eux change.
+  func careAnchor() : Nat { careSeq + changeSeq + snapGen };
   func sellerShown(s : Seller) : Bool { switch s {
-    case (#agency a) { switch (Map.get(seen, Nat.compare, a)) { case (?x) x.state == #active; case null false } };
+    case (#agency a) { switch (Map.get(seen, Nat.compare, a)) { case (?x) x.state == #active and hasPublished(s); case null false } };
     // Prestataire : meme regle que son profil public (31 decembre 2026, 22 h 57) — actif ET au moins une offre publiee.
     case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.active and Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }); case null false } } } };
   func ratingOf(pred : ReviewRow -> Bool) : ?Rating {
@@ -1789,7 +1793,7 @@ persistent actor class Commerce(registry : Principal) {
     let all = reviewsWhere(func(w : ReviewRow) : Bool { not w.hidden and sellerShown(w.seller)
       and (switch (filter.seller) { case (?s) w.seller == s; case null true }) and (switch (filter.offer) { case (?o) w.offer == o; case null true }) });
     #ok({items = Array.map<ReviewRow, PublicReview>(page(all, offset, limit), func(w : ReviewRow) : PublicReview { {id = w.id; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle;
-      rating = w.rating; comment = w.comment; displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply} }); total = all.size(); anchor = careSeq}) };
+      rating = w.rating; comment = w.comment; displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply} }); total = all.size(); anchor = careAnchor()}) };
   public query ({caller}) func sellerRating(seller : Seller) : async CareResult<?Rating> {
     switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
     if (not sellerShown(seller)) return #ok(null);
@@ -1889,7 +1893,7 @@ persistent actor class Commerce(registry : Principal) {
     // De la reservation, le proprietaire ne recoit que le numero, le numero public et l'etat : ni voyageurs, ni contact, ni montants.
     #ok({items = Array.map<CaseRow, AdminSellerCase>(page(all, offset, limit), func(x : CaseRow) : AdminSellerCase {
       let status : ReservationStatus = switch (Map.get(reservations, Nat.compare, x.reservation)) { case (?r) r.status; case null #cancelled };
-      {id = x.id; reservation = x.reservation; code = x.code; seller = x.seller; status; at = x.at; text = x.text; closedAt = x.closedAt; conclusion = x.conclusion; version = x.version} }); total = all.size(); anchor = careSeq}) };
+      {id = x.id; reservation = x.reservation; code = x.code; seller = x.seller; status; at = x.at; text = x.text; closedAt = x.closedAt; conclusion = x.conclusion; version = x.version} }); total = all.size(); anchor = careAnchor()}) };
   public shared ({caller}) func closeSellerCase(id : CaseId, expected : Version, conclusion : Text) : async CareResult<Version> {
     if (not okText(conclusion, 1000)) return #err(#invalid("conclusion"));
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };

@@ -111,12 +111,16 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   {const l=ok(await prop.sellerCases(true,0n,50n));const t=J(l);
    test('K-5','Le proprietaire lit le dossier du vendeur : texte, vendeur, etat de la reservation ; ni voyageur, ni contact ; la liste des dossiers clos est vide ; un chef ne lit pas cette liste',
     [l.total,cles(l.items[0]),Object.keys(l.items[0].status)[0],/MARQUEUR|\+236/.test(t),ok(await prop.sellerCases(false,0n,50n)).total,code(await chef.sellerCases(true,0n,50n))].join(' | '),'1 | at,closedAt,code,conclusion,id,reservation,seller,status,text,version | sold | false | 0 | forbidden')}
+  {const l0=ok(await prop.sellerCases(true,0n,50n));const r6=await reserver(p2,'rk6');ok(await chef.openSellerCase(r6,'k6','Dossier sur une demande (fictif)'));const l1=ok(await prop.sellerCases(true,0n,50n));
+   ok(await C(p2.key).cancelReservation(r6,1n,'Annulation fictive'));const l2=ok(await prop.sellerCases(true,0n,50n));const st=l=>Object.keys(l.items.find(x=>x.reservation===r6).status)[0];
+   ok(await prop.closeSellerCase(l2.items.find(x=>x.reservation===r6).id,1n,'Conclu (fictif)'));
+   test('K-5b','Dossiers des vendeurs : l etat affiche suit la reservation (demande puis annulee), et le repere de la liste change avec lui, sans nouveau dossier',[st(l1),st(l2),l2.total===l1.total,l2.anchor!==l1.anchor,l1.anchor!==l0.anchor].join(','),'reserved,cancelled,true,true,true')}
   test('K-6','Une reclamation du vendeur n ouvre RIEN au proprietaire : ni le dossier de la reservation, ni la preuve, ni les versements ; le pelerin garde son droit de reclamer, sans echeance',
    [code(await prop.claimReservation(r3)),code(await prop.proof(r3)),code(await prop.claimLedger(r3)),await droit(p3,r3)].join(','),'forbidden,forbidden,noClaim,permis/sans');
   test('K-7','Clore : chef refuse ; conclusion vide refusee ; dossier inconnu introuvable ; version perimee refusee ; cloture acceptee (version 2) ; la refaire est refusee (closed)',
    [code(await chef.closeSellerCase(k1,1n,'Conclusion')),code(await prop.closeSellerCase(k1,1n,'')),code(await prop.closeSellerCase(9999n,1n,'Conclusion')),code(await prop.closeSellerCase(k1,9n,'Conclusion')),J(await prop.closeSellerCase(k1,1n,'Dossier vendeur conclu (fictif)')),code(await prop.closeSellerCase(k1,2n,'Encore'))].join(' | '),'forbidden | invalid | notFound | stale | '+J({ok:2n})+' | closed');
   test('K-8','Apres la cloture : la vue du pelerin est IDENTIQUE a celle d avant ; le Chef lit la conclusion ; le dossier passe de la liste ouverte a la liste close du proprietaire',
-   [J(ok(await C(p3.key).caseNotices(r3)))===avis0,ok(await chef.mySellerCases(sA,0n,50n)).items[0].conclusion[0],ok(await prop.sellerCases(true,0n,50n)).total+'/'+ok(await prop.sellerCases(false,0n,50n)).total].join(' | '),'true | Dossier vendeur conclu (fictif) | 0/1');
+   [J(ok(await C(p3.key).caseNotices(r3)))===avis0,ok(await chef.mySellerCases(sA,0n,50n)).items.find(x=>x.id===k1).conclusion[0],ok(await prop.sellerCases(true,0n,50n)).total+'/'+ok(await prop.sellerCases(false,0n,50n)).total].join(' | '),'true | Dossier vendeur conclu (fictif) | 0/2');
   {const k='sellerCases.openPerSeller';const v=(await anonyme.settings()).find(x=>x.key===k);ok(await prop.setSetting(k,v.version,1n));
    const k2=ok(await chef.openSellerCase(r4,'k2','Second dossier (fictif)'));
    test('K-9','Nombre de dossiers ouverts par vendeur (reglage a 1) : un second dossier ouvert est refuse (limit) ; apres la cloture du premier, il passe',
@@ -158,6 +162,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    [code(await prop.setHajjApproval(A,1n,AGR)),code(await prop.setHajjApproved(A,1n,false)),J(await prop.setHajjApproval(A,2n,AGR)),await etat(),await vente.updateOffer(oH,await OV(oH),hajjMaj({})).then(async u=>code(u)+'/'+code(await vente.markSold(rh1,1n,0n)))].join(' | '),'stale | stale | '+J({ok:3n})+' | v3/en cours 20281231 | ok/ok');
   test('H-9','Renouvellement par la meme voie : le compteur avance (4), l echeance change ; le retrait reste possible ensuite avec cette version',
    [J(await prop.setHajjApproval(A,3n,{...AGR,number:'AGR-FICTIF-002',validUntil:20270110})),await etat()].join(' | '),J({ok:4n})+' | v4/en cours 20270110');
+  {const toutes=ok(await chef.sellerOffers(sA,0n,50n)).items.filter(x=>'published' in x.status);for(const x of toutes)ok(await vente.suspendOffer(x.id,x.version));
+   const ferme=[await publicH(),code(await anonyme.sellerProfile(sA))].join('/');
+   for(const x of toutes)ok(await vente.resumeOffer(x.id,await OV(x.id)));const rouvert=[await publicH(),code(await anonyme.sellerProfile(sA))].join('/');await settle(21_000);
+   test('H-9b','Agence agreee sans aucune offre publiee : l agrement public se ferme avec le profil, tout de suite ; offre remise, il revient avec lui',[ferme,rouvert].join(' | '),'aucun/notFound | authority,country,number,season,validUntil/ok')}
   test('H-10','Prestataire : jamais d agrement Hajj ; la lecture publique ne rend rien pour un numero qui n est pas une agence agreee',[(r=>'ok' in r?r.ok.length:code(r))(await anonyme.hajjApproval(Bg))].join(','),'0');
 
   // ===== Echeances : 31 jours plus tard =====
@@ -171,7 +179,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
 
   // ===== Compteurs du proprietaire =====
   test('Z-1','Compteurs : refuses a un chef et a un anonyme ; le proprietaire lit des nombres, aucune donnee personnelle',
-   [code(await chef.careStatus()),code(await anonyme.careStatus()),(s=>[s.reviews,s.hiddenReviews,s.reviewReports,s.openClaims,s.closedClaims,s.openSellerCases,s.closedSellerCases,s.hajjApprovals,s.hajjExpired].join('/'))(ok(await prop.careStatus()))].join(' | '),'forbidden | filtre | 0/0/0/1/3/2/2/0/1');
+   [code(await chef.careStatus()),code(await anonyme.careStatus()),(s=>[s.reviews,s.hiddenReviews,s.reviewReports,s.openClaims,s.closedClaims,s.openSellerCases,s.closedSellerCases,s.hajjApprovals,s.hajjExpired].join('/'))(ok(await prop.careStatus()))].join(' | '),'forbidden | filtre | 0/0/0/1/3/2/3/0/1');
 
   // ===== Mise a jour du service, donnees conservees =====
   {const lire=async()=>J(ok(await C(p1.key).myClosedClaims(r1,0n,50n)))+J(ok(await prop.closedClaims(0n,50n)))+J(ok(await prop.sellerCases(true,0n,50n)))+J(ok(await prop.sellerCases(false,0n,50n)))+J(ok(await chef.mySellerCases(sA,0n,50n)))+J(ok(await C(p3.key).caseNotices(r3)))+await etat()+J(ok(await prop.careStatus()))+await droit(p1,r1);
