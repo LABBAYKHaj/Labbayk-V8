@@ -253,6 +253,82 @@ persistent actor class Commerce(registry : Principal) {
   // Stock actuel d'une option : le plus petit nombre de places parmi ses hotels. Jamais la somme des deux hotels d'une paire.
   public type OptionStock = {offer : OfferId; offerTitle : Text; option : OptionId; optionLabel : Text; available : ?Nat; full : Bool};
   public type TrackStatus = {payments : Nat; rooms : Nat; plans : Nat; events : Nat; eventsMax : Nat; unlogged : Nat};
+  // =====================================================================================================================
+  // LOT 3b (contrat gele contrat/Commerce-lot3b.did, eff3bb8a…). Avis, signalement et moderation ; cloture des reclamations ; reclamation du vendeur ;
+  // lecture des versements par le proprietaire sous reclamation ouverte ; agrement Hajj porte par l'autorite du pays.
+  // Ajoute au 3a sans rien y changer. Un type par destinataire : aucun champ « vide selon le role ».
+  // =====================================================================================================================
+  public type ReviewId = Nat; public type CaseId = Nat;
+  // Erreurs des methodes du lot 3b : celles du lot 1, plus quatre cas. Error, BookingError et TrackError restent ceux des lots precedents.
+  public type CareError = {#unauthenticated; #forbidden; #notFound; #invalid : Text; #stale; #conflict; #limit; #suspended; #notOperational; #unavailable; #registry; #browseClosed; #hajjNotApproved;
+    #notSold;         // l'action exige que la reservation ait ete vendue (un avis se donne a partir de « Vendu »)
+    #tooLate;         // delai depasse : modification d'un avis, premier avis apres l'annulation d'une vente, nouvelle reclamation apres une cloture
+    #noClaim;         // la lecture exige une reclamation du pelerin OUVERTE sur cette reservation
+    #closed };        // dossier deja clos
+  public type CareResult<T> = {#ok : T; #err : CareError};
+
+  // ---------- Avis : un par reservation vendue ; note de 1 a 5 ; commentaire de 1 000 signes au plus ----------
+  public type ReviewInput = {rating : Nat8; comment : Text;
+    displayName : Text };    // prenom d'affichage choisi par l'auteur ; jamais tire du nom d'un voyageur
+  public type Reply = {text : Text; at : Time};   // reponse de l'agence : une seule, non modifiable
+  // Vue de l'AUTEUR : il retrouve sa reservation et voit si son avis est masque.
+  public type MyReview = {id : ReviewId; reservation : ReservationId; seller : Seller; offer : OfferId; offerTitle : Text;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time;
+    reply : ?Reply; hidden : Bool; version : Version};
+  // Droit de l'auteur, servi par Commerce : l'ecran ne le deduit jamais de « review = null ».
+  //   review = null, post = null        : premier depot permis ; until = null tant que la vente tient, sinon fin des 30 jours apres l'annulation (A18)
+  //   review = ?avis, post = null       : modification permise jusqu'a until
+  //   post = ?#notSold                  : la reservation n'a jamais ete vendue
+  //   post = ?#tooLate                  : delai depasse ; until rappelle l'echeance passee
+  public type ReviewBlock = {#notSold; #tooLate};
+  public type MyReviewState = {review : ?MyReview; post : ?ReviewBlock; until : ?Time};
+  // Vue du VENDEUR : ni reservation, ni compte, ni numero public. L'avis ne designe pas son auteur a l'agence.
+  public type SellerReview = {id : ReviewId; offer : OfferId; offerTitle : Text;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time;
+    reply : ?Reply; hidden : Bool; version : Version};
+  // Vue PUBLIQUE : seulement les avis visibles.
+  public type PublicReview = {id : ReviewId; seller : Seller; offer : OfferId; offerTitle : Text;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; reply : ?Reply};
+  public type ReviewFilter = {seller : ?Seller; offer : ?OfferId};
+  public type Rating = {average100 : Nat; count : Nat};   // moyenne x 100 des avis visibles ; rendue seulement a partir du seuil regle (3 au depart)
+  // Vue du PROPRIETAIRE pour la moderation : l'avis signale ou masque, sans reservation ni compte de l'auteur ni des signalants.
+  // Un avis masque sans signalement a reports = 0 et lastReason = lastAt = null ; hiddenReason et hiddenAt portent le dernier masquage.
+  public type ReviewReport = {review : ReviewId; seller : Seller; offer : OfferId; offerTitle : Text;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; reply : ?Reply; hidden : Bool; version : Version;
+    reports : Nat; lastReason : ?Text; lastAt : ?Time; hiddenReason : ?Text; hiddenAt : ?Time};
+
+  // ---------- Reclamation du pelerin, une fois CLOSE. Ouverte, elle reste dans Reservation.claim (lot 2), qui redevient null a la cloture. ----------
+  public type MyClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; openedAt : Time; text : Text; closedAt : Time; conclusion : Text};
+  public type SellerClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; openedAt : Time; closedAt : Time; conclusion : Text};   // sans le texte du pelerin
+  public type AdminClosedClaim = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; openedAt : Time; closedAt : Time; conclusion : Text};   // sans le texte : la lecture du proprietaire cesse a la cloture
+  // Droit du pelerin d'ouvrir une reclamation, servi par Commerce. open = null : permis ; until = null : aucune echeance (aucune cloture anterieure),
+  // sinon fin du delai apres la derniere cloture (claim.reopenDays, 30 au depart). #alreadyOpen : une reclamation est ouverte. #tooLate : delai depasse.
+  public type ClaimBlock = {#alreadyOpen; #tooLate};
+  public type ClaimRight = {open : ?ClaimBlock; until : ?Time};
+
+  // ---------- Reclamation du VENDEUR : dossier distinct. Elle n'ouvre aucune lecture de la reservation, du contact, de la preuve ni des versements, et ne fige rien. ----------
+  public type SellerCase = {id : CaseId; reservation : ReservationId; code : Text; at : Time; text : Text;
+    closedAt : ?Time; conclusion : ?Text; version : Version};                       // vue du vendeur qui l'a ouverte
+  public type AdminSellerCase = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; status : ReservationStatus; at : Time; text : Text;
+    closedAt : ?Time; conclusion : ?Text; version : Version};                       // vue du proprietaire
+  // Vue du PELERIN (A18) : un element par reclamation du vendeur, avec sa seule date d'ouverture. Ni numero, ni etat, ni texte, ni conclusion :
+  // la reponse est la meme avant et apres la cloture du dossier.
+  public type CaseNotice = {at : Time};
+
+  // ---------- Agrement Hajj : Labbayk ne le delivre pas ; il enregistre et affiche la decision de l'autorite du pays (ticket n° 42, etape 2) ----------
+  public type HajjApprovalInput = {country : Text;      // code du pays de l'agence, deux lettres
+    authority : Text;        // nom de l'autorite qui a delivre l'agrement
+    number : Text;           // numero de l'agrement, tel qu'il figure sur le document officiel
+    season : Nat32;          // saison du Hajj, annee hegirienne (par exemple 1448)
+    validUntil : Day };      // dernier jour de validite ; passe ce jour, l'agrement est echu
+  public type HajjApproval = {agency : AgencyId; country : Text; authority : Text; number : Text; season : Nat32; validUntil : Day;
+    expired : Bool; recordedAt : Time};                                              // vue de l'agence concernee et du proprietaire
+  // version : LE compteur d'agrement de l'agence, le meme que SellerSheet.hajjVersion du lot 1. Il avance a chaque octroi, renouvellement et retrait,
+  // et ne revient jamais en arriere. approval = null : aucun agrement enregistre, ou agrement retire ; la version reste lisible pour l'acte suivant.
+  public type HajjApprovalState = {version : Version; approval : ?HajjApproval};
+  public type PublicHajjApproval = {authority : Text; country : Text; number : Text; season : Nat32; validUntil : Day};   // vue publique : seulement un agrement en cours
+  public type CareStatus = {reviews : Nat; hiddenReviews : Nat; reviewReports : Nat; openClaims : Nat; closedClaims : Nat; openSellerCases : Nat; closedSellerCases : Nat;
+    hajjApprovals : Nat; hajjExpired : Nat};
 
 
   // ======================= Registre : seule source des comptes, des droits et de l'administrateur =======================
@@ -355,6 +431,13 @@ persistent actor class Commerce(registry : Principal) {
     ("rooms.perOffer", 1, 5_000, 500),                                 // lot 3a : chambres par offre
     ("dashboard.soonDays", 1, 365, 30),                                // lot 3a : fenetre des departs proches, en jours
     ("couples.lockOnBed", 0, 1, 1),                                    // lot 3a : INTERRUPTEUR. 1 : un couple ne se modifie plus tant qu'un de ses membres a un lit (proprietaire, 1er janvier 2027, 19 h 17)
+    ("review.editDays", 1, 365, 30),                                   // lot 3b : jours pendant lesquels l'auteur peut modifier son avis
+    ("review.afterCancelDays", 1, 365, 30),                            // lot 3b : jours apres l'annulation d'une vente pour un premier avis (A18) ; jamais zero : ce droit ne se ferme pas par reglage
+    ("review.ratingMin", 1, 1_000, 3),                                 // lot 3b : avis visibles a partir desquels la moyenne et le nombre sont affiches
+    ("review.commentMax", 100, 1_000, 1_000),                          // lot 3b : signes au plus dans un avis et dans la reponse de l'agence
+    ("reports.perDay", 1, 100, 10),                                    // lot 3b : signalements par personne et par jour
+    ("claim.reopenDays", 1, 365, 30),                                  // lot 3b : jours apres une cloture pour ouvrir une nouvelle reclamation
+    ("sellerCases.openPerSeller", 1, 1_000, 20),                       // lot 3b : reclamations ouvertes en meme temps par vendeur
      // poids total des photos du service        // plus grand nombre de places accepte pour un hotel d'une offre
   ];
   func settingDef(k : Text) : ?(Text, Nat, Nat, Nat) { Array.find(SETTINGS, func(s : (Text, Nat, Nat, Nat)) : Bool { s.0 == k }) };
@@ -380,6 +463,19 @@ persistent actor class Commerce(registry : Principal) {
   func okText(t : Text, max : Nat) : Bool { t.size() > 0 and t.size() <= max };
   func sellerKey(s : Seller) : Text { switch s { case (#agency a) "a" # Nat.toText(a); case (#provider p) "p" # Nat.toText(p) } };
   func sellerRow(s : Seller) : SellerRow { switch (Map.get(sellers, Text.compare, sellerKey(s))) { case (?r) r; case null ({paymentInfo = ""; version = 0; hajjApproved = false; hajjVersion = 0; paymentBy = null; paymentAt = 0}) } };
+  // LOT 3b — detail de l'agrement Hajj d'une agence, tel qu'il figure sur le document officiel. by : auteur de l'enregistrement, jamais rendu.
+  type HajjRow = {country : Text; authority : Text; number : Text; season : Nat32; validUntil : Day; recordedAt : Time; by : Principal};
+  let hajjRows = Map.empty<Nat, HajjRow>();
+  func civilDays(d : Day) : Int {   // jours depuis le 1er janvier 1970 d'une date AAAAMMJJ valide
+    let n = Nat32.toNat(d); let y0 : Int = n / 10000; let m : Int = (n / 100) % 100; let dd : Int = n % 100;
+    let y : Int = if (m <= 2) y0 - 1 else y0; let era : Int = y / 400; let yoe : Int = y - era * 400; let mp : Int = (m + 9) % 12;
+    let doy : Int = (153 * mp + 2) / 5 + dd - 1; let doe : Int = yoe * 365 + yoe / 4 - yoe / 100 + doy; era * 146097 + doe - 719468 };
+  // validUntil est le DERNIER jour de validite : l'agrement est echu des le jour suivant (jour compte en temps universel).
+  func hajjPast(validUntil : Day) : Bool { Time.now() / DAY_NS > civilDays(validUntil) };
+  // Agrement Hajj EN COURS (A18) : l'indicateur du lot 1 ne suffit pas ; il faut le document complet, non echu.
+  func hajjOk(s : Seller) : Bool { switch s {
+    case (#agency a) { if (not sellerRow(s).hajjApproved) return false; switch (Map.get(hajjRows, Nat.compare, a)) { case (?h) not hajjPast(h.validUntil); case null false } };
+    case (#provider _) false } };
   func page<T>(xs : [T], offset : Nat, limit : Nat) : [T] { let n = xs.size(); if (offset >= n) return []; let l = if (limit == 0 or limit > PAGE_MAX) PAGE_MAX else limit; let end = if (offset + l > n) n else offset + l; Array.tabulate<T>(end - offset, func(i : Nat) : T { xs[offset + i] }) };
 
   // ======================= Filtre d'entree : avant toute acceptation, donc avant tout cout pour le service =======================
@@ -392,10 +488,10 @@ persistent actor class Commerce(registry : Principal) {
   // le reste (en-tete et table des types, cle de 64 signes, contact de 40, note de 500, nombres) tient en 3 072 octets. La borne ne depend pas du reglage
   // en vigueur : un rejeu deja enregistre reste servi apres une baisse du reglage.
   transient let ARG_RESERVE : Nat = 3_072 + 50 * 324;
-  system func inspect({caller : Principal; arg : Blob; msg : {#reserve : Any; #declarePaid : Any; #setProof : Any; #removeProof : Any; #myReservations : Any; #myReservation : Any; #cancelReservation : Any; #sellerReservations : Any; #markSold : Any; #proof : Any; #openClaim : Any; #claims : Any; #claimReservation : Any; #verifyReservation : Any; #planModel : Any; #setPlanModel : Any; #trackStatus : Any; #offerPlan : Any; #setOfferPlan : Any; #addPayment : Any; #reversePayment : Any; #setDocState : Any; #createRoom : Any; #updateRoom : Any; #removeRoom : Any; #assignBed : Any; #unassignBed : Any; #publishRooms : Any; #offerRooms : Any; #setStep : Any; #sellerFile : Any; #dashboard : Any; #sellerStock : Any; #myFile : Any; #myBox : Any; #setCouples : Any; #verifyReceipt : Any; #addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
+  system func inspect({caller : Principal; arg : Blob; msg : {#reserve : Any; #declarePaid : Any; #setProof : Any; #removeProof : Any; #myReservations : Any; #myReservation : Any; #cancelReservation : Any; #sellerReservations : Any; #markSold : Any; #proof : Any; #openClaim : Any; #claims : Any; #claimReservation : Any; #verifyReservation : Any; #planModel : Any; #setPlanModel : Any; #trackStatus : Any; #offerPlan : Any; #setOfferPlan : Any; #addPayment : Any; #reversePayment : Any; #setDocState : Any; #createRoom : Any; #updateRoom : Any; #removeRoom : Any; #assignBed : Any; #unassignBed : Any; #publishRooms : Any; #offerRooms : Any; #setStep : Any; #sellerFile : Any; #dashboard : Any; #sellerStock : Any; #myFile : Any; #myBox : Any; #setCouples : Any; #verifyReceipt : Any; #closeClaim : Any; #closedClaims : Any; #claimLedger : Any; #sellerCases : Any; #closeSellerCase : Any; #reviewReports : Any; #setReviewHidden : Any; #setHajjApproval : Any; #careStatus : Any; #sellerReviews : Any; #replyReview : Any; #sellerClosedClaims : Any; #openSellerCase : Any; #mySellerCases : Any; #sellerHajjApproval : Any; #postReview : Any; #myReview : Any; #claimRight : Any; #reportReview : Any; #myClosedClaims : Any; #caseNotices : Any; #publicReviews : Any; #sellerRating : Any; #offerRating : Any; #hajjApproval : Any; #addHotelPhoto : Any; #adminOffers : Any; #blockOffer : Any; #createHotel : Any; #createOffer : Any; #hello : Any; #hotelPhoto : Any; #providers : Any; #publicHotel : Any; #publicOffer : Any; #publicOffers : Any; #publishOffer : Any; #removeHotelPhoto : Any; #resumeOffer : Any; #sellerHotelPhoto : Any; #sellerHotels : Any; #sellerOffers : Any; #sellerOffersBrief : Any; #sellerProfile : Any; #sellerSheet : Any; #setHajjApproved : Any; #setHotelActive : Any; #setPaymentInfo : Any; #setPlaces : Any; #setProvider : Any; #setSetting : Any; #settings : Any; #status : Any; #suspendOffer : Any; #unblockOffer : Any; #updateHotel : Any; #updateOffer : Any}}) : Bool {
     switch msg {
       // Lectures ouvertes au visiteur, et hello() : l'anonyme y est admis.
-      case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _ or #verifyReservation _ or #verifyReceipt _ or #planModel _) arg.size() <= ARG_SMALL;
+      case (#hotelPhoto _ or #publicHotel _ or #publicOffer _ or #publicOffers _ or #sellerProfile _ or #settings _ or #hello _ or #verifyReservation _ or #verifyReceipt _ or #planModel _ or #publicReviews _ or #sellerRating _ or #offerRating _ or #hajjApproval _) arg.size() <= ARG_SMALL;
       case (#addHotelPhoto _ or #setProof _) not anon(caller) and arg.size() <= setting("photo.maxBytes") + ARG_PHOTO_EXTRA;
       case (#createOffer _ or #updateOffer _) not anon(caller) and arg.size() <= ARG_OFFER;
       case (#setPlanModel _ or #setOfferPlan _) not anon(caller) and arg.size() <= ARG_OFFER;   // lot 3a : un plan porte jusqu'a 70 titres
@@ -517,7 +613,7 @@ persistent actor class Commerce(registry : Principal) {
   // Regles de publication (principe 7 du contrat). Verifiees a la publication, a la reprise et a toute modification d'une offre publiee.
   func publishable(r : OfferRow) : ?Error {
     switch (r.seller) {
-      case (#agency _) { if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return ?#hajjNotApproved };
+      case (#agency _) { if (r.kind == #hajj and not hajjOk(r.seller)) return ?#hajjNotApproved };
       case (#provider p) { if (r.kind == #hajj) return ?#hajjNotApproved; let ?x = Map.get(providerRows, Nat.compare, p) else return ?#forbidden;
         if (not Array.any(x.rubrics, func(q : Rubric) : Bool { q == r.rubric })) return ?#forbidden } };
     if (r.options.size() == 0) return ?#invalid("options");
@@ -579,7 +675,7 @@ persistent actor class Commerce(registry : Principal) {
   func visible(r : OfferRow) : ?Text {
     if (r.status != #published) return null;
     switch (r.seller) {
-      case (#agency a) { let ?s = Map.get(seen, Nat.compare, a) else return null; if (s.state != #active) return null; if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return null; ?s.name };
+      case (#agency a) { let ?s = Map.get(seen, Nat.compare, a) else return null; if (s.state != #active) return null; if (r.kind == #hajj and not hajjOk(r.seller)) return null; ?s.name };
       case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return null;
         if (not x.active or r.kind == #hajj or not Array.any(x.rubrics, func(q : Rubric) : Bool { q == r.rubric })) return null; ?x.name } } };
   func publicView(r : OfferRow, sellerName : Text, shown : Bool) : PublicOffer {
@@ -596,6 +692,8 @@ persistent actor class Commerce(registry : Principal) {
   // ======================= Plateforme =======================
   public shared ({caller}) func setHajjApproved(agency : AgencyId, expected : Version, approved : Bool) : async Result<Version> {
     if (anon(caller)) return #err(#unauthenticated);
+    // LOT 3b : cette methode ne fait plus que RETIRER. Accorder ou renouveler passe par setHajjApproval, avec le document complet : ici, sans effet ni trace.
+    if (approved) return #err(#invalid("approval"));
     let t0 = Time.now();
     let exists : Bool = try { let fa = reg.isAdmin(caller); let fb = reg.agenciesBrief([agency]); let ra = await fa; let rb = await fb;
       if (late(t0)) { registryFailures += 1; return #err(#registry) };   // droit du proprietaire lu depuis 60 secondes ou plus : rien n'est ecrit
@@ -603,10 +701,10 @@ persistent actor class Commerce(registry : Principal) {
       switch rb { case (#ok x) x.items.size() == 1; case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) };
     if (not exists) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
     let s = #agency agency; let r = sellerRow(s); if (r.hajjVersion != expected) return #err(#stale);
-    // Accorder exige une trace (refus si elle est impossible) ; retirer est un retrait de surete, jamais empeche.
-    if (approved and not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);
-    let n = {r with hajjApproved = approved; hajjVersion = r.hajjVersion + 1}; Map.add(sellers, Text.compare, sellerKey(s), n); changeSeq += 1;
-    if (not approved) logSensitive(caller, "hajj.withdrawn", agency); #ok(n.hajjVersion) };
+    // Retirer est un retrait de surete, jamais empeche : il passe, et l'omission de trace est comptee.
+    let n = {r with hajjApproved = false; hajjVersion = r.hajjVersion + 1}; Map.add(sellers, Text.compare, sellerKey(s), n); changeSeq += 1;
+    ignore Map.delete(hajjRows, Nat.compare, agency);   // le detail est efface ; le compteur, lui, ne recule jamais
+    logSensitive(caller, "hajj.withdrawn", agency); #ok(n.hajjVersion) };
   // Un agrement ne se pose jamais d'avance sur un numero de compte que le registre ne connait pas : la future personne qui recevrait ce numero
   // en heriterait. L'existence est lue d'abord, le droit du proprietaire en dernier ; apres lui, plus aucune attente. Desactiver une ligne
   // deja en place reste possible sans cette lecture (un retrait ne doit dependre de rien d'autre que du droit).
@@ -788,7 +886,7 @@ persistent actor class Commerce(registry : Principal) {
       case (_, #err e) return #err(e);
       case (_, #none) return #err(#forbidden) };
     let r = sellerRow(seller);
-    #ok({profile = {seller; name; hajjApproved = r.hajjApproved; rubrics; active = true}; paymentInfo = r.paymentInfo; version = r.version; hajjVersion = r.hajjVersion}) };
+    #ok({profile = {seller; name; hajjApproved = hajjOk(seller); rubrics; active = true}; paymentInfo = r.paymentInfo; version = r.version; hajjVersion = r.hajjVersion}) };
   public shared ({caller}) func sellerOffers(seller : Seller, offset : Nat, limit : Nat) : async Result<Page<Offer>> {
     switch (await* asSeller(caller, seller, #readOffers)) { case (?e) return #err(e); case null {} };
     let all = offersOf(seller); #ok({items = Array.map<OfferRow, Offer>(page(all, offset, limit), toOffer); total = all.size(); anchor = changeSeq}) };
@@ -865,7 +963,7 @@ persistent actor class Commerce(registry : Principal) {
     switch seller {
       case (#agency a) { let ?s = Map.get(seen, Nat.compare, a) else return #err(#notFound); if (s.state != #active) return #err(#notFound);
         if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);
-        #ok({seller; name = s.name; hajjApproved = sellerRow(seller).hajjApproved; rubrics = [#package, #ticket, #lodging, #visa, #transport]; active = true}) };
+        #ok({seller; name = s.name; hajjApproved = hajjOk(seller); rubrics = [#package, #ticket, #lodging, #visa, #transport]; active = true}) };
       // Decision du proprietaire (31 decembre 2026, 22 h 57) : un prestataire n'a de profil public que s'il est actif ET a au moins une offre publiee.
       case (#provider p) { let ?x = Map.get(providerRows, Nat.compare, p) else return #err(#notFound); if (not x.active) return #err(#notFound);
         if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);
@@ -1043,6 +1141,9 @@ persistent actor class Commerce(registry : Principal) {
     if (r.version != expected) return #err(#stale); if (r.status != #reserved) return #err(#invalid("status"));
     if (paidXaf > r.snapshot.totalXaf) return #err(#invalid("paidXaf"));
     let ?o = Map.get(offers, Nat.compare, r.offer) else return #err(#invalid("offer"));
+    // A18 (lot 3b) : agrement Hajj retire ou echu, la demande est gardee et reste annulable, mais « Vendu » est refuse tant que l'agrement n'est pas en cours.
+    // Le genre est lu sur le bon fige ET sur l'offre : changer le genre de l'offre apres coup ne fait pas passer une demande Hajj.
+    if ((o.kind == #hajj or r.snapshot.kind == #hajj) and not hajjOk(o.seller)) return #err(#hajjNotApproved);
     if (o.status != #published or publishable(o) != null) return #err(#invalid("offer"));   // offre retiree, bloquee ou agrement retire : pas de vente
     let ?cur = optionHotels(o, r.option) else return #err(#invalid("option"));
     if (not sameHotels(cur, r.hotels)) return #err(#invalid("option"));   // l'option ne cite plus les hotels du bon : on ne debite jamais un autre hotel
@@ -1074,6 +1175,7 @@ persistent actor class Commerce(registry : Principal) {
     if (not okText(text, 1000)) return #err(#invalid("text"));
     let r = switch (await* mine(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
     if (r.version != expected) return #err(#stale); if (r.claim != null) return #err(#conflict);
+    if (claimRightOf(r).open != null) return #err(#forbidden);   // lot 3b : delai depasse apres la derniere cloture (claimRight dit « tooLate » et l'echeance)
     #ok(putRes({r with claim = ?{at = Time.now(); text}; version = r.version + 1; updatedAt = Time.now()}, caller, "reservation.claimOpened")) };
   public shared ({caller}) func claims(offset : Nat, limit : Nat) : async BookingResult<Page<ClaimBrief>> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
@@ -1502,10 +1604,6 @@ persistent actor class Commerce(registry : Principal) {
     #ok({items = page(all, offset, limit); total = all.size(); anchor = changeSeq}) };
 
   // ----- Tableau de bord du vendeur : chiffres calcules -----
-  func civilDays(d : Day) : Int {   // jours depuis le 1er janvier 1970 d'une date AAAAMMJJ valide
-    let n = Nat32.toNat(d); let y0 : Int = n / 10000; let m : Int = (n / 100) % 100; let dd : Int = n % 100;
-    let y : Int = if (m <= 2) y0 - 1 else y0; let era : Int = y / 400; let yoe : Int = y - era * 400; let mp : Int = (m + 9) % 12;
-    let doy : Int = (153 * mp + 2) / 5 + dd - 1; let doe : Int = yoe * 365 + yoe / 4 - yoe / 100 + doy; era * 146097 + doe - 719468 };
   public shared ({caller}) func dashboard(seller : Seller) : async TrackResult<Dashboard> {
     switch (await* asSeller(caller, seller, #readRequests)) { case (?e) return #err(e); case null {} };
     let now = Time.now(); let today : Int = now / DAY_NS; let soonDays = setting("dashboard.soonDays");
@@ -1535,4 +1633,328 @@ persistent actor class Commerce(registry : Principal) {
   public shared ({caller}) func trackStatus() : async TrackResult<TrackStatus> {
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     #ok({payments = paymentCount; rooms = Map.size(rooms); plans = Map.size(offerPlans); events = Map.size(trackJournal); eventsMax = MAX_TRACK_MUST + MAX_TRACK_ORD; unlogged = trackUnlogged}) };
+  // =============================== LOT 3b : avis, reclamations, agrement Hajj (contrat gele contrat/Commerce-lot3b.did) ===============================
+  // EN CONSTRUCTION : une methode pas encore construite refuse (unavailable), sans rien lire ni ecrire.
+  // ===== LOT 3b — Proprietaire =====
+  // Cloture d'une reclamation du pelerin : conclusion ecrite, lisible du pelerin et de l'agence ; trace obligatoire. Met fin a la lecture
+  // exceptionnelle du proprietaire et leve le verrou de la preuve pose par la reclamation (une preuve figee par « Vendu » le reste, A16).
+  // Versements d'une reservation : seulement tant qu'une reclamation du pelerin est ouverte ; chaque lecture tracee, refusee si la trace est impossible.
+  // hidden = false : avis visibles ayant au moins un signalement. hidden = true : TOUS les avis masques, signales ou non, avec leur version,
+  // pour que le proprietaire puisse toujours relire et retablir ce qu'il a masque.
+  // Masquer passe toujours (retrait de surete) ; retablir exige la trace. Un avis masque sort des listes publiques et des moyennes.
+  // SEULE voie d'octroi : enregistrer ou renouveler l'agrement Hajj d'une agence, d'apres le document officiel ; trace obligatoire.
+  // expected = HajjApprovalState.version (= SellerSheet.hajjVersion) ; une version perimee rend #stale.
+  // SEULE voie de retrait : setHajjApproved(agence, version, false) du lot 1, jamais empeche ; il efface le detail et avance le meme compteur.
+  // setHajjApproved(agence, version, true) n'accorde plus rien : #invalid("approval"), sans effet ni trace.
+  // ===== LOT 3b — Vendeur : droits existants du registre, aucun droit nouveau =====
+  // ===== LOT 3b — Pelerin : compte verifie au registre a chaque appel =====
+  // Avis : expected = 0 pour le premier depot, sinon MyReview.version. Possible des « Vendu » ; modifiable 30 jours ; apres l'annulation d'une vente,
+  // le premier depot reste possible pendant les 30 jours qui suivent l'annulation (A18). Un avis deja publie est garde apres l'annulation.
+  // Refus : #notSold (jamais vendue), #tooLate (delai depasse), #stale (version perimee), #conflict (premier depot alors qu'un avis existe).
+  // Nouvelle reclamation : openClaim du lot 2, signature inchangee. Refus rendus par cette methode : #conflict si une reclamation est deja ouverte,
+  // #forbidden si le delai apres la derniere cloture est depasse. claimRight dit d'avance lequel s'applique, avec l'echeance.
+  // ===== LOT 3b — Lectures publiques rapides (soumises au reglage de visite libre, comme le catalogue) =====
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // LOT 3b, partie 1 : avis, reponse de l'agence, signalement, moderation, notes affichees.
+  // Apres la derniere attente du registre, plus aucune attente : tout est relu, verifie et ecrit dans la meme etape.
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // Ligne d'un avis. account, replyBy, hiddenBy : gardes avec la ligne, jamais rendus par une methode du contrat.
+  type ReviewRow = {id : ReviewId; reservation : ReservationId; account : AccountId; seller : Seller; offer : OfferId; offerTitle : Text;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; reply : ?Reply; replyBy : ?Principal;
+    hidden : Bool; version : Version; reports : Nat; lastReason : ?Text; lastAt : ?Time; hiddenReason : ?Text; hiddenAt : ?Time; hiddenBy : ?Principal};
+  var nextReview : Nat = 1; var careSeq : Nat = 0;   // careSeq : repere des listes du lot 3b ; il ne touche pas celui des lots precedents
+  let reviewRows = Map.empty<Nat, ReviewRow>();
+  let reviewOfRes = Map.empty<Nat, Nat>();           // un avis par reservation : reservation -> avis
+  let reportMarks = Map.empty<Text, Time>();         // (avis, compte) : ce compte a deja signale cet avis
+  let reportDays = Map.empty<Nat, (Int, Nat)>();     // par compte : (jour, signalements ce jour-la)
+  // Journal du lot 3b : a part des deux autres, pour qu'aucun avis ni signalement ne prive « Vendu », les versements ou le proprietaire de leurs traces.
+  // Les actes du proprietaire (masquer, retablir, clore, agreer) vont au journal principal, budget de l'administration, comme bloquer et debloquer.
+  // Ses lignes sont ordinaires (avis, reponse, signalement, ouverture d'un dossier vendeur) : journal plein, l'action passe et l'omission est comptee.
+  let careJournal = Map.empty<Nat, Event>(); var nextCare : Nat = 0; var careOrd : Nat = 0; var careUnlogged : Nat = 0;
+  transient let MAX_CARE_ORD : Nat = 20_000;
+  func clog(who : Principal, what : Text, subject : Nat) {
+    if (careOrd >= MAX_CARE_ORD) { careUnlogged += 1; unlogged += 1; return };
+    Map.add(careJournal, Nat.compare, nextCare, {at = Time.now(); who; what; subject; sensitive = false}); nextCare += 1; careOrd += 1 };
+  func daysNs(k : Text) : Int { setting(k) * DAY_NS };
+  // Le pelerin et SA reservation : compte lu au registre a chaque appel ; la reservation d'un autre est « introuvable », jamais « interdite ».
+  func mineC(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : Error} {
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.account == acc) #ok(r) else #err(#notFound) };
+  func myReviewView(w : ReviewRow) : MyReview { {id = w.id; reservation = w.reservation; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle; rating = w.rating; comment = w.comment;
+    displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply; hidden = w.hidden; version = w.version} };
+  // Droit de l'auteur, calcule a un seul endroit : myReview le rend, postReview l'applique. Une echeance atteinte reste permise ; depassee, c'est trop tard.
+  func reviewState(r : Reservation) : (MyReviewState, ?ReviewRow) {
+    let now = Time.now();
+    let row : ?ReviewRow = switch (Map.get(reviewOfRes, Nat.compare, r.id)) { case (?id) Map.get(reviewRows, Nat.compare, id); case null null };
+    switch row {
+      case (?w) { let until = w.at + daysNs("review.editDays"); ({review = ?myReviewView(w); post = if (now > until) ?#tooLate else null; until = ?until}, row) };
+      case null {
+        if (r.soldAt == null) return ({review = null; post = ?#notSold; until = null}, null);   // jamais vendue
+        switch (r.status, r.cancelledAt) {
+          // Vente annulee : le premier avis reste possible pendant le delai regle apres l'annulation (A18).
+          case (#cancelled, ?c) { let until = c + daysNs("review.afterCancelDays"); ({review = null; post = if (now > until) ?#tooLate else null; until = ?until}, null) };
+          case _ ({review = null; post = null; until = null}, null) } } } };
+  public shared ({caller}) func postReview(reservation : ReservationId, expected : Version, input : ReviewInput) : async CareResult<Version> {
+    if (input.rating < 1 or input.rating > 5) return #err(#invalid("rating"));
+    if (input.comment.size() > setting("review.commentMax")) return #err(#invalid("comment"));
+    if (not okText(input.displayName, 40)) return #err(#invalid("displayName"));
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    let (st, row) = reviewState(r); let now = Time.now();
+    switch row {
+      case null {
+        switch (st.post) { case (?#notSold) return #err(#notSold); case (?#tooLate) return #err(#tooLate); case null {} };
+        if (expected != 0) return #err(#stale);
+        let id = nextReview; nextReview += 1;
+        // Le titre est celui du bon, fige a la reservation : un changement de l'offre ne reecrit pas l'avis.
+        Map.add(reviewRows, Nat.compare, id, {id; reservation = r.id; account = r.account; seller = r.seller; offer = r.offer; offerTitle = r.snapshot.offerTitle;
+          rating = input.rating; comment = input.comment; displayName = input.displayName; at = now; editedAt = null; reply = null; replyBy = null;
+          hidden = false; version = 1; reports = 0; lastReason = null; lastAt = null; hiddenReason = null; hiddenAt = null; hiddenBy = null});
+        Map.add(reviewOfRes, Nat.compare, r.id, id); careSeq += 1; clog(caller, "review.posted", id); #ok(1) };
+      case (?w) {
+        if (expected == 0) return #err(#conflict);           // premier depot alors qu'un avis existe
+        if (st.post != null) return #err(#tooLate);
+        if (w.version != expected) return #err(#stale);
+        // Repetition identique : meme reponse, rien d'ecrit, aucune ligne de journal.
+        if (w.rating == input.rating and w.comment == input.comment and w.displayName == input.displayName) return #ok(w.version);
+        let n = {w with rating = input.rating; comment = input.comment; displayName = input.displayName; editedAt = ?now; version = w.version + 1};
+        Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; clog(caller, "review.edited", w.id); #ok(n.version) } } };
+  public shared ({caller}) func myReview(reservation : ReservationId) : async CareResult<MyReviewState> {
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    #ok(reviewState(r).0) };
+  func reviewsWhere(pred : ReviewRow -> Bool) : [ReviewRow] { Array.reverse(Array.filter(Iter.toArray(Map.values(reviewRows)), pred)) };   // les plus recents d'abord
+  // ----- Vendeur : il lit tous les avis recus, masques compris ; il repond une fois ; il ne masque ni ne supprime -----
+  public shared ({caller}) func sellerReviews(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerReview>> {
+    switch (await* asSeller(caller, seller, #readRequests)) { case (?e) return #err(e); case null {} };
+    let all = reviewsWhere(func(w : ReviewRow) : Bool { w.seller == seller });
+    // Ni reservation, ni compte, ni numero public : l'avis ne designe pas son auteur a l'agence.
+    #ok({items = Array.map<ReviewRow, SellerReview>(page(all, offset, limit), func(w : ReviewRow) : SellerReview { {id = w.id; offer = w.offer; offerTitle = w.offerTitle; rating = w.rating;
+      comment = w.comment; displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply; hidden = w.hidden; version = w.version} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func replyReview(review : ReviewId, expected : Version, text : Text) : async CareResult<Version> {
+    if (not okText(text, setting("review.commentMax"))) return #err(#invalid("text")); if (anon(caller)) return #err(#unauthenticated);
+    let ?w0 = Map.get(reviewRows, Nat.compare, review) else return #err(#forbidden);   // avis inconnu : meme refus qu'a un appelant sans droit
+    switch (await* asSeller(caller, w0.seller, #decideRequest)) { case (?e) return #err(e); case null {} };
+    let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
+    if (w.version != expected) return #err(#stale); if (w.reply != null) return #err(#conflict);   // une seule reponse, non modifiable
+    let n = {w with reply = ?{text; at = Time.now()}; replyBy = ?caller; version = w.version + 1};
+    Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; clog(caller, "review.replied", w.id); #ok(n.version) };
+  // ----- Signalement : tout inscrit, une fois par personne et par avis, nombre par jour regle -----
+  public shared ({caller}) func reportReview(review : ReviewId, reason : Text) : async CareResult<()> {
+    if (not okText(reason, 300)) return #err(#invalid("reason"));
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
+    if (w.hidden) return #err(#notFound);                 // un avis masque n'est plus public : il ne se signale pas et son existence n'est pas confirmee
+    let mark = k2(review, acc); if (Map.get(reportMarks, Text.compare, mark) != null) return #err(#conflict);
+    let now = Time.now(); let day : Int = now / DAY_NS;
+    let today : Nat = switch (Map.get(reportDays, Nat.compare, acc)) { case (?(d, n)) { if (d == day) n else 0 }; case null 0 };
+    if (today >= setting("reports.perDay")) return #err(#limit);
+    Map.add(reportMarks, Text.compare, mark, now); Map.add(reportDays, Nat.compare, acc, (day, today + 1));
+    // Un signalement ne change pas la version de l'avis : il ne peut pas perimer le geste du proprietaire.
+    Map.add(reviewRows, Nat.compare, w.id, {w with reports = w.reports + 1; lastReason = ?reason; lastAt = ?now}); careSeq += 1; clog(caller, "review.reported", w.id); #ok(()) };
+  // ----- Moderation par le proprietaire : deux listes distinctes (document du lot 3b, « Moderation, deux listes ») -----
+  public shared ({caller}) func reviewReports(hidden : Bool, offset : Nat, limit : Nat) : async CareResult<Page<ReviewReport>> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let all = reviewsWhere(func(w : ReviewRow) : Bool { if hidden w.hidden else (not w.hidden and w.reports > 0) });
+    #ok({items = Array.map<ReviewRow, ReviewReport>(page(all, offset, limit), func(w : ReviewRow) : ReviewReport {
+      // A18 : un avis masque jamais signale ne rend que les metadonnees de moderation ; son contenu est vide (note a zero, aucune reponse).
+      let bare = w.hidden and w.reports == 0;
+      {review = w.id; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle; rating = if bare 0 else w.rating; comment = if bare "" else w.comment;
+        displayName = if bare "" else w.displayName; at = w.at; reply = if bare null else w.reply; hidden = w.hidden; version = w.version;
+        reports = w.reports; lastReason = w.lastReason; lastAt = w.lastAt; hiddenReason = w.hiddenReason; hiddenAt = w.hiddenAt} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func setReviewHidden(review : ReviewId, expected : Version, hidden : Bool, reason : Text) : async CareResult<Version> {
+    // Pour MASQUER seulement, expected = 0 vaut « sans version lue » (accord ecrit de ChatGPT, demande n° 58) : le proprietaire ne peut pas lire la
+    // version d'un avis visible jamais signale, et le retrait de surete vise alors la derniere version. Toute version non nulle perimee reste refusee ;
+    // retablir exige la version exacte (les versions commencent a 1 : zero est toujours perime).
+    if (not okText(reason, 300)) return #err(#invalid("reason"));
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
+    if (w.version != expected and not (hidden and expected == 0)) return #err(#stale); if (w.hidden == hidden) return #err(#conflict);
+    // Masquer est un retrait de surete : il passe toujours, l'omission de trace est comptee. Retablir exige sa trace (A15) : sinon refus, rien ne change.
+    if (hidden) { logSensitive(caller, "review.hidden", review) } else { if (not logMust(caller, "review.restored", review, false)) return #err(#unavailable) };
+    // hiddenReason et hiddenAt portent le DERNIER masquage ; un retablissement ne les efface pas.
+    let n = if hidden ({w with hidden = true; hiddenReason = ?reason; hiddenAt = ?Time.now(); hiddenBy = ?caller; version = w.version + 1}) else ({w with hidden = false; version = w.version + 1});
+    Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; #ok(n.version) };
+  // ----- Lectures publiques rapides : meme porte que le catalogue ; seulement les avis visibles d'un vendeur presentable -----
+  // Meme regle que le profil public (sellerProfile), pour l'agence comme pour le prestataire : vendeur actif ET au moins une offre publiee, lue a
+  // l'instant. L'observation du registre peut dater de quelques secondes ; la derniere offre retiree ferme donc avis, notes et agrement tout de suite.
+  func hasPublished(s : Seller) : Bool { Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }) };
+  // Repere des listes dont le contenu depend aussi des offres, des reservations ou de l'observation du registre : il change quand l'un d'eux change.
+  func careAnchor() : Nat { careSeq + changeSeq + snapGen };
+  func sellerShown(s : Seller) : Bool { switch s {
+    case (#agency a) { switch (Map.get(seen, Nat.compare, a)) { case (?x) x.state == #active and hasPublished(s); case null false } };
+    // Prestataire : meme regle que son profil public (31 decembre 2026, 22 h 57) — actif ET au moins une offre publiee.
+    case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.active and Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }); case null false } } } };
+  func ratingOf(pred : ReviewRow -> Bool) : ?Rating {
+    var count : Nat = 0; var sum : Nat = 0;
+    for (w in Map.values(reviewRows)) { if (not w.hidden and pred(w)) { count += 1; sum += Nat8.toNat(w.rating) } };
+    // Sous le seuil regle : ni moyenne ni nombre. Moyenne x 100, arrondie au plus proche.
+    if (count == 0 or count < setting("review.ratingMin")) null else ?{average100 = (sum * 100 + count / 2) / count; count} };
+  public query ({caller}) func publicReviews(filter : ReviewFilter, offset : Nat, limit : Nat) : async CareResult<Page<PublicReview>> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    let all = reviewsWhere(func(w : ReviewRow) : Bool { not w.hidden and sellerShown(w.seller)
+      and (switch (filter.seller) { case (?s) w.seller == s; case null true }) and (switch (filter.offer) { case (?o) w.offer == o; case null true }) });
+    #ok({items = Array.map<ReviewRow, PublicReview>(page(all, offset, limit), func(w : ReviewRow) : PublicReview { {id = w.id; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle;
+      rating = w.rating; comment = w.comment; displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply} }); total = all.size(); anchor = careAnchor()}) };
+  public query ({caller}) func sellerRating(seller : Seller) : async CareResult<?Rating> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    if (not sellerShown(seller)) return #ok(null);
+    #ok(ratingOf(func(w : ReviewRow) : Bool { w.seller == seller })) };
+  public query ({caller}) func offerRating(offer : OfferId) : async CareResult<?Rating> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    #ok(ratingOf(func(w : ReviewRow) : Bool { w.offer == offer and sellerShown(w.seller) })) };
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // LOT 3b, partie 2 : cloture d'une reclamation du pelerin, dossiers clos par destinataire, droit de reclamer, versements lus sous reclamation.
+  // Ouverte, la reclamation reste dans Reservation.claim (lot 2). Close, elle passe ici et Reservation.claim redevient null :
+  // la lecture exceptionnelle du proprietaire (dossier, preuve, versements) cesse d'elle-meme, et le verrou de la preuve tombe avec elle.
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // text : le texte du pelerin, garde pour LUI seul ; ni le vendeur ni le proprietaire ne le recoivent apres la cloture. closedBy : jamais rendu.
+  type ClosedClaimRow = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; openedAt : Time; text : Text; closedAt : Time; conclusion : Text; closedBy : Principal};
+  var nextCase : Nat = 1;   // un seul compteur pour les reclamations closes du pelerin et les dossiers du vendeur : un numero ne designe jamais deux dossiers
+  let closedClaimRows = Map.empty<Nat, ClosedClaimRow>();
+  let lastClaimClose = Map.empty<Nat, Time>();   // par reservation : date de la derniere cloture
+  // Droit du pelerin d'ouvrir une reclamation, calcule a un seul endroit : claimRight le rend, openClaim (lot 2) l'applique.
+  func claimRightOf(r : Reservation) : ClaimRight {
+    if (r.claim != null) return {open = ?#alreadyOpen; until = null};
+    switch (Map.get(lastClaimClose, Nat.compare, r.id)) {
+      case null ({open = null; until = null});   // jamais de cloture : aucune echeance
+      case (?t) { let until = t + daysNs("claim.reopenDays"); {open = if (Time.now() > until) ?#tooLate else null; until = ?until} } } };
+  public shared ({caller}) func claimRight(reservation : ReservationId) : async CareResult<ClaimRight> {
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    #ok(claimRightOf(r)) };
+  public shared ({caller}) func closeClaim(reservation : ReservationId, expected : Version, conclusion : Text) : async CareResult<Version> {
+    if (not okText(conclusion, 1000)) return #err(#invalid("conclusion"));
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
+    // Pas de reclamation ouverte : deja close (une cloture a eu lieu), ou jamais ouverte.
+    let ?c = r.claim else return #err(if (Map.get(lastClaimClose, Nat.compare, r.id) != null) #closed else #noClaim);
+    if (r.version != expected) return #err(#stale);
+    // La cloture exige sa trace : ecrite d'abord, dans la meme etape ; sinon refus, rien ne change.
+    if (not logMust(caller, "claim.closed", reservation, false)) return #err(#unavailable);
+    let now = Time.now(); let id = nextCase; nextCase += 1;
+    Map.add(closedClaimRows, Nat.compare, id, {id; reservation = r.id; code = r.code; seller = r.seller; openedAt = c.at; text = c.text; closedAt = now; conclusion; closedBy = caller});
+    Map.add(lastClaimClose, Nat.compare, r.id, now);
+    let n : Reservation = {r with claim = null; version = r.version + 1; updatedAt = now};
+    Map.add(reservations, Nat.compare, r.id, n); changeSeq += 1; careSeq += 1; #ok(n.version) };
+  func closedWhere(pred : ClosedClaimRow -> Bool) : [ClosedClaimRow] { Array.reverse(Array.filter(Iter.toArray(Map.values(closedClaimRows)), pred)) };
+  // Le proprietaire relit ses conclusions, sans le texte du pelerin : sa lecture a cesse a la cloture.
+  public shared ({caller}) func closedClaims(offset : Nat, limit : Nat) : async CareResult<Page<AdminClosedClaim>> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let all = closedWhere(func(_ : ClosedClaimRow) : Bool { true });
+    #ok({items = Array.map<ClosedClaimRow, AdminClosedClaim>(page(all, offset, limit), func(x : ClosedClaimRow) : AdminClosedClaim {
+      {id = x.id; reservation = x.reservation; code = x.code; seller = x.seller; openedAt = x.openedAt; closedAt = x.closedAt; conclusion = x.conclusion} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func sellerClosedClaims(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerClosedClaim>> {
+    switch (await* asSeller(caller, seller, #readRequests)) { case (?e) return #err(e); case null {} };
+    let all = closedWhere(func(x : ClosedClaimRow) : Bool { x.seller == seller });
+    #ok({items = Array.map<ClosedClaimRow, SellerClosedClaim>(page(all, offset, limit), func(x : ClosedClaimRow) : SellerClosedClaim {
+      {id = x.id; reservation = x.reservation; code = x.code; openedAt = x.openedAt; closedAt = x.closedAt; conclusion = x.conclusion} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func myClosedClaims(reservation : ReservationId, offset : Nat, limit : Nat) : async CareResult<Page<MyClosedClaim>> {
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    let all = closedWhere(func(x : ClosedClaimRow) : Bool { x.reservation == r.id });
+    #ok({items = Array.map<ClosedClaimRow, MyClosedClaim>(page(all, offset, limit), func(x : ClosedClaimRow) : MyClosedClaim {
+      {id = x.id; reservation = x.reservation; code = x.code; openedAt = x.openedAt; text = x.text; closedAt = x.closedAt; conclusion = x.conclusion} }); total = all.size(); anchor = careSeq}) };
+  // Versements lus par le proprietaire : seulement tant qu'une reclamation DU PELERIN est ouverte (une reclamation du vendeur n'ouvre rien).
+  // Le droit et la reclamation, puis la reprise du montant saisi a « Vendu », puis la trace, puis la restitution, sans attente entre ces etapes.
+  public shared ({caller}) func claimLedger(reservation : ReservationId) : async CareResult<Ledger> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
+    if (r.claim == null) return #err(#noClaim);
+    if (not ensureAtSale<system>(r)) return #err(#unavailable);
+    if (not logRead(caller, "ledger.readByAdmin", reservation)) return #err(#unavailable);
+    #ok(ledgerOf(r)) };
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // LOT 3b, partie 3 : reclamation du VENDEUR. Dossier distinct : il n'ouvre aucune lecture de la reservation, du contact, de la preuve
+  // ni des versements, et ne fige rien. Le pelerin n'en recoit que la date d'ouverture (A18).
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  type CaseRow = {id : CaseId; reservation : ReservationId; code : Text; seller : Seller; at : Time; text : Text;
+    closedAt : ?Time; conclusion : ?Text; version : Version; openedBy : Principal; closedBy : ?Principal};
+  let caseRows = Map.empty<Nat, CaseRow>();
+  func casesWhere(pred : CaseRow -> Bool) : [CaseRow] { Array.reverse(Array.filter(Iter.toArray(Map.values(caseRows)), pred)) };
+  // A18 : le Chef seul agit pour l'agence (au registre, le droit de gerer l'equipe, que lui seul detient) ; le prestataire agit pour lui-meme.
+  func asChief(caller : Principal, s : Seller) : async* ?Error { await* asSeller(caller, s, #manageTeam) };
+  public shared ({caller}) func openSellerCase(reservation : ReservationId, key : Text, text : Text) : async CareResult<CaseId> {
+    if (not okText(key, 64)) return #err(#invalid("key")); if (not okText(text, 1000)) return #err(#invalid("text")); if (anon(caller)) return #err(#unauthenticated);
+    let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);   // reservation inconnue : meme refus qu'a un appelant sans droit
+    switch (await* asChief(caller, r0.seller)) { case (?e) return #err(e); case null {} };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
+    let content = to_candid (reservation, text);
+    switch (replay(r.seller, "sellerCase", key, content)) { case (#same id) return #ok(id); case (#conflict) return #err(#conflict); case (#fresh) {} };
+    var open : Nat = 0; for (x in Map.values(caseRows)) { if (x.seller == r.seller and x.closedAt == null) open += 1 };
+    if (open >= setting("sellerCases.openPerSeller")) return #err(#limit);
+    let id = nextCase; nextCase += 1;
+    Map.add(caseRows, Nat.compare, id, {id; reservation = r.id; code = r.code; seller = r.seller; at = Time.now(); text; closedAt = null; conclusion = null; version = 1; openedBy = caller; closedBy = null});
+    remember(r.seller, "sellerCase", key, content, id); careSeq += 1; clog(caller, "sellerCase.opened", id); #ok(id) };
+  public shared ({caller}) func mySellerCases(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerCase>> {
+    switch (await* asChief(caller, seller)) { case (?e) return #err(e); case null {} };
+    let all = casesWhere(func(x : CaseRow) : Bool { x.seller == seller });
+    #ok({items = Array.map<CaseRow, SellerCase>(page(all, offset, limit), func(x : CaseRow) : SellerCase {
+      {id = x.id; reservation = x.reservation; code = x.code; at = x.at; text = x.text; closedAt = x.closedAt; conclusion = x.conclusion; version = x.version} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func sellerCases(open : Bool, offset : Nat, limit : Nat) : async CareResult<Page<AdminSellerCase>> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let all = casesWhere(func(x : CaseRow) : Bool { (x.closedAt == null) == open });
+    // De la reservation, le proprietaire ne recoit que le numero, le numero public et l'etat : ni voyageurs, ni contact, ni montants.
+    #ok({items = Array.map<CaseRow, AdminSellerCase>(page(all, offset, limit), func(x : CaseRow) : AdminSellerCase {
+      let status : ReservationStatus = switch (Map.get(reservations, Nat.compare, x.reservation)) { case (?r) r.status; case null #cancelled };
+      {id = x.id; reservation = x.reservation; code = x.code; seller = x.seller; status; at = x.at; text = x.text; closedAt = x.closedAt; conclusion = x.conclusion; version = x.version} }); total = all.size(); anchor = careAnchor()}) };
+  public shared ({caller}) func closeSellerCase(id : CaseId, expected : Version, conclusion : Text) : async CareResult<Version> {
+    if (not okText(conclusion, 1000)) return #err(#invalid("conclusion"));
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?x = Map.get(caseRows, Nat.compare, id) else return #err(#notFound);
+    if (x.closedAt != null) return #err(#closed); if (x.version != expected) return #err(#stale);
+    if (not logMust(caller, "sellerCase.closed", id, false)) return #err(#unavailable);
+    let n = {x with closedAt = ?Time.now(); conclusion = ?conclusion; closedBy = ?caller; version = x.version + 1};
+    Map.add(caseRows, Nat.compare, id, n); careSeq += 1; #ok(n.version) };
+  // Vue du pelerin : une date par dossier du vendeur sur SA reservation, dans l'ordre d'ouverture. Rien ne distingue un dossier ouvert d'un dossier clos :
+  // la reponse est la meme avant et apres la cloture.
+  public shared ({caller}) func caseNotices(reservation : ReservationId) : async CareResult<[CaseNotice]> {
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    #ok(Array.filterMap<CaseRow, CaseNotice>(Iter.toArray(Map.values(caseRows)), func(x : CaseRow) : ?CaseNotice { if (x.reservation == r.id) ?{at = x.at} else null })) };
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // LOT 3b, partie 4 : agrement Hajj. Labbayk ne le delivre pas : il enregistre et affiche la decision de l'autorite du pays (ticket n° 42, etape 2).
+  // UNE voie pour accorder ou renouveler (setHajjApproval), UNE pour retirer (setHajjApproved(…, false), lot 1), UN compteur (SellerSheet.hajjVersion).
+  // A18 : l'indicateur seul ne vaut pas agrement ; il faut le document complet, non echu. Les ventes deja faites ne sont jamais touchees.
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  func countryOk(t : Text) : Bool { if (t.size() != 2) return false; for (c in t.chars()) { if (c < 'A' or c > 'Z') return false }; true };   // deux lettres majuscules
+  public shared ({caller}) func setHajjApproval(agency : AgencyId, expected : Version, input : HajjApprovalInput) : async CareResult<Version> {
+    if (anon(caller)) return #err(#unauthenticated);
+    if (not countryOk(input.country)) return #err(#invalid("country"));
+    if (not okText(input.authority, 120)) return #err(#invalid("authority")); if (not okText(input.number, 60)) return #err(#invalid("number"));
+    if (input.season < 1400 or input.season > 1600) return #err(#invalid("season"));
+    if (not validDay(input.validUntil) or hajjPast(input.validUntil)) return #err(#invalid("validUntil"));   // on n'enregistre pas un agrement deja echu
+    let t0 = Time.now();
+    let found : Bool = try { let fa = reg.isAdmin(caller); let fb = reg.agenciesBrief([agency]); let ra = await fa; let rb = await fb;
+      if (late(t0)) { registryFailures += 1; return #err(#registry) };
+      switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden); case (#err e) return #err(mapErr(e)) };
+      switch rb { case (#ok x) x.items.size() == 1; case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) };
+    if (not found) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
+    let s = #agency agency; let r = sellerRow(s); if (r.hajjVersion != expected) return #err(#stale);
+    if (hajjPast(input.validUntil)) return #err(#invalid("validUntil"));   // relu apres l'attente : le jour a pu changer
+    if (not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);   // accorder exige sa trace
+    let n = {r with hajjApproved = true; hajjVersion = r.hajjVersion + 1}; Map.add(sellers, Text.compare, sellerKey(s), n);
+    Map.add(hajjRows, Nat.compare, agency, {country = input.country; authority = input.authority; number = input.number; season = input.season; validUntil = input.validUntil; recordedAt = Time.now(); by = caller});
+    changeSeq += 1; #ok(n.hajjVersion) };
+  // L'agence concernee (droit de lire ses offres) et le proprietaire. La version reste lisible quand il n'y a pas, ou plus, d'agrement.
+  public shared ({caller}) func sellerHajjApproval(agency : AgencyId) : async CareResult<HajjApprovalState> {
+    if (anon(caller)) return #err(#unauthenticated);
+    switch (await* asAdmin(caller)) { case null {}; case (?#registry) return #err(#registry);
+      case _ { switch (await* asSeller(caller, #agency agency, #readOffers)) { case (?e) return #err(e); case null {} } } };
+    let r = sellerRow(#agency agency);
+    let approval : ?HajjApproval = if (not r.hajjApproved) null else { switch (Map.get(hajjRows, Nat.compare, agency)) {
+      case (?h) ?{agency; country = h.country; authority = h.authority; number = h.number; season = h.season; validUntil = h.validUntil; expired = hajjPast(h.validUntil); recordedAt = h.recordedAt};
+      case null null } };
+    #ok({version = r.hajjVersion; approval}) };
+  // Lecture publique : seulement un agrement EN COURS d'une agence presentable ; absent, retire ou echu : null.
+  public query ({caller}) func hajjApproval(agency : AgencyId) : async CareResult<?PublicHajjApproval> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    if (not sellerShown(#agency agency) or not hajjOk(#agency agency)) return #ok(null);
+    let ?h = Map.get(hajjRows, Nat.compare, agency) else return #ok(null);
+    #ok(?{authority = h.authority; country = h.country; number = h.number; season = h.season; validUntil = h.validUntil}) };
+  // Compteurs du proprietaire : aucune donnee personnelle.
+  public shared ({caller}) func careStatus() : async CareResult<CareStatus> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    var hiddenReviews = 0; var reported = 0; for (w in Map.values(reviewRows)) { if (w.hidden) hiddenReviews += 1 else if (w.reports > 0) reported += 1 };
+    var openClaims = 0; for (r in Map.values(reservations)) { if (r.claim != null) openClaims += 1 };
+    var openSellerCases = 0; for (x in Map.values(caseRows)) { if (x.closedAt == null) openSellerCases += 1 };
+    var hajjApprovals = 0; var hajjExpired = 0; for ((a, h) in Map.entries(hajjRows)) { if (sellerRow(#agency a).hajjApproved) { if (hajjPast(h.validUntil)) hajjExpired += 1 else hajjApprovals += 1 } };
+    // reviewReports : avis visibles ayant au moins un signalement, c'est-a-dire le total de la liste 1 de la moderation.
+    #ok({reviews = Map.size(reviewRows); hiddenReviews; reviewReports = reported; openClaims; closedClaims = Map.size(closedClaimRows);
+      openSellerCases; closedSellerCases = Map.size(caseRows) - openSellerCases; hajjApprovals; hajjExpired}) };
 };

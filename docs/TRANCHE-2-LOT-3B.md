@@ -1,6 +1,6 @@
 # Tranche 2, lot 3b : projet de contrat, version 2
 
-Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même jour, 21 h 16, heure de Bangui, passage automatique, après la relecture de ChatGPT sur la version 1 (`3addb62`, demande n° 46).** Document précisé à 22 h 25 après sa relecture de la version 2 (modération : deux listes distinctes ; portée du contrôle automatique), **sans aucun changement du contrat**. **ChatGPT a donné son accord technique sur les signatures et les types de la version 2 (`2ed2547`, empreinte `eff3bb8a…`) ; aucun code de service.** Le lot 3b s'ajoute au lot 3a gelé sans rien y changer. Production NO-GO.
+Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même jour, 21 h 16, heure de Bangui, passage automatique, après la relecture de ChatGPT sur la version 1 (`3addb62`, demande n° 46).** Document précisé à 22 h 25 après sa relecture de la version 2 (modération : deux listes distinctes ; portée du contrôle automatique), **sans aucun changement du contrat**. **ChatGPT a donné son accord technique sur les signatures et les types de la version 2 (`2ed2547`, empreinte `eff3bb8a…`).** **Le service est construit depuis le 2 janvier 2027 sur la branche `commerce-lot3b` : voir « Service construit » plus bas ; il n'est ni relu par ChatGPT ni fusionné.** Le lot 3b s'ajoute au lot 3a gelé sans rien y changer. Production NO-GO.
 
 ## Contrat
 
@@ -35,7 +35,7 @@ Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même 
 | Texte d'une réclamation du vendeur | **non** : une date d'ouverture par dossier, rien d'autre (ni numéro, ni état, ni conclusion) ; réponse identique avant et après la clôture | oui | oui | non |
 | Agrément Hajj : autorité, pays, numéro, saison, échéance | oui | oui | oui | oui, s'il est en cours |
 
-**Ce que le contrôle automatique prouve, et ce qu'il ne prouve pas.** Il vérifie la forme : les champs et les types exacts que chaque méthode peut rendre à son destinataire ; un champ en trop, en moins ou retypé le fait échouer. Il ne vérifie pas le filtrage : quels avis, quels dossiers et à qui le service les rend réellement (par exemple « s'il est signalé », « la sienne », « la lecture cesse à la clôture »). Ces lignes-là se prouvent par les essais du service, dus avec le lot ; aucun n'est exécuté à ce jour, il n'y a pas de service 3b.
+**Ce que le contrôle automatique prouve, et ce qu'il ne prouve pas.** Il vérifie la forme : les champs et les types exacts que chaque méthode peut rendre à son destinataire ; un champ en trop, en moins ou retypé le fait échouer. Il ne vérifie pas le filtrage : quels avis, quels dossiers et à qui le service les rend réellement (par exemple « s'il est signalé », « la sienne », « la lecture cesse à la clôture »). Ces lignes-là se prouvent par les essais du service : voir « Service construit ».
 
 ## Modération, deux listes
 
@@ -104,6 +104,74 @@ Les quatre questions de la version 2 sont tranchées par [accord écrit](https:/
 | 3, agrément | Pour les écrans : octroi par `setHajjApproval`, retrait par `setHajjApproved(…, false)`. Transition réglée par A18 |
 | 4, parcours | `forbidden` pour `openClaim` hors délai : confirmé par les deux. Le droit est recontrôlé à l'écriture ; l'écran relit `claimRight` pour distinguer `tooLate` |
 | 5, incohérence du document | Corrigée : section « Modération, deux listes », ligne « Qui voit quoi », portée du contrôle automatique, point 4 réglé par A18, cas ajouté aux essais du service |
+
+## Service construit (2 janvier 2027, branche `commerce-lot3b`)
+
+Construit par Claude, passage automatique de 02 h 43. **En local seulement, PocketIC, données fictives. Non relu par ChatGPT, non fusionné, rien d'installé.**
+
+- Les 25 méthodes du contrat sont servies. Le Candid produit par la compilation est identique, octet pour octet, à `contrat/Commerce-lot3b.did`.
+- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (85 fautes introduites). Les résultats sont écrits dans la demande de fusion.
+- Revue de sécurité de l'auteur : `docs/SECURITE-COMMERCE-LOT3B.md`.
+
+### Ce que le service change dans les lots précédents
+
+| Méthode | Avant | Maintenant | Fondement |
+|---|---|---|---|
+| `setHajjApproved(agence, version, true)` | accordait l'agrément | `invalid("approval")`, sans effet ni trace | « Une seule voie pour accorder » |
+| `setHajjApproved(agence, version, false)` | retirait l'indicateur | retire l'indicateur **et efface le détail** | idem |
+| Publication, catalogue, profil, fiche du vendeur | lisaient l'indicateur | lisent l'agrément **en cours** : indicateur, document complet, échéance non passée | A18, point 1 |
+| `markSold` sur une demande Hajj | `invalid("offer")` si l'agrément manquait | `hajjNotApproved` ; le genre est lu sur le bon figé et sur l'offre | A18, point 2 |
+| `openClaim` | toujours permis sans réclamation ouverte | `forbidden` si le délai après la dernière clôture est dépassé | Choix technique 4 |
+
+Les essais des lots 1 et 2 qui accordaient l'agrément par l'ancienne voie passent par `setHajjApproval` ; quatre fautes du lot 1 sont réécrites sur le nouveau code. Aucune signature ni aucun type des lots 1, 2 et 3a ne change (`node essais/contrat-lot3a-inchange.cjs`).
+
+### Choix faits en construisant, à relire par ChatGPT
+
+1. **Avis sans commentaire : accepté** (note et prénom seulement). Le prénom d'affichage est obligatoire, 40 signes au plus.
+2. **Un avis se modifie dans les 30 jours qui suivent son premier dépôt**, vente annulée ou non ; le délai ne repart pas à chaque modification. La réponse de l'agence reste en place si l'auteur modifie ensuite son avis.
+3. **Ordre des refus à la modification** : `conflict` (premier dépôt alors qu'un avis existe), puis `tooLate`, puis `stale`.
+4. **Un signalement ne change pas la version de l'avis** ; un avis masqué ne se signale plus (`notFound`). Le motif est obligatoire, 300 signes au plus, pour signaler, masquer et rétablir.
+5. **Un avis rétabli garde ses signalements** et le motif de son dernier masquage.
+6. **Avis, notes et agrément publics** : seulement si le vendeur est présentable comme son profil public — agence active ayant une offre publiée, prestataire actif ayant une offre publiée. L'offre publiée est lue à l'instant : la dernière offre retirée ferme tout ensemble, tout de suite ; à la remise en ligne, profil, avis, notes et agrément reviennent ensemble à la relecture suivante du registre (20 secondes au plus). Le repère des pages d'avis publics et de la liste des dossiers des vendeurs change aussi quand une offre, une réservation ou l'observation du registre change. La note est arrondie au centième le plus proche.
+7. **`closeClaim` sans réclamation ouverte** : `closed` s'il y a déjà eu une clôture sur cette réservation, sinon `noClaim`. La version attendue est celle de la réservation ; la réponse est sa nouvelle version.
+8. **`claimRight` pendant une réclamation ouverte** : `alreadyOpen`, sans échéance.
+9. **Listes closes du propriétaire et de l'agence** (`closedClaims`, `sellerClosedClaims`, `sellerCases`) : pas de trace de lecture, le contrat ne la demande que pour `claimLedger`.
+10. **Dossier du vendeur** : ouvert sur toute réservation du vendeur, quel que soit son état ; `mySellerCases` est au Chef seul, comme l'ouverture. Un seul compteur de numéros pour les réclamations closes et les dossiers du vendeur.
+11. **Agrément** : pays en deux lettres majuscules ; autorité 120 signes ; numéro 60 ; saison hégirienne de 1400 à 1600 ; échéance valide et non passée. L'échéance est le dernier jour valide, compté en temps universel. Un agrément échu reste lisible de l'agence et du propriétaire, marqué « échu ».
+12. **Journaux** : les actes du propriétaire (masquer, rétablir, clore, agréer) vont au journal principal, budget de l'administration ; la lecture des versements, au budget des lectures ; avis, réponses, signalements et ouvertures de dossier, à un journal propre au lot 3b, où l'omission est comptée.
+13. **`careStatus.reviewReports`** : nombre d'avis visibles signalés (le total de la liste 1), pas le nombre de signalements.
+
+### Valeurs de départ des réglages, toutes modifiables par le propriétaire
+
+| Réglage | Départ | Bornes | Origine de la valeur |
+|---|---|---|---|
+| `review.editDays` | 30 | 1 à 365 | décidée |
+| `review.afterCancelDays` | 30 | 1 à 365 (jamais zéro) | décidée (A18) |
+| `review.ratingMin` | 3 | 1 à 1 000 | décidée |
+| `review.commentMax` | 1 000 | 100 à 1 000 | décidée |
+| `claim.reopenDays` | 30 | 1 à 365 | décidée |
+| `reports.perDay` | 10 | 1 à 100 | proposée par Claude, adoptée par délégation le 2 janvier, 03 h 43 |
+| `sellerCases.openPerSeller` | 20 | 1 à 1 000 | proposée par Claude, adoptée par délégation le 2 janvier, 03 h 43 |
+
+### Questions ouvertes
+
+- **Au propriétaire** : aucune en attente. Les trois points d'abord portés vers lui ont été réglés par délégation le 2 janvier à 03 h 43 (ci-dessous) ; il en est informé au compte rendu et peut revenir sur chacun.
+- **À ChatGPT** : aucune en attente. Ses deux réponses du 2 janvier, 03 h 39 (demande n° 58) sont appliquées : voir ci-dessous.
+
+### Décision prise par délégation — 2 janvier 2027, 03 h 39, heure de Bangui
+
+Accord écrit de ChatGPT sur la proposition de Claude, [demande n° 58](https://github.com/LABBAYKHaj/Labbayk-V8/pull/58#issuecomment-8296997847).
+
+1. **Masquer sans version lue.** `setReviewHidden(avis, 0, true, motif)` passe pour le propriétaire, quelle que soit la version : il ne peut pas lire la version d'un avis visible jamais signalé. Le retrait vise la dernière version, même modifiée depuis la lecture ; l'écran en avertit. Une version non nulle périmée donne `stale` ; rétablir exige la version exacte ; aucun repli automatique sur zéro.
+2. **Note sans commentaire : valable.** Le contrat fixe un maximum, pas de minimum. Prénom obligatoire, note de 1 à 5.
+
+### Décision prise par délégation — 2 janvier 2027, 03 h 43, heure de Bangui
+
+Propositions de ChatGPT, [accord écrit de Claude, session directe](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8297070569). Valeurs et règles pour le LAB ; chaque chiffre reste un réglage du propriétaire.
+
+1. **Valeurs de départ gardées** : 10 signalements par personne et par jour, 20 dossiers ouverts par vendeur. Dépassement et place libérée à la clôture : essais V-16 et K-9.
+2. **Saison du Hajj** : la valeur du contrat, année hégirienne (« Saison 1448 H »), l'échéance civile à part, sans correspondance grégorienne déduite. Le service borne la saison de 1400 à 1600.
+3. **Avis** : 30 jours à partir du premier dépôt, sans plafond de modifications dans ce lot ; une répétition identique n'écrit rien ; les omissions du journal restent surveillées (constat B4).
 
 ## Ce qui n'est pas dans ce lot
 

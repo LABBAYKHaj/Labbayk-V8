@@ -125,8 +125,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
     const [c2,cc2]=await tardif('holdNextAdmin',[admin,'proof',[id]],61_000);const e2=await ev();
     test('W-27','Proprietaire, droit lu il y a 61 secondes : ni le dossier de reclamation ni la preuve ne sont rendus (registry), et aucune ligne de journal n est prise',[code(c1),cc1,code(c2),cc2,e1-e0,e2-e0].join(','),'registry,ok,registry,ok,0,0');
     test('W-28','A temps, le proprietaire lit le dossier et la preuve, chaque lecture tracee',[code(await A.claimReservation(id)),code(await A.proof(id)),await ev()-e0].join(','),'ok,ok,2');
-    const [h,ch]=await tardif('holdNextAdmin',[admin,'setHajjApproved',[1n,0n,true]],61_000);
-    test('W-29','Agrement Hajj sur un droit du proprietaire lu il y a 61 secondes : refuse, rien n est ecrit (la version 0 est encore celle attendue ensuite)',[code(h),ch,code(await A.setHajjApproved(1n,0n,true))].join(','),'registry,ok,ok');
+    const [h,ch]=await tardif('holdNextAdmin',[admin,'setHajjApproval',[1n,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}]],61_000);
+    test('W-29','Agrement Hajj sur un droit du proprietaire lu il y a 61 secondes : refuse, rien n est ecrit (la version 0 est encore celle attendue ensuite)',[code(h),ch,code(await A.setHajjApproval(1n,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}))].join(','),'registry,ok,ok');
+    {const [hw,chw]=await tardif('holdNextAdmin',[admin,'setHajjApproved',[1n,1n,false]],61_000);
+     test('W-29b','Retrait d agrement Hajj sur un droit du proprietaire lu il y a 61 secondes : refuse, rien n est ecrit (agrement toujours en cours, version 1)',[code(hw),chw,(s=>s.version+'/'+s.approval.length)(ok(await A.sellerHajjApproval(1n)))].join(','),'registry,ok,1/1')}
     // Prestataire : son droit repose sur accountOf, sans echeance.
     ok(await A.setProvider(1n,0n,'Prestataire Factice',[{visa:null}],true));const sP={provider:1n},f={status:[],offer:[]};
     const [s1,cs1]=await tardif('holdNextAccount',[chef,'sellerReservations',[sP,f,0n,10n]],61_000);

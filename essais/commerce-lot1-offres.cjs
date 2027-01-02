@@ -127,13 +127,13 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const hajj=(h1,h2)=>({kind:{hajj:null},rubric:{package:null},tier:[{vip:null}],title:'Hajj Essai VIP',about:'fictif',departure:[20270520],return:[20270615],depositXaf:[],options:[{id:[],optionLabel:'Paire',hotels:h2==null?[h1]:[h1,h2],prices:[prix(null,4_000_000n)],bedsMax:[4]}]});
   const hjB=ok(await C(chiefB.key).createOffer(sB,'hj',hajj(hB,hB2)));
   test('D-28','Hajj par une agence NON agreee : publication refusee',code(await C(chiefB.key).publishOffer(hjB,1n)),'hajjNotApproved');
-  ok(await C(admin).setHajjApproved(A,0n,true));
+  ok(await C(admin).setHajjApproval(A,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}));
   const hj1=ok(await C(salesA.key).createOffer(sA,'hj1',hajj(hM)));const hjT=ok(await C(salesA.key).createOffer(sA,'hjT',{...hajj(hM,hD),tier:[]}));const hj=ok(await C(salesA.key).createOffer(sA,'hj',hajj(hM,hD)));
   test('D-29','Hajj agree : un seul hotel refuse ; sans categorie refuse ; paire La Mecque et Medine acceptee',[code(await C(salesA.key).publishOffer(hj1,1n)),code(await C(salesA.key).publishOffer(hjT,1n)),code(await C(salesA.key).publishOffer(hj,1n))].join(','),'invalid,invalid,ok');
   test('D-30','Filtres du catalogue : Hajj ; ville Medine ; vendeur ; les plus recentes d abord',[ok(await anonyme.publicOffers({kind:[{hajj:null}],rubric:[],seller:[],city:[]},0n,10n)).items.map(x=>x.id).join('+'),ok(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[{madinah:null}]},0n,10n)).total,ok(await anonyme.publicOffers({kind:[],rubric:[],seller:[sB],city:[]},0n,10n)).total,ok(await anonyme.publicOffers({kind:[],rubric:[],seller:[],city:[]},0n,10n)).items.map(x=>x.id).join('+')].join(' | '),`${hj} | 2 | 0 | ${hj}+${o1}`);
   ok(await C(admin).setHajjApproved(A,1n,false));
   test('D-31','Agrement Hajj retire : l offre Hajj quitte aussitot le catalogue ; l Omra reste',[code(await anonyme.publicOffer(hj)),code(await anonyme.publicOffer(o1))].join(','),'notFound,ok');
-  ok(await C(admin).setHajjApproved(A,2n,true));
+  ok(await C(admin).setHajjApproval(A,2n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}));
   test('D-31b','Agrement rendu : l offre Hajj reparait sans nouvelle publication',code(await anonyme.publicOffer(hj)),'ok');
 
   // ----- Blocage par le proprietaire -----
@@ -148,8 +148,8 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   test('D-36','Deblocage (regle du proprietaire) : l offre repasse en BROUILLON, sans motif ; elle ne revient pas seule au catalogue',[J(deb),Object.keys(O.status)[0],O.blockedReason.length,code(await anonyme.publicOffer(hj))].join(','),J({ok:4n})+',draft,0,notFound');
   test('D-37','Le vendeur corrige puis republie lui-meme : l offre revient au catalogue',[J(await C(salesA.key).updateOffer(hj,4n,{...hajj(hM,hD),about:'fictif, corrige'})),J(await C(salesA.key).publishOffer(hj,5n)),code(await anonyme.publicOffer(hj))].join(','),[J({ok:5n}),J({ok:6n}),'ok'].join(','));
   ok(await C(salesA.key).suspendOffer(hj,6n));ok(await C(admin).setHajjApproved(A,3n,false));
-  test('D-38','Reprise refusee sans agrement, acceptee apres',[code(await C(salesA.key).resumeOffer(hj,7n)),code(await C(admin).setHajjApproved(A,4n,true)),code(await C(salesA.key).resumeOffer(hj,7n))].join(','),'hajjNotApproved,ok,ok');
-  {ok(await C(admin).blockOffer(hj,8n,'Troisieme motif fictif'));ok(await C(admin).setHajjApproved(A,5n,false));ok(await C(admin).unblockOffer(hj,9n));ok(await C(admin).setHajjApproved(A,6n,true));
+  test('D-38','Reprise refusee sans agrement, acceptee apres',[code(await C(salesA.key).resumeOffer(hj,7n)),code(await C(admin).setHajjApproval(A,4n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231})),code(await C(salesA.key).resumeOffer(hj,7n))].join(','),'hajjNotApproved,ok,ok');
+  {ok(await C(admin).blockOffer(hj,8n,'Troisieme motif fictif'));ok(await C(admin).setHajjApproved(A,5n,false));ok(await C(admin).unblockOffer(hj,9n));ok(await C(admin).setHajjApproval(A,6n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}));
    test('D-38b','Agrement rendu alors que l offre debloquee est en brouillon : elle ne se republie PAS seule',[Object.keys((await mine(chiefA.key,sA,hj)).status)[0],code(await anonyme.publicOffer(hj))].join(','),'draft,notFound');
    test('D-38c','L agence la republie elle-meme',[code(await C(salesA.key).publishOffer(hj,10n)),code(await anonyme.publicOffer(hj))].join(','),'ok,ok')}
 

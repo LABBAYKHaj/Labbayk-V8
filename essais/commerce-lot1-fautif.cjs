@@ -28,7 +28,7 @@ const FAUTES=[
  [E2,'une offre publiee modifiable sans rester publiable','if (n.status == #published) { switch (publishable(n)) { case (?e) return #err(e); case null {} } };','',['D-22','D-23']],
  [E2,'un hotel cite par une offre publiee desactivable','if (not active and cites(hotel, func(r : OfferRow) : Bool { r.status == #published })) return #err(#invalid("inUse"));','',['D-24']],
  // ----- publication -----
- [E2,'le Hajj publiable par une agence non agreee','case (#agency _) { if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return ?#hajjNotApproved };','case (#agency _) {};',['D-28','D-38']],
+ [E2,'le Hajj publiable par une agence non agreee','case (#agency _) { if (r.kind == #hajj and not hajjOk(r.seller)) return ?#hajjNotApproved };','case (#agency _) {};',['D-28','D-38']],
  [E2,'le Hajj publiable sans paire d hotels','if (r.kind == #hajj and o.hotels.size() != 2) return ?#invalid("hotels");','',['D-29']],
  [E2,'un prestataire publiant hors de ses rubriques agreees','if (not Array.any(x.rubrics, func(q : Rubric) : Bool { q == r.rubric })) return ?#forbidden } };',' } };',['D-39']],
  [E2,'le blocage d une offre ouvert a tout appelant','if (not okText(reason, 500)) return #err(#invalid("reason"));\n    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };','if (not okText(reason, 500)) return #err(#invalid("reason"));',['D-32']],
@@ -38,7 +38,7 @@ const FAUTES=[
  [E2,'un numero d offre inconnu distingue de l offre d un autre',"let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(if (anon(caller)) #unauthenticated else #forbidden);\n    switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };\n    let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);   // relu","let ?r0 = Map.get(offers, Nat.compare, offer) else return #err(#notFound);\n    switch (await* asSeller(caller, r0.seller, #editOffer)) { case (?e) return #err(e); case null {} };\n    let ?r = Map.get(offers, Nat.compare, offer) else return #err(#notFound); if (r.version != expected) return #err(#stale);   // relu",['D-13c']],
  // ----- catalogue public -----
  [E2,'une offre bloquee encore au catalogue','func visible(r : OfferRow) : ?Text {\n    if (r.status != #published) return null;','func visible(r : OfferRow) : ?Text {\n    if (r.status != #published and r.status != #blocked) return null;',['D-34']],
- [E2,'une offre Hajj encore au catalogue apres le retrait de l agrement','if (r.kind == #hajj and not sellerRow(r.seller).hajjApproved) return null; ?s.name','?s.name',['D-31']],
+ [E2,'une offre Hajj encore au catalogue apres le retrait de l agrement','if (r.kind == #hajj and not hajjOk(r.seller)) return null; ?s.name','?s.name',['D-31']],
  [E2,'les offres d une agence suspendue encore au catalogue','if (s.state != #active) return null; if (r.kind == #hajj','if (r.kind == #hajj',['D-51']],
  [E2,'un hotel non cite lisible par tous','if (not hotelPublic(hotel)) return #err(#notFound); #ok(h) };','#ok(h) };',['D-25']],
  [E2,'les prix non masques quand le reglage est ferme','prices = if shown ?o.prices else null;','prices = ?o.prices;',['D-42']],
@@ -93,10 +93,10 @@ const FAUTES=[
  [E4,'le plafond de changements par vendeur non applique','if (used >= setting("payment.changesPerDay")) return #err(#limit);','',['K-1']],
  [E4,'le plafond par vendeur jamais rouvert le lendemain','switch (Map.get(payDays, Text.compare, sellerKey(seller))) { case (?d) { if (d.0 == day) d.1 else 0 }; case null 0 };','switch (Map.get(payDays, Text.compare, sellerKey(seller))) { case (?d) d.1; case null 0 };',['K-2']],
  [E4,'un reglage change sans trace quand le journal est plein','if (not logMust(caller, "setting." # key, value, false)) return #err(#unavailable);','ignore logMust(caller, "setting." # key, value, false);',['J-5']],
- [E4,'un agrement Hajj accorde sans trace quand le journal est plein','if (approved and not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);','if (approved) ignore logMust(caller, "hajj.approved", agency, false);',['J-5']],
+ [E4,'un agrement Hajj accorde sans trace quand le journal est plein','if (not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);','ignore logMust(caller, "hajj.approved", agency, false);',['J-5']],
  [E4,'un prestataire renomme sous couvert d une desactivation, sans trace','case (?p) not active and p.name == name and p.rubrics == rubrics; case null false };','case (?p) not active; case null false };',['J-5']],
  [E4,'une desactivation de prestataire empechee par le journal plein','if (not withdrawal and not logMust(caller, "provider.set", account, false)) return #err(#unavailable);','if (not logMust(caller, "provider.set", account, false)) return #err(#unavailable);',['J-7']],
- [E4,'un retrait d agrement Hajj empeche par le journal plein','if (approved and not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);','if (not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);',['J-7']],
+ [E4,'un retrait d agrement Hajj empeche par le journal plein','logSensitive(caller, "hajj.withdrawn", agency); #ok(n.hajjVersion) };','if (not logMust(caller, "hajj.withdrawn", agency, false)) return #err(#unavailable); #ok(n.hajjVersion) };',['J-7']],
  [E4,'une offre debloquee sans trace quand le journal est plein','if (not logMust(caller, "offer.unblocked", offer, false)) return #err(#unavailable);   // remettre une offre en circulation exige une trace','ignore logMust(caller, "offer.unblocked", offer, false);',['J-7c']],
  [E2,'le profil public d un prestataire sans offre publiee','if (not x.active) return #err(#notFound);\n        if (not Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == seller })) return #err(#notFound);','if (not x.active) return #err(#notFound);',['D-39a','D-40d']],
 ];
