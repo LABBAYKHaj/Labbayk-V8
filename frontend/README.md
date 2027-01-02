@@ -4,7 +4,9 @@
 
 ## Construction autonome
 
-Depuis frontend avec Node 24, exécuter les commandes suivantes.
+Utiliser Node 24 comme dans les contrôles GitHub. Sous Node 22, la lecture du module WebAssembly gelé de Commerce peut échouer avant les essais du portail. Vérifier la version avec `node --version` avant de diagnostiquer le module ou ses empreintes.
+
+Depuis `frontend`, exécuter les commandes suivantes.
 
     npm ci
     npm run build
