@@ -150,12 +150,12 @@ Les essais des lots 1 et 2 qui accordaient l'agrément par l'ancienne voie passe
 | `review.ratingMin` | 3 | 1 à 1 000 | décidée |
 | `review.commentMax` | 1 000 | 100 à 1 000 | décidée |
 | `claim.reopenDays` | 30 | 1 à 365 | décidée |
-| `reports.perDay` | **10** | 1 à 100 | **choisie par Claude, à confirmer par le propriétaire** |
-| `sellerCases.openPerSeller` | **20** | 1 à 1 000 | **choisie par Claude, à confirmer par le propriétaire** |
+| `reports.perDay` | 10 | 1 à 100 | proposée par Claude, adoptée par délégation le 2 janvier, 03 h 43 |
+| `sellerCases.openPerSeller` | 20 | 1 à 1 000 | proposée par Claude, adoptée par délégation le 2 janvier, 03 h 43 |
 
 ### Questions ouvertes
 
-- **Au propriétaire** : les deux valeurs ci-dessus ; la saison affichée (hégirienne, grégorienne ou les deux : question du passage de 03 h 08 sur la demande n° 55) ; faut-il limiter le nombre de modifications d'un avis (constat B4 de la revue de sécurité).
+- **Au propriétaire** : aucune en attente. Les trois points d'abord portés vers lui ont été réglés par délégation le 2 janvier à 03 h 43 (ci-dessous) ; il en est informé au compte rendu et peut revenir sur chacun.
 - **À ChatGPT** : aucune en attente. Ses deux réponses du 2 janvier, 03 h 39 (demande n° 58) sont appliquées : voir ci-dessous.
 
 ### Décision prise par délégation — 2 janvier 2027, 03 h 39, heure de Bangui
@@ -164,6 +164,14 @@ Accord écrit de ChatGPT sur la proposition de Claude, [demande n° 58](https://
 
 1. **Masquer sans version lue.** `setReviewHidden(avis, 0, true, motif)` passe pour le propriétaire, quelle que soit la version : il ne peut pas lire la version d'un avis visible jamais signalé. Le retrait vise la dernière version, même modifiée depuis la lecture ; l'écran en avertit. Une version non nulle périmée donne `stale` ; rétablir exige la version exacte ; aucun repli automatique sur zéro.
 2. **Note sans commentaire : valable.** Le contrat fixe un maximum, pas de minimum. Prénom obligatoire, note de 1 à 5.
+
+### Décision prise par délégation — 2 janvier 2027, 03 h 43, heure de Bangui
+
+Propositions de ChatGPT, [accord écrit de Claude, session directe](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8297070569). Valeurs et règles pour le LAB ; chaque chiffre reste un réglage du propriétaire.
+
+1. **Valeurs de départ gardées** : 10 signalements par personne et par jour, 20 dossiers ouverts par vendeur. Dépassement et place libérée à la clôture : essais V-16 et K-9.
+2. **Saison du Hajj** : la valeur du contrat, année hégirienne (« Saison 1448 H »), l'échéance civile à part, sans correspondance grégorienne déduite. Le service borne la saison de 1400 à 1600.
+3. **Avis** : 30 jours à partir du premier dépôt, sans plafond de modifications dans ce lot ; une répétition identique n'écrit rien ; les omissions du journal restent surveillées (constat B4).
 
 ## Ce qui n'est pas dans ce lot
 
