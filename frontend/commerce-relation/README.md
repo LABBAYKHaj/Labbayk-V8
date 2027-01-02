@@ -32,6 +32,6 @@ Le contrat de référence est [Commerce-lot3b.did](../../contrat/Commerce-lot3b.
 
 Le propriétaire masque depuis la liste des signalements avec la version lue. Depuis les avis publics, le retrait de sûreté explicite vise la dernière version, sans version lue (zéro). Seule la simulation illustre cet accord de la nº 58. Le rétablissement impose toujours la version exacte. Un signalement ne change pas la version. Le compteur indique les avis visibles signalés.
 
-Après une réponse incertaine à l’ouverture d’un dossier, relire la liste. Dans le même profil, la même réservation conserve sa clé pour une reprise manuelle, sans stocker le texte du formulaire. Changer de profil ou quitter la page perd cette protection. Ne jamais renvoyer sans vérification.
+Après une réponse incertaine à l’ouverture d’un dossier, relire la liste. Dans le même profil, la même réservation conserve sa clé pour une reprise manuelle, sans stocker le texte du formulaire. Si le dépôt apparaît, utiliser « Je reconnais le dossier nº … » sur la ligne correspondante. Ce geste libère la clé sans envoi. L’écran ne déduit aucune correspondance du texte ou de la date. Changer de profil ou quitter la page perd cette protection. Ne jamais renvoyer sans vérification.
 
 Le branchement au service 3b et les essais croisés avec le registre restent à faire. La mise à jour du banc n’inclut ni installation ni changement des paquets des lots 1 et 2.
