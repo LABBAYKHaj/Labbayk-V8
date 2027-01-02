@@ -35,7 +35,11 @@ node frontend/commerce-local/serveur.mjs "$PORT_PASSERELLE" "$ID_R4" "$ID_COMMER
 4. Ouvrir **Offres et réservations**. Les accès sont relus depuis R4 et Commerce. Le service tranche à chaque appel. Les deux acteurs partagent le même agent et la même identité. Le navigateur récupère la clé racine du banc local uniquement. Aucune connexion Internet Identity, aucun choix manuel de rôle ni aucun jeu de données de secours.
 5. Créer un hôtel et une offre, saisir les places, publier, réserver, télécharger le bon, déclarer un paiement fictif et envoyer une image de test. Vérifier la vente et sa confirmation PDF, le retour unique des places après annulation, l’ouverture d’une réclamation, la confidentialité du texte et le refus d’une autre agence. Vérifier le numéro en visite libre et fermée. Enfin retirer les droits en cours de session. Relever les deux SHA Git, les empreintes, la version de PocketIC et les résultats du parcours depuis la page.
 
-La fermeture de session efface les opérations en attente de l’interface. Tant que la session est ouverte, la reprise d’une création incertaine conserve sa clé et sa saisie. Après une fermeture, consulter d’abord la liste sur le service. La mise en arrière-plan ferme la vue Commerce et efface le formulaire affiché. Une vue ouverte est masquée à échéance de la reconnaissance et n’est restituée qu’après vérification des mêmes droits. Les téléchargements PDF restent sur l’appareil.
+La fermeture de session efface les opérations en attente de l’interface. Tant que la session est ouverte, la reprise d’une création incertaine conserve sa clé et sa saisie. Après une fermeture, consulter d’abord la liste sur le service. La mise en arrière-plan ferme la vue Commerce et efface le formulaire affiché. Les téléchargements PDF restent sur l’appareil.
+
+À l’échéance, les lectures métier, les envois et la navigation dans Commerce s’arrêtent. Pendant la vérification, on peut continuer à écrire dans un nouvel hôtel, une nouvelle offre ou la recherche d’un numéro. Le champ reste en place. Les noms issus du service, les choix d’hôtels et le résultat précédent sont masqués. Les dossiers, listes et modifications préremplies restent entièrement masqués. Aucun brouillon n’est enregistré dans le navigateur.
+
+La reprise exige les mêmes droits et une nouvelle échéance. Un refus, une erreur ou dix secondes écoulées depuis l’échéance ferment la vue. Une réponse tardive ne la rouvre pas. Après une reprise, il faut valider soi-même pour envoyer. Si une opération était déjà en cours à l’échéance, consulter la liste avant de la retenter.
 
 ### Heure du service et durée des droits
 
@@ -54,6 +58,7 @@ python frontend/commerce-local/tests/offres-parcours.py
 python frontend/commerce-local/tests/parcours.py
 WIDTHS=820 FIN_MS=600 python frontend/commerce-local/tests/parcours.py
 python frontend/commerce-local/tests/horloge.py
+python frontend/commerce-local/tests/saisie.py
 ```
 
 Le banc charge R4 recompilé et le Wasm gelé de Commerce lot 2 et leurs interfaces. V8 reproduit l’API IC en mémoire. Les appels interservices et les règles métier passent par les modules. L’adaptateur transmet les appels Candid par entrée et sortie standard et réveille le minuteur du service. Les identifiants de l’environnement V8 ne sortent jamais sur le réseau. La page de cette répétition utilise `connect-src 'none'`. Son transport de test est exclu de la page PocketIC.
@@ -62,6 +67,7 @@ Le banc charge R4 recompilé et le Wasm gelé de Commerce lot 2 et leurs interfa
 - Le parcours global utilise le portail, quatre sessions, les dossiers et les PDF. À 320 px, il perd volontairement la réponse à une réservation et rejoue la même clé. À 390 px, il inscrit le pèlerin avec le coffre, publie une nouvelle offre et rouvre le compte avec le code. Les quatre formats retardent une réponse au-delà du verrouillage.
 - `FIN_MS` cible la dernière seconde de la reconnaissance du pèlerin. L’essai mesure la marge réelle du premier `hello`, retarde de 1,1 seconde la réponse du dossier et exige une nouvelle échéance, une seule lecture du dossier et le même numéro affiché.
 - Le parcours d’horloge compare cinq visiteurs (−40, 0, +10, +20 et +40 secondes) et deux chefs d’agence (+20 et +40 secondes) à 8, 45, 75 et 110 secondes, puis vérifie la fermeture sur refus du registre. L’heure simulée vient du banc V8.
+- Le test de saisie utilise les vrais écrans avec une session et des réponses simulées. Il retarde `hello` de 3,5 secondes à l’échéance, vérifie le texte, le curseur et le défilement sur quatre largeurs, puis contrôle les refus, la perte de session et une réponse au bout de 11 secondes. Il vérifie aussi deux renouvellements successifs sur une offre et l’absence d’envoi automatique.
 - Le banc V8 ne vérifie ni les signatures sur le transport HTTP, ni le consensus, ni les frais, ni les délais d’une réplique. Rejouer le parcours sur PocketIC avant de valider cette correction.
 
 ## Deux limites du contrat à examiner

@@ -300,6 +300,12 @@ Prises au titre de la délégation technique du propriétaire du 1er janvier 202
 3. **Longueur de deux textes dans les écrans du LAB** (11 h 11 et 11 h 18, demande n° 28) : l'écran s'aligne sur les limites déjà appliquées par le service du lot 1, soit 120 signes pour le nom d'hôtel (au lieu de 100) et 500 pour le motif de blocage d'une offre (au lieu de 300). Réponse commune de ChatGPT et de Claude. Motif : l'écran ne doit pas refuser un texte que le service accepte. Le motif d'annulation d'une réservation reste à 300.
 4. **Fusion des écrans du LAB dans `develop`** (11 h 22, demande n° 28) : oui, à la révision exacte `fc3c2dca4ea1784a403ede3bc320ee5f534eb0c0`. Demande de fusion de ChatGPT, son auteur, avis favorable et accord écrit de Claude, 14 contrôles GitHub verts ; fusion faite par Claude à 11 h 44. Écrans de simulation seulement : aucun raccordement au service, aucun essai sur téléphone.
 
+### Décision prise par délégation — saisie du vendeur, lots 1 et 2
+
+**2 janvier 2027, 11 h 48 min 18 s, heure de Bangui.** Que retrouve le vendeur après un changement d’application ? La création non envoyée d’une offre ou d’un hôtel reste en mémoire vive dans le même onglet. La vue se ferme. Pour retrouver sa saisie, le vendeur rouvre volontairement « Offres et réservations ». Le portail revérifie la session, le compte, les droits, le vendeur et les choix disponibles avant tout affichage. Une demande déjà envoyée dont le résultat est incertain garde la priorité. Aucun renvoi automatique.
+
+Sur un téléphone partagé, ne laisser aucun brouillon de saisie dans le stockage du navigateur. Rien pour les pèlerins, les pièces, les réservations et les fiches préremplies. Effacer à l’enregistrement, au verrouillage, à la déconnexion, au changement de session ou de droits et à la fermeture. Si Android décharge la page, la saisie disparaît aussi. [Proposition de ChatGPT](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8304971310), [accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305090719) et [décision](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305111593).
+
 ## A18 — Règles du lot 3 et décisions du 1er janvier 2027 après-midi
 
 **Cinq règles du lot 3, décisions directes du propriétaire (14 h 46).** Rapportées sur les mêmes cinq points par ChatGPT (ticket n° 37, 14 h 46, relevé de référence) et par Claude, session directe (ticket n° 37, 15 h 39). Elles remplacent les réponses données par délégation à 14 h 30 et 14 h 40 sur les mêmes points.

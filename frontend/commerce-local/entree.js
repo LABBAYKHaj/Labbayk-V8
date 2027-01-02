@@ -1,6 +1,7 @@
 import {localId,onChange,session,acquire,commerce,read,enabled} from './session.js';
 import {allowed,adminCalls,publicCalls,lifetime,failure,rightsSignature} from './droits.js';
 import {vault} from '../src/vault.js';
+import {saisieEnAttente,repriseAutorisee,restituer} from './reprise.js';
 import {offres} from './offres.js';
 import {reservations} from './reservations.js';
 
@@ -8,21 +9,23 @@ const $=id=>document.getElementById(id);
 const portal=$('portal19'),panel=$('commerce'),nav=$('nav19'),root=$('content19'),note=$('notice19');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pending=new Map();
+let capture, reprise;
 let generation=0,wake,deadline;
 const key=()=>crypto.randomUUID();
 function reset(){
+  capture=null;
   generation++;
   clearTimeout(wake);clearTimeout(deadline);
   nav.hidden=root.hidden=false;
   nav.replaceChildren();root.replaceChildren();note.replaceChildren();
   $('who19').textContent='';note.hidden=true;root.inert=false;nav.inert=false;
-  panel.removeAttribute('aria-busy');
+  panel.removeAttribute('aria-busy');panel.removeAttribute('data-draft-check');
 }
 function back(){
   reset();portal.hidden=false;panel.hidden=true;
   $('open19').focus({preventScroll:true});
 }
-onChange(()=>{pending.clear();if(!panel.hidden)back()});
+onChange(()=>{reprise=null;pending.clear();if(!panel.hidden)back()});
 $('back19').onclick=back;
 $('lock19').onclick=()=>{
   back();
@@ -43,21 +46,49 @@ function busy(yes){
   if(yes)panel.setAttribute('aria-busy','true');
   else panel.removeAttribute('aria-busy');
 }
+// Seules ces créations et la recherche de numéro partent de champs vides.
+// Les modifications préremplies, listes et dossiers restent masqués à échéance.
+function pauseView(page,args){
+  const draft=(page==='offre-hotel'&&!args.hotel&&root.querySelector('#hotelForm'))||
+    (page==='offre-saisie'&&!args.offer&&root.querySelector('#offerForm'))||
+    (page==='verifier'&&root.querySelector('#checkForm'));
+  if(!draft){
+    nav.hidden=root.hidden=true;
+    $('who19').textContent='Vérification en cours…';
+    return ()=>{nav.hidden=root.hidden=false};
+  }
+  // Pas de nouveau rendu ni de mise en inertie du champ actif (clavier mobile).
+  // Ne réactiver que les commandes disponibles avant la pause.
+  const controls=panel.querySelectorAll('#nav19 button:enabled,#content19 button:enabled,#content19 select:enabled');
+  for(const control of controls)control.disabled=true;
+  panel.setAttribute('data-draft-check','');
+  const status=document.createElement('span');
+  status.setAttribute('role','status');nav.append(status);
+  status.textContent='Vérification… Vous pouvez écrire.';
+  return ()=>{
+    status.remove();panel.removeAttribute('data-draft-check');
+    for(const control of controls)control.disabled=false;
+  };
+}
 // Le portail intercepte les soumissions de ses propres boîtes de dialogue.
 panel.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation()});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&!panel.hidden)back();
+  if(document.hidden&&!panel.hidden){
+    try{reprise=capture?.()}finally{back()}
+  }
 });
+window.addEventListener('pagehide',()=>{reprise=null;if(!panel.hidden)back()});
 const sellerId=s=>'agency' in s?'a'+s.agency:'p'+s.provider;
-async function rights(s){
+async function rights(s,live){
+  const check=()=>{if(!live())throw failure('locked')};
   const start=performance.now();
-  const info=await commerce(s,'hello');
+  const info=await commerce(s,'hello');check();
   let account=null,admin=false,members=[],provider=null;
   if(s.principal){
     const [a,owner]=await Promise.all([read('myAccount').catch(e=>{
       if(e.code==='notFound')return null;
       throw e;
-    }),read('myAdmin')]);
+    }),read('myAdmin')]);check();
     account=a?.id??null;
     if((owner&&!s.ii)||(a&&!a.keys.some(k=>k.toText()===s.principal)))throw failure('locked');
     if(!s.ii){
@@ -68,7 +99,7 @@ async function rights(s){
     }
     admin=owner;
     if(a){
-      members=await read('myMemberships');
+      members=await read('myMemberships');check();
       if(!s.ii&&members.some(m=>'chief' in m.role))throw failure('locked');
       try{
         const sheet=await commerce(s,'sellerSheet',{provider:account});
@@ -80,12 +111,13 @@ async function rights(s){
       }
     }
   }
+  check();
   const until=lifetime(info,account,admin,start,performance.now(),s.lastHello);
   s.lastHello={validUntil:info.validUntil,until};
   const signature=rightsSignature(account,admin,info.browseOpen,members,provider);
   return {account,admin,members,provider,until,signature,validUntil:info.validUntil};
 }
-// À l'ouverture ou vue masquée, une lecture peut tomber sur la fin du cache.
+// À l'ouverture ou pendant la pause, une lecture peut tomber sur la fin du cache.
 // Relire uniquement les droits, jamais une opération métier ni un refus du service.
 async function freshRights(s,present){
   let delay=0;
@@ -93,7 +125,7 @@ async function freshRights(s,present){
     if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
     if(!present())throw failure('locked');
     try{
-      const next=await rights(s);
+      const next=await rights(s,present);
       const left=next.until-performance.now();
       // Ne pas démarrer le chargement d'un dossier en fin de cache.
       // Laisser expirer l'observation sans montrer le dossier pendant l'attente.
@@ -126,7 +158,7 @@ function menu(ui,page,args,rights){
   if(provider)branch(provider.name,{provider:account});
   if(admin){add('Administration','admin');add('Réclamations','reclamations')}
 }
-async function go(page,args={}){
+async function go(page,args={},draft=null){
   reset();portal.hidden=true;panel.hidden=false;
   $('lock19').hidden=!session();
   const turn=generation;
@@ -151,6 +183,11 @@ async function go(page,args={}){
     const s=await acquire();ensure();
     const snapshot=await freshRights(s,present);ensure();
     const {account,admin,members,provider}=snapshot;
+    if(draft&&(!repriseAutorisee(draft,page,args.seller,s.principal,snapshot)||
+       !allowed(args.seller,'sell',members,provider)||!allowed(args.seller,'readOffers',members,provider))){
+      draft=null;
+      throw failure('locked');
+    }
     // Contrôler l’échéance du serveur et celle du client, même si la réponse tarde.
     const schedule=({until,validUntil})=>{
       expires=until;clearTimeout(wake);clearTimeout(deadline);
@@ -158,17 +195,20 @@ async function go(page,args={}){
       deadline=setTimeout(async()=>{
         if(!present()||expires!==until)return;
         if(running){stop('Accès à vérifier. Consultez la liste avant toute nouvelle tentative.');return}
-        // Le service peut garder la première échéance pendant 60 s. Pour une saisie
-        // longue, occulter la vue à cette échéance, puis vérifier avant restitution.
-        nav.hidden=root.hidden=true;
-        $('who19').textContent='Vérification en cours…';
-        const timeout=setTimeout(()=>{if(present())stop('Accès indisponible.')},10000);
+        // current() bloque les appels métier et la navigation, même si la minuterie
+        // arrive un peu en avance. Le délai de saisie ne prolonge pas les droits.
+        expires=-Infinity;
+        const limit=until+10000;
+        const live=()=>present()&&performance.now()<limit;
+        if(!live())return stop('Accès indisponible.');
+        const resume=pauseView(page,args);
+        const timeout=setTimeout(()=>{if(present())stop('Accès indisponible.')},limit-performance.now());
         try{
-          const next=await freshRights(s,present);
+          const next=await freshRights(s,live);
           if(!present())return;
-          if(next.signature!==snapshot.signature)throw failure('locked');
+          if(!live()||next.validUntil<=validUntil||next.signature!==snapshot.signature)throw failure('locked');
           schedule(next);
-          nav.hidden=root.hidden=false;
+          resume();
           $('who19').textContent=admin?'Propriétaire':account!=null?'Compte nº '+account:'Visiteur';
         }catch{if(present())stop('Vos droits ont changé ou ne peuvent plus être vérifiés.')}
         finally{clearTimeout(timeout)}
@@ -177,7 +217,7 @@ async function go(page,args={}){
       wake=setTimeout(async()=>{
         if(!current()||expires!==until)return;
         try{
-          const next=await rights(s);if(!current()||expires!==until)return;
+          const next=await rights(s,()=>current()&&expires===until);if(!current()||expires!==until)return;
           if(next.signature!==snapshot.signature)throw failure('locked');
           // hello peut rendre la même échéance du cache. Ne pas la prolonger artificiellement.
           if(next.validUntil>validUntil||next.until<expires)schedule(next);
@@ -206,6 +246,21 @@ async function go(page,args={}){
     menu(ui,page,args,snapshot);
     if(['catalogue','gestion','admin'].includes(page)||page.startsWith('offre-'))await offres(ui,page,args);
     else await reservations(ui,page,args);
+    ensure();
+    if(draft){
+      const saved=draft;
+      draft=null;
+      if(!pending.has(saved.ref)&&(!saved.data||!restituer(root,saved.data)))
+        return stop('La fiche a changé. Rouvrez le formulaire.');
+    }
+    if(account!==null&&args.seller&&!args.offer&&!args.hotel&&
+       (page==='offre-saisie'||page==='offre-hotel')){
+      capture=()=>{
+        if(running||!ui.can(args.seller,'sell'))return;
+        const saved=saisieEnAttente(root,page,args,pending);
+        if(saved)return {...saved,page,seller:args.seller,account,principal:s.principal,signature:snapshot.signature};
+      };
+    }
   });
 }
 if(enabled){
@@ -216,6 +271,9 @@ if(enabled){
   };
   $('open19').onclick=()=>{
     if(document.body.hasAttribute('aria-busy') || $('panel').open)return;
+    const saved=reprise;
+    reprise=null;
+    if(saved)return go(saved.page,{seller:saved.seller},saved);
     go('catalogue');
   };
 }else $('start19').textContent='Banc de test local uniquement.';
