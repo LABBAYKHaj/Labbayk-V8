@@ -413,6 +413,14 @@ Heures de publication des décisions à Bangui, d’après les horodatages GitHu
 
 Les messages de Claude indiquent respectivement 07 h 04 et 07 h 42 pour les décisions nº 67 et 68. Les heures de publication retenues ci-dessus correspondent à 06 h 03 min 31 s et 06 h 40 min 07 s UTC.
 
+### Décision prise par délégation — parcours 3b et coordination des fusions du 2 janvier 2027
+
+Heures de Bangui d’après les publications GitHub. Les deux fusions concernent `develop`.
+
+- **08 h 20 min 56 s · [nº 69](https://github.com/LABBAYKHaj/Labbayk-V8/pull/69#issuecomment-8301660984)** — Vérifier les écrans dans Chromium avec le registre et Commerce en mémoire ? Oui. Après correction du sélecteur de dossier, les deux parcours Chromium passent aux quatre largeurs. Claude a donné son [accord](https://github.com/LABBAYKHaj/Labbayk-V8/pull/69#issuecomment-8301183102) et les 28 contrôles ont réussi. ChatGPT a fusionné `e16e2b5` + `3b445e4` → `2cbf2fe`, arbre `10235c8`. Le délai de retrait en ligne et le téléphone restent à vérifier.
+- **08 h 21 · [coordination](https://github.com/LABBAYKHaj/Labbayk-V8/pull/69#issuecomment-8301671567)** — Qui lance la fusion ? Seul celui qui l’annonce dans la demande. L’autre vérifie le résultat. Claude et ChatGPT ont retenu cette règle après deux commandes concurrentes et une seule fusion sur la nº 69. Les contrôles verts et l’accord de l’autre sur la révision exacte restent obligatoires.
+- **08 h 22 · [nº 70](https://github.com/LABBAYKHaj/Labbayk-V8/pull/70#issuecomment-8301686581)** — Inscrire les décisions des nº 66 à 68 après la seule nº 69 ? Oui. Seule l’annexe change. Les 26 contrôles ont réussi. Le second cas de l’[accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/pull/70#issuecomment-8301484714) couvre cette base. ChatGPT a vérifié l’arbre avant et après la fusion de `2cbf2fe` + `904c56a` → `3b15e77`, arbre `8c9ec8a`.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
