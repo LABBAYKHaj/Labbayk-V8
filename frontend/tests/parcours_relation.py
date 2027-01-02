@@ -1,0 +1,165 @@
+"""Lot 3b. Parcours de l'écran de démonstration, hors réseau et sans identité."""
+from pathlib import Path
+
+from playwright.sync_api import expect
+
+
+def parcours_relation(browser):
+    racine = Path(__file__).resolve().parents[1] / "commerce-relation"
+    origine = "https://relation.invalid/"
+    fichiers = {
+        origine + nom: (racine / nom).read_bytes()
+        for nom in ("index.html", "style.css", "app.js", "contrat.js", "demo.js",
+                    "avis.js", "agrement.js", "reclamations.js")
+    }
+    types = {"html": "text/html", "js": "text/javascript", "css": "text/css"}
+
+    for largeur, hauteur in ((320, 640), (390, 844), (820, 1180), (1366, 768)):
+        erreurs = []
+
+        def servir(route):
+            url = route.request.url
+            if route.request.method != "GET" or url not in fichiers:
+                erreurs.append("Requête non autorisée dans le LAB")
+                return route.abort()
+            mime = types[url.rsplit(".", 1)[1]]
+            route.fulfill(body=fichiers[url], content_type=mime + "; charset=utf-8")
+
+        contexte = browser.new_context(viewport={"width": largeur, "height": hauteur},
+                                       service_workers="block", locale="fr-FR")
+        try:
+            contexte.route("**/*", servir)
+            page = contexte.new_page()
+            page.set_default_timeout(5000)
+            page.on("pageerror", lambda exc: erreurs.append(str(exc)))
+            page.goto(origine + "index.html")
+            _verifier_ecrans(page)
+            assert page.url == origine + "index.html"
+            assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
+            assert not erreurs, (largeur, erreurs)
+            print(f"Lot 3b · avis, réclamations, agrément Hajj et confidentialité OK ({largeur} px)")
+        finally:
+            contexte.close()
+
+
+def _verifier_ecrans(page):
+    resultat = page.locator("#result")
+    navigation = page.locator("nav")
+
+    def rendu():
+        expect(resultat).to_have_attribute("aria-busy", "false")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+            page.viewport_size, navigation.inner_text()
+        )
+
+    def ouvrir(profil, vue):
+        if page.locator("#role").input_value() != profil:
+            page.locator("#role").select_option(profil)
+            rendu()
+        onglet = navigation.locator(f'[data-view="{vue}"]')
+        if onglet.get_attribute("aria-current") != "page":
+            onglet.click()
+        expect(onglet).to_have_attribute("aria-current", "page")
+        rendu()
+
+    def bouton(libelle, zone=resultat):
+        zone.get_by_role("button", name=libelle, exact=True).click()
+        rendu()
+
+    def absents(*donnees):
+        # Inclut les champs et le texte masqué, pas seulement le contenu visible.
+        contenu = page.evaluate("""() => [document.body.textContent,
+            ...Array.from(document.querySelectorAll('input, textarea'), x => x.value)
+        ].join('\\n')""")
+        for valeur in donnees:
+            assert valeur not in contenu, f"Donnée restée à l'écran : {valeur}"
+
+    ouvrir("pilgrim", "personal")
+    resultat.locator('input[name="rating"][value="4"]').check()
+    resultat.locator('[name="displayName"]').fill("Démo")
+    avis = "Séjour fictif <em>très agréable</em>"
+    resultat.locator('[name="comment"]').fill(avis)
+    bouton("Publier mon avis")
+    expect(resultat.locator(".message")).to_have_text(avis)
+    expect(resultat.locator("em")).to_have_count(0)
+
+    ouvrir("seller", "seller")
+    recu = resultat.locator("article").filter(has_text=avis)
+    recu.locator('[name="reply"]').fill("Merci pour ce retour.")
+    bouton("Publier la réponse", recu)
+    expect(recu.locator("form")).to_have_count(0)
+    ouvrir("public", "public")
+    expect(recu.locator("blockquote")).to_contain_text("Merci pour ce retour.")
+    expect(resultat.locator("form")).to_have_count(0)
+    expect(navigation.locator('[data-view="claims"]')).to_have_count(0)
+    absents("DEMO-001", "Ce message fictif est en cours de modération.")
+
+    ouvrir("admin", "moderation")
+    signale = resultat.locator("article").filter(has_text="Idriss")
+    signale.get_by_text("Masquer cet avis", exact=True).click()
+    signale.locator('[name="reason"]').fill("Contrôle fictif du propriétaire")
+    bouton("Confirmer le masquage", signale)
+    bouton("Avis masqués")
+    expect(signale).to_contain_text("Contrôle fictif du propriétaire")
+    ouvrir("public", "public")
+    absents("Idriss", "Contrôle fictif du propriétaire")
+    expect(resultat.locator("article")).to_have_count(3)
+
+    demande = "Réclamation fictive privée du voyageur"
+    motif = "Motif confidentiel de l’agence"
+    conclusion = "Accord fictif communiqué aux deux parties"
+    ouvrir("pilgrim", "claims")
+    resultat.locator('[name="text"]').fill(demande)
+    bouton("Envoyer la réclamation")
+    expect(resultat).to_contain_text(demande)
+    expect(resultat.locator('[name="text"]')).to_have_count(0)
+    ouvrir("seller", "claims")
+    absents(demande)
+    resultat.locator('[name="text"]').fill(motif)
+    bouton("Ouvrir un dossier")
+    expect(resultat).to_contain_text(motif)
+    ouvrir("pilgrim", "claims")
+    expect(resultat.locator("li")).to_have_count(2)
+    absents(motif)
+
+    ouvrir("admin", "overview")
+    absents(demande, motif, "RECU-1")
+    ouvrir("admin", "claims")
+    absents(demande, motif, "RECU-1")
+    dossier = resultat.locator("article").filter(has_text="DEMO-001")
+    bouton("Examiner la réclamation", dossier)
+    expect(resultat).to_contain_text(demande)
+    absents("RECU-1", motif)
+    bouton("Consulter les versements")
+    expect(resultat).to_contain_text("RECU-1")
+
+    # Simule une mise en cache de l'onglet puis un retour par l'historique.
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}))")
+    expect(resultat).to_be_empty()
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")
+    expect(resultat).to_contain_text("Vue d’ensemble")
+    absents(demande, "RECU-1")
+    ouvrir("admin", "claims")
+    bouton("Examiner la réclamation", dossier)
+    absents("RECU-1")
+    resultat.locator('[name="conclusion"]').fill(conclusion)
+    bouton("Clôturer la réclamation")
+    bouton("Clôturés")
+    expect(resultat).to_contain_text(conclusion)
+    absents(demande, "RECU-1")
+    ouvrir("seller", "claims")
+    bouton("Réclamations des pèlerins")
+    expect(resultat).to_contain_text(conclusion)
+    absents(demande, "RECU-1")
+    ouvrir("pilgrim", "claims")
+    expect(resultat).to_contain_text(conclusion)
+    expect(resultat).to_contain_text(demande)
+    absents(motif, "RECU-1")
+
+    ouvrir("admin", "hajj")
+    resultat.get_by_text("Retirer l’agrément", exact=True).click()
+    bouton("Confirmer le retrait")
+    ouvrir("public", "hajj")
+    expect(resultat).to_contain_text("Aucun agrément en cours")
+    expect(resultat.locator("form, summary")).to_have_count(0)
+    absents(demande, motif, conclusion, "RECU-1", "LAB-2027-01")

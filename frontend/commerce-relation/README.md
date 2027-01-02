@@ -1,0 +1,33 @@
+# Après la vente · Lot 3b
+
+Cet écran d’essai utilise des données fictives en mémoire. Il fonctionne sans compte réel et sans appel à ICP. Changer de profil permet de suivre le même séjour. Recharger la page réinitialise toutes les modifications.
+
+## Lancer la démonstration
+
+Depuis la racine du dépôt, avec Node 24, lancer la commande suivante puis ouvrir http://127.0.0.1:4394/ sur le même ordinateur.
+
+```sh
+node frontend/commerce-relation/service.mjs
+```
+
+Le serveur accepte uniquement la lecture des huit fichiers de l’écran sur la boucle locale. Les formulaires restent dans l’onglet. Ne saisir aucune donnée réelle.
+
+## Parcours à vérifier
+
+1. Choisir **Pèlerin**, publier un avis puis le modifier. Avec **Chef d’agence**, répondre une fois. Ouvrir **Visiteur** et contrôler que le numéro de réservation et le compte ne figurent pas dans l’avis.
+2. Choisir **Propriétaire**, puis **Modération**. Masquer un avis signalé avec un motif. Dans les avis masqués, le dossier nº 4 n’a jamais été signalé. Son texte reste absent. Le rétablissement demande un motif. La note publique disparaît sous trois avis visibles.
+3. Déposer une réclamation comme pèlerin. Le propriétaire ouvre le dossier, puis consulte séparément les versements. Ces deux lectures nécessitent chacune un clic. Après clôture, le pèlerin et le chef voient la conclusion. Seul le pèlerin retrouve son propre texte.
+4. Ouvrir un dossier comme chef. Le pèlerin ne voit que la date du dépôt, y compris après la clôture. Les tests contrôlent aussi le refus au commercial et le cas d’un prestataire agissant pour son propre compte.
+5. Retirer l’agrément Hajj comme propriétaire. Vérifier sa disparition chez le visiteur. Enregistrer ensuite un document fictif complet avec le pays, l’autorité, le numéro, la saison et l’échéance.
+
+## Preuves et limites
+
+```sh
+node --test frontend/tests/relation.test.mjs
+```
+
+Le parcours Chromium est appelé depuis `frontend/tests/parcours-45.py`. Il intercepte localement les ressources du LAB à 320, 390, 820 et 1 366 pixels. Il ne nécessite pas de serveur HTTP.
+
+Le contrat de référence est [Commerce-lot3b.did](../../contrat/Commerce-lot3b.did). Le transport sépare les lectures et les écritures. Il refuse les envois hors rôle et ignore une réponse arrivée après un changement de profil. Les tests confrontent les résultats du simulateur aux types du contrat. Ils ne prouvent pas les droits, les traces ni les écritures du service réel.
+
+Le propriétaire masque depuis la liste des signalements. La vue publique ne fournit pas la version nécessaire pour masquer directement un avis jamais signalé. Le scénario de rétablissement part donc d’un tel avis déjà masqué. Le branchement au service 3b et les essais croisés avec le registre restent à faire. La mise à jour du banc n’inclut ni installation ni changement des paquets des lots 1 et 2.
