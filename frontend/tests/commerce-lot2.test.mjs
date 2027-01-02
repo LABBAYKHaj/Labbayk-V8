@@ -4,10 +4,27 @@ import fs from 'node:fs';
 import {join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {methods} from '../commerce-local/droits.js';
+import {methods,unpackCommerce} from '../commerce-local/droits.js';
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../commerce-local/', import.meta.url));
+
+test('Nº 19 · les conditions concernent uniquement un refus explicite de publication ou de reprise',()=>{
+  for(const method of methods){
+    const expected=['publishOffer','resumeOffer'].includes(method);
+    assert.throws(()=>unpackCommerce(method,{err:{invalid:'policyRequired'}}),
+      expected?{code:'policyRequired',message:/chef de l’agence.*conditions/}:
+        {code:'invalid',message:'Vérifiez les valeurs saisies.'});
+  }
+  for(const method of ['publishOffer','resumeOffer']){
+    assert.equal(unpackCommerce(method,{ok:12n}),12n);
+    assert.throws(()=>unpackCommerce(method,{err:{forbidden:null}}),
+      {code:'forbidden',message:'Vos droits ne permettent pas cette opération.'});
+    for(const detail of ['recoveryRequired','policyRequired ','PolicyRequired','<b>policyRequired</b>'])
+      assert.throws(()=>unpackCommerce(method,{err:{invalid:detail}}),
+        {code:'invalid',message:'Vérifiez les valeurs saisies.'});
+  }
+});
 
 // Contrôle statique des chemins directs et des deux formes de chargement du banc.
 // Les empreintes restent indispensables pour les chemins construits dynamiquement.
