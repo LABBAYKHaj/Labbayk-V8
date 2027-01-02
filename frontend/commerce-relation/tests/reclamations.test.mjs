@@ -65,13 +65,36 @@ test('Réclamation du pèlerin, lecture explicite, clôture et conclusions selon
   await seller.show();
   for (const html of [await owner.click('Clôturés'),await seller.click('Réclamations des pèlerins')]) {
     assert.match(html,/&lt;décision&gt;/);
-    assert.doesNotMatch(html,/mon-texte|<décision>|RECU-1|Consulter les versements/);
+    assert.doesNotMatch(html,/Votre demande|mon-texte|<décision>|RECU-1|Consulter les versements/);
   }
   const history = await mine.show();
+  assert.match(history,/Votre demande/);
   assert.match(history,/&lt;mon-texte&gt;/);
   assert.match(history,/&lt;décision&gt;/);
   assert.match(history,/Envoi possible jusqu’au/);
   assert.match(history,/Nouvelle réclamation/);
+});
+
+test('Après clôture, un champ texte inattendu reste invisible à l’agence et au propriétaire', async () => {
+  const demo = createDemo();
+  await demo('pilgrim').openClaim(1n,1n,'Message du pèlerin');
+  await demo('admin').closeClaim(1n,2n,'Décision commune');
+  for (const [role,method,tab] of [
+    ['seller','sellerClosedClaims','Réclamations des pèlerins'],
+    ['admin','closedClaims','Clôturés']
+  ]) {
+    const actor = demo(role);
+    const load = actor[method];
+    actor[method] = async (...args) => {
+      const {ok} = await load(...args);
+      return {ok:{...ok,items:ok.items.map(row=>({...row,text:'Champ privé inattendu'}))}};
+    };
+    const view = screen(role,actor);
+    await view.show();
+    const html = await view.click(tab);
+    assert.match(html,/Décision commune/);
+    assert.doesNotMatch(html,/Votre demande|Champ privé inattendu|Message du pèlerin/);
+  }
 });
 
 test('Dossier de l’agence, une date pour le pèlerin avant comme après la clôture', async () => {
