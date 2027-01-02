@@ -8,7 +8,7 @@ function screen(role, actor) {
   const invoke = transport(actor, role, () => true);
   const calls = [], actions = new Map();
   const ui = {
-    role, reservation:1n, seller:{agency:1n}, esc, date, money,
+    caseKeys:new Map(), role, reservation:1n, seller:{agency:1n}, esc, date, money,
     action(label, fn) {
       if (!actions.has(label)) actions.set(label, fn);
       return '<button>' + esc(label) + '</button>';
@@ -106,6 +106,7 @@ test('Dossier de l’agence, une date pour le pèlerin avant comme après la cl�
   const save = 'Ouvrir un dossier';
   const html = await seller.click(save, {text:'<interne>'});
   assert.match(html,/&lt;interne&gt;/);
+  assert.doesNotMatch(html,/Clôturer le dossier|name="conclusion"/);
   assert.match(seller.calls.find(([name]) => name === 'openSellerCase')[2], /^[a-f0-9-]{36}$/);
   const before = await mine.show();
   assert.equal(before.match(/Dépôt le/g).length,2);
@@ -168,4 +169,47 @@ test('Pas de consultation hors rôle ni de mélange de réservations', async () 
   actor.claimLedger = async id => ({ok:{reservation:id,payments:[{reservation:99n}]}});
   await assert.rejects(owner.click('Consulter les versements'),/dossier a changé/);
   assert.ok(!owner.params().ledger);
+});
+
+test('Les avis d’ouverture restent identiques même si le service renvoie des champs privés', async () => {
+  const actor = createDemo()('pilgrim'), read = actor.caseNotices;
+  const mine = screen('pilgrim',actor), expected = await mine.show();
+  actor.caseNotices = async id => ({ok:(await read(id)).ok.map(row=>({
+    ...row, text:'interne', conclusion:['privé'], id:123n, code:'secret', closedAt:[1n]
+  }))});
+  assert.match(expected,/Dépôt le/);
+  assert.equal(await mine.show(),expected);
+});
+
+test('Le Commercial consulte les conclusions sans aucun appel réservé au Chef', async () => {
+  const demo = createDemo(), actor = demo('commercial',{commercial:1n});
+  const view = screen('commercial',actor);
+  const version = (await demo('pilgrim').openClaim(1n,1n,'Texte initial')).ok;
+  await demo('admin').closeClaim(1n,version,'Solution convenue');
+  const html = await view.show();
+  assert.match(html,/Solution convenue/);
+  assert.doesNotMatch(html,/Texte initial|Ouvrir un dossier|Clôturer|Dossiers de l’agence/);
+  assert.deepEqual(view.calls.map(([method])=>method),['sellerClosedClaims']);
+  const invoke = transport(actor,'commercial',()=>true);
+  await assert.rejects(invoke(false,'mySellerCases',{agency:1n},0n,5n),/autorisée/);
+  await assert.rejects(invoke(true,'openSellerCase',1n,'clé','texte'),/autorisée/);
+  assert.deepEqual((await actor.openSellerCase(1n,'clé','texte')).err,{forbidden:null});
+  assert.deepEqual((await demo('commercial',{commercial:2n}).sellerClosedClaims({agency:1n},0n,5n)).err,{forbidden:null});
+});
+
+test('Dossier vendeur, réponse perdue puis relecture et reprise explicite avec la même clé', async () => {
+  const actor = createDemo()('seller'), open = actor.openSellerCase;
+  const seller = screen('seller',actor), save = 'Ouvrir un dossier', data = {text:'Exemple unique'};
+  await seller.show();
+  assert.throws(()=>seller.click(save,{text:'x'.repeat(1001)}),/1 000/);
+  actor.openSellerCase = async (...args) => { await open(...args); throw Error(); };
+  await assert.rejects(seller.click(save,data), /incertaine/);
+  actor.openSellerCase = open;
+  await seller.show();
+  const keys = () => seller.calls.filter(([name])=>name==='openSellerCase').map(row=>row[2]);
+  assert.equal(keys().length,1);
+  const html = await seller.click(save,data);
+  assert.equal(keys().length,2);
+  assert.equal(keys()[0],keys()[1]);
+  assert.equal(html.match(/Exemple unique/g).length,1);
 });

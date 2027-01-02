@@ -240,7 +240,7 @@ test('Agrément, version après retrait, nouvelle attribution et échéance',asy
   const empty=await ok(a.sellerHajjApproval(1n));
   assert.deepEqual(empty,{version:version+1n,approval:[]});
   assert.deepEqual(await ok(v.hajjApproval(1n)),[]);
-  const doc={number:'LAB-2',authority:'Autorité Démo',country:'CF',season:2027,validUntil:20270110};
+  const doc={number:'LAB-2',authority:'Autorité Démo',country:'CF',season:1448,validUntil:20270110};
   await denied(a.setHajjApproval(1n,version,doc),'stale');
   await ok(a.setHajjApproval(1n,empty.version,doc));
   await denied(a.setHajjApproved(1n,empty.version,false),'stale');

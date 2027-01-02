@@ -14,11 +14,11 @@ Le serveur accepte uniquement la lecture des huit fichiers de l’écran sur la 
 
 ## Parcours à vérifier
 
-1. Choisir **Pèlerin**, publier un avis puis le modifier. Avec **Chef d’agence**, répondre une fois. Ouvrir **Visiteur** et contrôler que le numéro de réservation et le compte ne figurent pas dans l’avis.
+1. Choisir **Pèlerin**, publier une note seule puis la modifier avec un commentaire. Avec **Chef d’agence**, répondre une fois. Ouvrir **Visiteur** et contrôler que le numéro de réservation et le compte ne figurent pas dans l’avis.
 2. Choisir **Propriétaire**, puis **Modération**. Masquer un avis signalé avec un motif. Dans les avis masqués, le dossier nº 4 n’a jamais été signalé. Son texte reste absent. Le rétablissement demande un motif. La note publique disparaît sous trois avis visibles.
 3. Déposer une réclamation comme pèlerin. Le propriétaire ouvre le dossier, puis consulte séparément les versements. Ces deux lectures nécessitent chacune un clic. Après clôture, le pèlerin et le chef voient la conclusion. Seul le pèlerin retrouve son propre texte.
-4. Ouvrir un dossier comme chef. Le pèlerin ne voit que la date du dépôt, y compris après la clôture. Les tests contrôlent aussi le refus au commercial et le cas d’un prestataire agissant pour son propre compte.
-5. Retirer l’agrément Hajj comme propriétaire. Vérifier sa disparition chez le visiteur. Enregistrer ensuite un document fictif complet avec le pays, l’autorité, le numéro, la saison et l’échéance.
+4. Ouvrir un dossier comme chef. Le pèlerin ne voit que la date du dépôt, y compris après la clôture. Le Commercial lit les conclusions des réclamations des pèlerins sans ouvrir les dossiers de l’agence. Les tests contrôlent aussi le refus de création au Commercial et le cas d’un prestataire agissant pour son propre compte.
+5. Retirer l’agrément Hajj comme propriétaire. Vérifier sa disparition chez le visiteur. Enregistrer ensuite un document fictif complet avec le pays, l’autorité, le numéro, la saison hégirienne et l’échéance civile (dernier jour valide en UTC).
 
 ## Preuves et limites
 
@@ -30,4 +30,8 @@ Le parcours Chromium est appelé depuis `frontend/tests/parcours-45.py`. Il inte
 
 Le contrat de référence est [Commerce-lot3b.did](../../contrat/Commerce-lot3b.did). Le transport sépare les lectures et les écritures. Il refuse les envois hors rôle et ignore une réponse arrivée après un changement de profil. Les tests confrontent les résultats du simulateur aux types du contrat. Ils ne prouvent pas les droits, les traces ni les écritures du service réel.
 
-Le propriétaire masque depuis la liste des signalements. La vue publique ne fournit pas la version nécessaire pour masquer directement un avis jamais signalé. Le scénario de rétablissement part donc d’un tel avis déjà masqué. Le branchement au service 3b et les essais croisés avec le registre restent à faire. La mise à jour du banc n’inclut ni installation ni changement des paquets des lots 1 et 2.
+Le propriétaire masque depuis la liste des signalements avec la version lue. Depuis les avis publics, le retrait de sûreté explicite vise la dernière version, sans version lue (zéro). Seule la simulation illustre cet accord de la nº 58. Le rétablissement impose toujours la version exacte. Un signalement ne change pas la version. Le compteur indique les avis visibles signalés.
+
+Après une réponse incertaine à l’ouverture d’un dossier, relire la liste. Dans le même profil, la même réservation conserve sa clé pour une reprise manuelle, sans stocker le texte du formulaire. Changer de profil ou quitter la page perd cette protection. Ne jamais renvoyer sans vérification.
+
+Le branchement au service 3b et les essais croisés avec le registre restent à faire. La mise à jour du banc n’inclut ni installation ni changement des paquets des lots 1 et 2.
