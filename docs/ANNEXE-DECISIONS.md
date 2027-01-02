@@ -362,6 +362,13 @@ Le 1er janvier 2027, heures de Bangui indiquées dans les bilans de décision. C
 - **23 h 08 · [nº 49](https://github.com/LABBAYKHaj/Labbayk-V8/pull/49#issuecomment-8292111214)** — Intégrer les messages de refus d’agrément Hajj et de visite libre ? Oui. Ils reprennent les textes du portail, sans changer les droits. Accord renouvelé et 22 contrôles réussis. Fusion `a3b2845`.
 - **23 h 48 · [nº 46](https://github.com/LABBAYKHaj/Labbayk-V8/pull/46#issuecomment-8292819016)** — Geler le contrat 3b ? Oui pour les signatures, les types et leurs contrôles, après relecture croisée et 22 contrôles réussis. Fusion `6a0d8c3`. Le service et ses essais de confidentialité restent à vérifier séparément.
 
+Le 2 janvier 2027, heures de fusion à Bangui. Les décisions suivantes portent uniquement sur `develop`.
+
+- **00 h 48 · [nº 50](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8293974614)** — Appliquer le choix A du propriétaire au service ? Oui. Les essais de lits publiés et la faute 56 confirment le calcul. [Relecture](https://github.com/LABBAYKHaj/Labbayk-V8/pull/50#issuecomment-8293854799) et 22 contrôles réussis. Fusion `5ae9ab6`.
+- **01 h 10 · [nº 51](https://github.com/LABBAYKHaj/Labbayk-V8/pull/51#issuecomment-8294354899)** — Distinguer lits publiés et attribués à l’écran ? Oui, pour rester fidèle à T5. Fusion `5d5b076`. Le commit mentionne la relecture de Claude. Son commentaire d’accord est horodaté 27 secondes après la fusion.
+- **01 h 45 · [nº 52](https://github.com/LABBAYKHaj/Labbayk-V8/pull/52#issuecomment-8294989133)** — Intégrer les quatre décisions du lot 3b après correction du texte sur la délégation ? Oui. Écart documentaire, accord sur la paire et 21 contrôles réussis. Fusion `3e18d46`.
+- **01 h 59 · [nº 53](https://github.com/LABBAYKHaj/Labbayk-V8/pull/53#issuecomment-8295240266)** — Ajouter l’aide sur l’heure et compléter l’historique ? Oui. Les 22 contrôles de la tête sont passés. L’arbre intégré sur la base actualisée est celui de la relecture de Claude. Fusion `386c51e`. Rendu simulé uniquement.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.

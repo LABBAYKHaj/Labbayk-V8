@@ -2,7 +2,7 @@
 import {IDL} from '@icp-sdk/core/candid';
 import {Principal} from '@icp-sdk/core/principal';
 import {idlFactory as registry} from '../../src/registry.cjs';
-import {idlFactory as commerce} from '../../../backend/Commerce/build/Commerce.idl.cjs';
+import {idlFactory as commerce} from '../../reference/Commerce-lot2.idl.cjs';
 function encode(k,v){
   const x=this[k];
   if(typeof x==='bigint')return {$n:String(x)};
