@@ -57,12 +57,13 @@ Essais : `essais/commerce-lot3b.cjs` (V), `essais/commerce-lot3b-dossiers.cjs` (
 
 ## Ce que le premier rejeu des fautes a montré
 
-Le premier rejeu sur GitHub (tête `40e5188`) a laissé passer trois fautes. Aucune ne venait d'un défaut du service : c'étaient **trois essais trop faibles**, réparés, et chaque faute est maintenant détectée (rejouée en local).
+Le premier rejeu sur GitHub (tête `40e5188`) a laissé passer quatre fautes. Aucune ne venait d'un défaut du service : c'étaient **quatre essais trop faibles**, réparés, et chaque faute est maintenant détectée (rejouée en local).
 
 | Faute | Pourquoi elle passait | Réparation |
 |---|---|---|
 | Lot 3b, n° 11 : le délai de modification d'un avis repart à chaque modification | L'essai ne modifiait l'avis que le premier jour | V-29 et V-31 : un avis modifié au 29e jour est refusé au 31e |
 | Lot 3b, n° 75 : clore un dossier vendeur sans trace, journal plein | L'essai s'arrêtait sur une erreur de lecture avant d'afficher son échec | Y-7 relit le dossier dans les deux listes |
+| Lot 1, n° 6 : agrément posé sur une agence qui n'existe pas | L'essai C-29b passe maintenant par la nouvelle voie ; la faute visait l'ancienne méthode, qui ne fait plus que retirer | C-29b prouve aussi le **retrait** refusé sur une agence inconnue ; l'octroi est couvert par la faute n° 61 du lot 3b |
 | Lot 2, n° 50 : agrément écrit sur un droit du propriétaire lu depuis plus de 60 secondes | L'essai W-29 passe maintenant par la nouvelle voie d'octroi ; la faute visait l'ancienne méthode | W-29b prouve le **retrait** tardif refusé ; une faute nouvelle (lot 3b, n° 79) vise l'octroi tardif, détectée par W-29 |
 
 ## Non couvert par cette revue
