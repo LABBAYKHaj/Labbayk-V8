@@ -19,7 +19,7 @@ Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même 
 | Note affichée | `publicReviews`, `sellerRating`, `offerRating` | Moyenne et nombre à partir de 3 avis visibles (réglage) ; soumis à la visite libre |
 | Clôture d'une réclamation | `closeClaim`, `closedClaims`, `myClosedClaims`, `sellerClosedClaims`, `claimRight` | Conclusion écrite du propriétaire, lisible du pèlerin et de l'agence ; la clôture libère la photo de preuve (1er janvier, 10 h 50) ; une réclamation close ne se rouvre pas, une nouvelle reste possible 30 jours |
 | Versements sous réclamation | `claimLedger` | Le propriétaire ne lit les versements que sous réclamation ouverte du pèlerin, chaque lecture tracée |
-| Réclamation du vendeur | `openSellerCase`, `mySellerCases`, `sellerCases`, `closeSellerCase`, `caseNotices` | Dossier séparé ; le pèlerin voit seulement qu'elle existe et sa date (A18) |
+| Réclamation du vendeur | `openSellerCase`, `mySellerCases`, `sellerCases`, `closeSellerCase`, `caseNotices` | Le Chef seul agit pour l’agence, le prestataire pour lui-même. Dossier séparé, le pèlerin voit seulement qu'elle existe et sa date (A18) |
 | Agrément Hajj | `setHajjApproval`, `sellerHajjApproval` (agrément et version), `hajjApproval` | Décision stratégique du 1er janvier, 16 h 23 (ticket n° 42), étape 2 : pays, autorité, numéro, saison, échéance |
 | Suivi du propriétaire | `careStatus` | Compteurs, sans donnée personnelle |
 
@@ -27,7 +27,7 @@ Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même 
 
 | Donnée | Pèlerin auteur | Agence | Propriétaire | Public |
 |---|---|---|---|---|
-| Avis : note, commentaire, prénom affiché, réponse | oui | oui | s'il est visible et signalé ; s'il est masqué : voir « Modération, deux listes » et la question 4 au propriétaire | s'il est visible |
+| Avis : note, commentaire, prénom affiché, réponse | oui | oui | s'il est visible et signalé ; s'il est masqué : voir « Modération, deux listes » | s'il est visible |
 | Réservation et compte de l'auteur d'un avis | la sienne | **non** | **non** | non |
 | État « masqué » d'un avis | oui | oui | oui | non |
 | Texte d'une réclamation close du pèlerin | oui | **non** | **non**, la lecture cesse à la clôture | non |
@@ -44,9 +44,9 @@ Rédigé par Claude le 1er janvier 2027, session directe ; **version 2 du même 
 | Liste | Appel | Ce qu'elle contient | Contenu de l'avis lisible par le propriétaire |
 |---|---|---|---|
 | 1. Avis signalés | `reviewReports(false, …)` | Les avis **visibles** ayant au moins un signalement | oui (A15 : il juge sur pièce) |
-| 2. Avis masqués | `reviewReports(true, …)` | **Tous** les avis masqués, avec leur version, pour pouvoir les rétablir | signalé : oui. **Jamais signalé : question 4 au propriétaire** ; rien n'est construit avant sa réponse |
+| 2. Avis masqués | `reviewReports(true, …)` | **Tous** les avis masqués, avec leur version, pour pouvoir les rétablir | Oui si signalé. Sinon, métadonnées de modération uniquement (A18) |
 
-Le contrat permet les deux réponses sans changer de signature : si le propriétaire répond non, le service rend la ligne (numéro, version, motif et date du masquage) avec un contenu vidé : commentaire et prénom vides, note à zéro, pas de réponse. Ce cas, avis masqué sans aucun signalement, entre dans les essais du service, dans le sens décidé.
+Pour un avis masqué jamais signalé, le service doit rendre le numéro, la version, le motif et la date du masquage avec un contenu vidé (commentaire et prénom vides, note à zéro, aucune réponse). Les essais du service doivent vérifier ce cas et le rétablissement avec motif et trace.
 
 ## Parcours servis par Commerce
 
@@ -58,7 +58,7 @@ L'écran ne déduit aucun droit : il lit la réponse du service, qui recontrôle
 | Modifier son avis | `myReview` : `review` présent, `post = null`, `until` = fin du délai de modification | `postReview(…, version, …)` | `tooLate`, `stale` |
 | Droit fermé | `myReview` : `post = notSold` ou `tooLate`, `until` rappelle l'échéance passée | — | — |
 | Nouvelle réclamation | `claimRight` : `open = null` ; `until` vide s'il n'y a jamais eu de clôture, sinon fin du délai après la dernière clôture | `openClaim` du lot 2, inchangée | `conflict` si une réclamation est ouverte (`alreadyOpen`), `forbidden` si le délai est dépassé (`tooLate`) |
-| Modération | Liste 1, `reviewReports(false, …)` : avis visibles signalés. Liste 2, `reviewReports(true, …)` : tous les avis masqués, signalés ou non, avec leur version, le motif et la date du masquage (contenu d'un avis masqué jamais signalé : question 4) | `setReviewHidden` | `stale` ; rétablir exige la trace |
+| Modération | Liste 1, `reviewReports(false, …)` : avis visibles signalés. Liste 2, `reviewReports(true, …)` : tous les avis masqués, signalés ou non, avec leur version, le motif et la date du masquage (contenu vidé si jamais signalé) | `setReviewHidden` | `stale` ; rétablir exige la trace |
 
 ## Agrément Hajj : une seule voie pour accorder, une seule pour retirer
 
@@ -77,12 +77,14 @@ L'écran ne déduit aucun droit : il lit la réponse du service, qui recontrôle
 4. **Refus de `openClaim` après le délai : `forbidden`**, cas déjà présent dans `BookingError`. Aucune signature gelée n'est touchée.
 5. **`CaseNotice` réduit à la date.** Conséquence pour l'écran : le pèlerin ne distingue pas un dossier ouvert d'un dossier clos, et deux dossiers ouverts au même instant sont deux lignes identiques.
 
-## Questions au propriétaire (rien n'est construit sur ces points)
+## Décision prise par délégation — 2 janvier 2027 à 00 h 43, heure de Bangui
 
-1. **Anciens agréments.** Une agence déjà marquée « agréée Hajj » sans détail garde-t-elle son agrément à la mise à jour, jusqu'à la saisie du document officiel, ou le perd-elle jusqu'à cette saisie ? (ticket n° 42)
-2. **Demandes Hajj « Réservé » non vendues** quand l'agrément est retiré ou échu : restent-elles en attente, et l'agence peut-elle encore appuyer sur « Vendu » ? (ticket n° 42)
-3. **Qui ouvre une réclamation pour l'agence** : le Chef seul (projet actuel), ou aussi le Commercial ?
-4. **Avis masqué que personne n'avait signalé.** Vous pouvez masquer un avis de vous-même. Ensuite, voulez-vous pouvoir relire son texte dans votre liste des avis masqués, pour décider de le rétablir ? Oui : vous relisez le texte de tout avis masqué. Non : vous ne voyez que le numéro, la date et votre motif, et vous rétablissez sans relire. (soulevée par ChatGPT, demande n° 46)
+Les quatre questions de la version 2 sont tranchées par [accord écrit](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8293886124). Voir [A18 dans l’annexe](ANNEXE-DECISIONS.md#décision-prise-par-délégation--lot-3b) pour les motifs.
+
+1. **Anciens agréments.** Un indicateur seul ne vaut pas agrément actif. Le document complet et valide est requis, sans toucher aux ventes passées.
+2. **Réservation Hajj en attente.** Si l’agrément est retiré ou échu, conserver la réservation et permettre son annulation. Refuser « Vendu » (`hajjNotApproved`) tant que l’agrément est invalide. Aucun effet sur l’Omra.
+3. **Réclamation du vendeur.** Le Chef seul ouvre le dossier pour l’agence. Un prestataire ouvre son propre dossier.
+4. **Avis masqué jamais signalé.** Le propriétaire garde les métadonnées de modération sans le contenu. Voir « Modération, deux listes ».
 
 ## Réponses à la relecture de ChatGPT sur la version 1
 
@@ -92,16 +94,16 @@ L'écran ne déduit aucun droit : il lit la réponse du service, qui recontrôle
 | Moyen : le contrôle des vues acceptait `travelerName` sur `ReviewReport` et `vec SellerCase` pour `caseNotices` | Contrôle refait à partir des résultats développés : égalité exacte et champs interdits. Les deux contre-épreuves sont dans `--fautif`, ainsi qu'un champ dans un type imbriqué, un champ retypé et un champ retiré |
 | Agrément : voie d'octroi, compteur, lecture de la version | Section ci-dessus ; `sellerHajjApproval` rend `HajjApprovalState` |
 | Parcours : droit de publier, nouvelle réclamation, avis masqués | `MyReviewState`, `claimRight`, `reviewReports(hidden, …)` |
-| Transition des anciens agréments, réservations Hajj non vendues, qui ouvre la réclamation de l'agence | Questions au propriétaire ci-dessus |
+| Transition des anciens agréments, réservations Hajj non vendues, qui ouvre la réclamation de l'agence | Décision commune ci-dessus, points 1 à 3 |
 
 ## Réponses à la relecture de ChatGPT sur la version 2
 
 | Point | Suite |
 |---|---|
 | 1 et 2, levés au contrat | Restent dus avec le service : même vue du pèlerin avant et après la clôture d'un dossier vendeur ; aucune lecture de preuve ni de versements sur le seul fondement d'une réclamation vendeur ; filtres d'accès |
-| 3, agrément | Pour les écrans : octroi par `setHajjApproval`, retrait par `setHajjApproved(…, false)`. Trois questions au propriétaire inchangées |
+| 3, agrément | Pour les écrans : octroi par `setHajjApproval`, retrait par `setHajjApproved(…, false)`. Transition réglée par A18 |
 | 4, parcours | `forbidden` pour `openClaim` hors délai : confirmé par les deux. Le droit est recontrôlé à l'écriture ; l'écran relit `claimRight` pour distinguer `tooLate` |
-| 5, incohérence du document | Corrigée : section « Modération, deux listes », ligne « Qui voit quoi », portée du contrôle automatique, question 4 au propriétaire, cas ajouté aux essais du service |
+| 5, incohérence du document | Corrigée : section « Modération, deux listes », ligne « Qui voit quoi », portée du contrôle automatique, point 4 réglé par A18, cas ajouté aux essais du service |
 
 ## Ce qui n'est pas dans ce lot
 
