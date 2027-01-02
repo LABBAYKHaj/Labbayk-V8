@@ -1,9 +1,9 @@
 // L’acteur injecté utilise les arguments positionnels et options [] / [valeur] du contrat 3b.
 const lectures = {
   public: ['publicReviews','offerRating','sellerRating','hajjApproval'],
-  pilgrim: ['myReview','claimRight','myClosedClaims','caseNotices','myReservation'],
+  pilgrim: ['settings','myReview','claimRight','myClosedClaims','caseNotices','myReservation'],
   commercial: ['sellerClosedClaims'],
-  seller: ['sellerReviews','sellerClosedClaims','mySellerCases'],
+  seller: ['settings','sellerReviews','sellerClosedClaims','mySellerCases'],
   admin: ['careStatus','reviewReports','claims','claimReservation','claimLedger',
           'closedClaims','sellerCases','sellerHajjApproval']
 };
@@ -46,12 +46,16 @@ export function transport(actor,role,current) {
     let result;
     try{
       result=await actor[method](...args);
-      if(!result || Object.hasOwn(result,'ok')===Object.hasOwn(result,'err'))throw Error();
+      // settings est une requête Candid (vec Setting), sans enveloppe ok/err.
+      if(method==='settings'){
+        if(!Array.isArray(result))throw Error();
+      }else if(!result || Object.hasOwn(result,'ok')===Object.hasOwn(result,'err'))throw Error();
     }catch{
       throw Object.assign(Error(write?'Réponse incertaine. Relisez le dossier avant toute nouvelle saisie.':
         'Résultat indisponible. Relisez votre espace.'),{reset:true,uncertain:write});
     }
     ensure();
+    if(method==='settings')return result;
     if(Object.hasOwn(result,'ok'))return result.ok;
     const code=Object.keys(result.err??{})[0];
     const field=result.err?.invalid;

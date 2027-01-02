@@ -32,7 +32,7 @@ function booking(id,sold,seller){
   };
 }
 
-export function createDemo({now=Date.now,providerId,moderationLog=[],moderationLimit=Infinity,reportsPerDay=10,openPerSeller=20}={}){
+export function createDemo({now=Date.now,providerId,moderationLog=[],moderationLimit=Infinity,reportsPerDay=10,commentMax=1000,openPerSeller=20}={}){
   const isAgency=providerId===undefined;
   const seller=isAgency?{agency}:{provider:providerId};
   const sameSeller=s=>isAgency?sameVariant(s,'agency',agency):sameVariant(s,'provider',providerId);
@@ -94,6 +94,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
   const expired=()=>approval.validUntil<today();
 
   const common={
+    settings(){return [{key:'review.commentMax',value:BigInt(commentMax),min:100n,max:1000n,default:1000n,version:0n}]},
     publicReviews(filter,offset,limit){
       const match=(!filter.offer.length||filter.offer[0]===offer)&&(!filter.seller.length||sameSeller(filter.seller[0]));
       return page(match?visible().map(r=>({...pick(r,reviewKeys),seller})):[],offset,limit);
@@ -127,7 +128,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       const {displayName,comment,rating}=input;
       if(!Number.isInteger(rating)||rating<1||rating>5)return invalid('rating');
       if(!text(displayName)||[...displayName].length>40)return invalid('displayName');
-      if(typeof comment!=='string'||[...comment].length>1000)return invalid('comment');
+      if(typeof comment!=='string'||[...comment].length>commentMax)return invalid('comment');
       if(ownReview&&ownReview.rating===rating&&ownReview.comment===comment&&ownReview.displayName===displayName)return ok(ownReview.version);
       if(ownReview)ownReview.editedAt=[clock()];
       else{
@@ -170,7 +171,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
       if(!r)return err('forbidden');
       if(r.version!==expected)return err('stale');
       if(r.reply.length)return err('conflict');
-      if(!text(message)||[...message].length>1000)return invalid('text');
+      if(!text(message)||[...message].length>commentMax)return invalid('text');
       r.reply=[{at:clock(),text:message}];
       return changed(++r.version);
     },

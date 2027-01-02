@@ -35,3 +35,7 @@ Le propriétaire masque depuis la liste des signalements avec la version lue. De
 Après une réponse incertaine à l’ouverture d’un dossier, relire la liste. Dans le même profil, la même réservation conserve sa clé pour une reprise manuelle, sans stocker le texte du formulaire. Si le dépôt apparaît, utiliser « Je reconnais le dossier nº … » sur la ligne correspondante. Ce geste libère la clé sans envoi. L’écran ne déduit aucune correspondance du texte ou de la date. Changer de profil ou quitter la page perd cette protection. Ne jamais renvoyer sans vérification.
 
 Le branchement au service 3b et les essais croisés avec le registre restent à faire. La mise à jour du banc n’inclut ni installation ni changement des paquets des lots 1 et 2.
+
+Le formulaire d’avis et celui de réponse relisent `review.commentMax` dans le vecteur `settings()` avant la saisie. Le simulateur fournit ce réglage avec les bornes du contrat de service. Une valeur absente, dupliquée ou incohérente rend la saisie indisponible. Le service reste responsable de la validation à l’écriture.
+
+Le parcours Chromium remplace en mémoire la fabrique d’acteurs du LAB. Il vérifie un plafond réduit puis une réponse perdue après enregistrement, la relecture et la reconnaissance explicite sans second envoi. Il ne valide ni un lecteur d’écran ni un téléphone physique.
