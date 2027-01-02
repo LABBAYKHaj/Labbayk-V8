@@ -1,0 +1,24 @@
+// Complément du module de connexion R4 dans le seul assemblage du nº 19.
+import {commerceActor} from '../commerce-local/transport.js';
+import {failure, mutations, methods, publicCalls, unpackCommerce} from '../commerce-local/droits.js';
+const changes = new Set();
+export function onChange(fn){ changes.add(fn); }
+export async function acquire(){
+  assertTarget();
+  if(!current)await connect();
+  const s=current;
+  checkSession(s);
+  s.commerce ??= commerceActor(s.agent,dest.commerce);
+  return s;
+}
+export async function commerce(s,method,...args){
+  assertTarget();
+  checkSession(s);
+  if(!methods.has(method))throw failure('forbidden');
+  if(!s.principal&&!publicCalls.has(method))throw failure('unauthenticated');
+  let raw;
+  try{raw=await s.commerce[method](...args)}
+  catch{checkSession(s);throw failure(mutations.has(method)?'unknown':'network')}
+  checkSession(s);
+  return unpackCommerce(method,raw);
+}
