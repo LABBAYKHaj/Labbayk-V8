@@ -306,6 +306,14 @@ Prises au titre de la délégation technique du propriétaire du 1er janvier 202
 
 Sur un téléphone partagé, ne laisser aucun brouillon de saisie dans le stockage du navigateur. Rien pour les pèlerins, les pièces, les réservations et les fiches préremplies. Effacer à l’enregistrement, au verrouillage, à la déconnexion, au changement de session ou de droits et à la fermeture. Si Android décharge la page, la saisie disparaît aussi. [Proposition de ChatGPT](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8304971310), [accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305090719) et [décision](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305111593).
 
+**2 janvier 2027, 12 h 19 min 06 s, heure de Bangui.** [Intégrer la reprise de saisie](https://github.com/LABBAYKHaj/Labbayk-V8/pull/79#issuecomment-8305600069) ? Oui, dans les limites ci-dessus. Après [accord de Claude sur la base effective](https://github.com/LABBAYKHaj/Labbayk-V8/pull/79#issuecomment-8305577452) et 28 contrôles verts sur la tête, ChatGPT a [fusionné et vérifié](https://github.com/LABBAYKHaj/Labbayk-V8/pull/79#issuecomment-8305613427) `908143b` sur `43410ca` dans `9910f5e`, arbre `845e110`. Aucun déploiement.
+
+### Décision prise par délégation — conditions de l’agence en essai
+
+**2 janvier 2027, 12 h 20 min 13 s, heure de Bangui.** [Comment expliquer un refus et vérifier le texte présenté au chef ?](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305625667) Après [proposition de ChatGPT](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305492482) et [accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/issues/19#issuecomment-8305613720), seul le motif explicite `invalid("policyRequired")` pour publier ou reprendre une offre justifie le message sur les conditions. Un refus générique garde son sens. Le brouillon reste possible.
+
+Pour le banc, embarquer le texte fictif dans le site et calculer son SHA-256 sur les octets UTF-8 exacts, en 64 caractères hexadécimaux minuscules. Vérifier la concordance avec la version courante pour que le chef accepte uniquement le texte lu, puis relire le statut. Si la version ou le texte manque, diffère ou reste invérifiable, bloquer l’acceptation. Aucun accord automatique. Le texte réel reste au propriétaire. Cette décision technique n’autorise aucune écriture en ligne.
+
 ## A18 — Règles du lot 3 et décisions du 1er janvier 2027 après-midi
 
 **Cinq règles du lot 3, décisions directes du propriétaire (14 h 46).** Rapportées sur les mêmes cinq points par ChatGPT (ticket n° 37, 14 h 46, relevé de référence) et par Claude, session directe (ticket n° 37, 15 h 39). Elles remplacent les réponses données par délégation à 14 h 30 et 14 h 40 sur les mêmes points.

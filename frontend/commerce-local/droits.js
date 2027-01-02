@@ -27,7 +27,14 @@ const messages={
 export const failure=code=>error(code,messages[code]||'Opération refusée.');
 export function unpackCommerce(method,value){
   if(method==='settings' && Array.isArray(value))return value;
-  if(value && Object.hasOwn(value,'err'))throw failure(Object.keys(value.err)[0]);
+  if(value && Object.hasOwn(value,'err')){
+    // Le texte libre du service ne doit jamais être affiché tel quel.
+    const keys=Object.keys(value.err);
+    if((method==='publishOffer'||method==='resumeOffer')&&keys.length===1&&
+       keys[0]==='invalid'&&value.err.invalid==='policyRequired')
+      throw error('policyRequired','Le chef de l’agence doit accepter les conditions en vigueur avant la publication. Si aucune version n’est disponible, le propriétaire doit d’abord en publier une.');
+    throw failure(keys[0]);
+  }
   if(!value || !Object.hasOwn(value,'ok'))throw failure('unavailable');
   return value.ok;
 }
