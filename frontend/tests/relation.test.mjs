@@ -38,6 +38,7 @@ function screen(role, actor) {
   };
   return {
     writes,
+    get params() { return ui.params; },
     show(view, params = {}) {
       actions.clear();
       ui.go(params);
@@ -80,7 +81,7 @@ test('Réponse publique unique de l’agence, sans identifiant de réservation',
   const visitor = screen('public',demo('public'));
   const initial = await seller.show(agence);
   const replies = html => html.match(/Publier la réponse/g)?.length ?? 0;
-  await seller.click('Publier la réponse',{reply:'  <Merci> '});
+  await seller.click('Publier la réponse · avis 1 sur 4',{reply:'  <Merci> '});
   assert.deepEqual(seller.writes[0],['replyReview',1n,1n,'<Merci>']);
   assert.equal(replies(await seller.show(agence)),replies(initial)-1);
   const html = await visitor.show(publics);
@@ -308,9 +309,9 @@ test('Le plafond du service borne le commentaire et la réponse en signes Unicod
   assert.equal(p.writes.length,0);
   await p.click('Publier mon avis',{...input,comment:max});
   assert.match(await s.show(agence),/120 caractères maximum/);
-  await assert.rejects(s.click('Publier la réponse',{reply:max+'x'}),/120 signes/);
+  await assert.rejects(s.click('Publier la réponse · avis 1 sur 5',{reply:max+'x'}),/120 signes/);
   assert.equal(s.writes.length,0);
-  await s.click('Publier la réponse',{reply:max});
+  await s.click('Publier la réponse · avis 1 sur 5',{reply:max});
   assert.equal(s.writes[0].at(-1),max);
 });
 
@@ -353,4 +354,35 @@ test('Parcours commun du lot 3b sur acteurs simulés, réponse perdue après dé
     };
   }
   await parcours(actors, {agency:1n, offer:1n, seller:{agency:1n}, reservation:1n, today:20270102});
+});
+
+test('Réponses d’agence, les commandes distinguent les avis même après une réponse', async () => {
+  const demo = createDemo();
+  const seller = screen('seller',demo('seller'));
+  const rows = await seller.show(agence);
+  for (let n=1;n<=4;n++) {
+    assert.ok(rows.includes('Publier la réponse · avis '+n+' sur 4'));
+    assert.ok(rows.includes('Réponse publique de l’agence · avis '+n+' sur 4'));
+  }
+  await seller.click('Publier la réponse · avis 2 sur 4',{reply:'Deuxième'});
+  assert.deepEqual(seller.writes,[['replyReview',2n,1n,'Deuxième']]);
+  const updated = await seller.show(agence);
+  assert.doesNotMatch(updated,/Publier la réponse · avis 2 sur 4/);
+  assert.match(updated,/Publier la réponse · avis 3 sur 4/);
+  await seller.click('Publier la réponse · avis 3 sur 4',{reply:'Troisième'});
+  assert.deepEqual(seller.writes.at(-1),['replyReview',3n,1n,'Troisième']);
+});
+
+test('Les numéros d’avis suivent la pagination, sans dépendre du prénom ni de l’identifiant', async () => {
+  const actor = createDemo()('seller');
+  const {ok:{items:[row]}} = await actor.sellerReviews({agency:1n},0n,8n);
+  actor.sellerReviews = async (s,offset) => ({ok:{anchor:12n,total:10n,
+    items:Array.from({length:offset===0n?8:2},(_,i)=>({...row,id:300n+offset+BigInt(i)}))}});
+  const seller = screen('seller',actor);
+  await seller.show(agence);
+  await seller.click('Suivant');
+  const next = await seller.show(agence,seller.params);
+  assert.match(next,/Publier la réponse · avis 9 sur 10/);
+  assert.match(next,/Publier la réponse · avis 10 sur 10/);
+  assert.doesNotMatch(next,/308|309/);
 });
