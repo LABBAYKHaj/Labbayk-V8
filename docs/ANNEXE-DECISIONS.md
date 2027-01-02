@@ -394,6 +394,15 @@ Heures de fusion à Bangui. Les quatre demandes avaient chacune 22 contrôles r�
 - **04 h 59 · [nº 61](https://github.com/LABBAYKHaj/Labbayk-V8/pull/61#issuecomment-8298248789)** — Intégrer les corrections de la reprise d’un dossier ? Oui. La reconnaissance explicite en simulation libère la clé sans envoi. Claude a vérifié 147 essais sur l’arbre combiné `f1e6a8e` de la nouvelle base et détecté douze fautes en copie. Fusion `3925e39`. Le parcours après réponse incertaine reste à éprouver au raccordement.
 - **05 h 42 · [nº 58](https://github.com/LABBAYKHaj/Labbayk-V8/pull/58#issuecomment-8299055975)** — Intégrer le service 3b ? Oui. ChatGPT a levé les réserves de visibilité et de pagination après lecture du code et des résultats V-25c, H-9b et K-5b. Claude a consigné le rejeu local des 85 fautes sur `804d8aa`. Le service, les essais, les contrats et `package.json` sont identiques à ceux de la tête `cc2ca4c`. Ces 85 fautes ne sont pas exécutées par le workflow de cette tête. Fusion `984ef05`, arbre `d4daa17`.
 
+### Décision prise par délégation — suite des intégrations du 2 janvier 2027
+
+Heures de décision à Bangui. Les parents et arbres ci-dessous sont ceux des commits effectivement intégrés à `develop`. Aucun accord d’installation.
+
+- **06 h 01 · [nº 62](https://github.com/LABBAYKHaj/Labbayk-V8/pull/62#issuecomment-8299373358)** — Corriger le site d’essai des lots 1 et 2 ? Oui. Deux messages locaux retirés et ouvertures simultanées protégées. Accord de Claude et 22 contrôles réussis. Fusion à 06 h 02, `984ef05` + `8386fbf` → `02073e1`, arbre `e328a02`.
+- **06 h 13 · [nº 63](https://github.com/LABBAYKHaj/Labbayk-V8/pull/63#issuecomment-8299579920)** — Inscrire les fusions nº 58 à 61 ? Oui. Seule l’annexe change. Les 20 contrôles ont réussi. Malgré la référence de fusion en retard, l’arbre recalculé par chacun correspond au résultat réel. `02073e1` + `5d27c1b` → `48923bf`, arbre `87fced8`.
+- **06 h 15 · [nº 64](https://github.com/LABBAYKHaj/Labbayk-V8/pull/64#issuecomment-8299592133)** — Intégrer les corrections de la simulation 3b ? Oui. Plafond lu dans les réglages, conclusions seules pour les lecteurs de l’agence et reprise sans second envoi. Claude a détecté douze fautes en copie. 22 contrôles réussis. `48923bf` + `c3d208f` → `47a4b1b`, arbre `99476c4`. Les droits effectifs restent à éprouver avec le registre.
+- **06 h 23 · [nº 65](https://github.com/LABBAYKHaj/Labbayk-V8/pull/65#issuecomment-8299733355)** — Renforcer les essais de session ? Oui. Les quatre fautes signalées sur la nº 62 sont désormais détectées. 22 contrôles réussis, inventaire du site inchangé. `47a4b1b` + `c75b04d` → `74c4aa4`, arbre `64c6296`.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
