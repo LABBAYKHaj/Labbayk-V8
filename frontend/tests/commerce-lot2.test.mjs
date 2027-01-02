@@ -1,17 +1,43 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {join, relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {methods} from '../commerce-local/droits.js';
 
 const require = createRequire(import.meta.url);
-const root = new URL('../commerce-local/', import.meta.url);
+const root = fileURLToPath(new URL('../commerce-local/', import.meta.url));
+
+// Contrôle statique des chemins directs et des deux formes de chargement du banc.
+// Les empreintes restent indispensables pour les chemins construits dynamiquement.
+function checkSource(source, file) {
+  assert.doesNotMatch(source, /\bCommerce[\\/]+build\b|\bCommerce['"\x60]\s*,\s*['"\x60]build\b|\bload\s*\(\s*['"\x60]Commerce['"\x60]/, file);
+}
+
+test('Nº 19 · aucun nouveau fichier du portail ne doit viser le build courant', () => {
+  for (const entry of fs.readdirSync(root, {recursive:true, withFileTypes:true})) {
+    if (!entry.isFile() || !/\.(?:[cm]?[jt]sx?|html?|css|json|py|sh)$/i.test(entry.name)) continue;
+    const path = join(entry.parentPath, entry.name);
+    checkSource(fs.readFileSync(path, 'utf8'), relative(root, path));
+  }
+});
+
+test('Nº 19 · reconnaître les références directes et les chargeurs du banc', () => {
+  for (const source of [
+    "import c from '../../backend/Commerce/build/Commerce.idl.cjs'",
+    String.raw`backend\Commerce\build\Commerce.wasm`,
+    "join('backend', 'Commerce', 'build', 'Commerce.did')",
+    "load( 'Commerce', 'Commerce', contract, hash)"
+  ]) assert.throws(() => checkSource(source, 'copie'), assert.AssertionError);
+  checkSource("load('essai-1c/Entreprise', 'Entreprise', contract, hash)", 'registre');
+  checkSource("require('../reference/Commerce-lot2.idl.cjs')", 'lot 2');
+});
 
 test('Nº 19 · le portail et le banc restent indépendants du build Commerce courant', () => {
   for (const file of ['compiler.mjs', 'transport.js', 'tests/transport.js', 'tests/banc.cjs',
     'tests/connexion.test.mjs', 'tests/reservations-local.test.mjs']) {
-    const source = fs.readFileSync(new URL(file, root), 'utf8');
-    assert.doesNotMatch(source, /Commerce\/build|load\(['"]Commerce['"]/, file);
+    const source = fs.readFileSync(join(root, file), 'utf8');
     if (file === 'compiler.mjs' || file === 'tests/banc.cjs') assert.match(source, /lot2\.cjs/, file);
     if (file !== 'compiler.mjs') assert.match(source, /reference\/Commerce-lot2\.idl\.cjs/, file);
   }

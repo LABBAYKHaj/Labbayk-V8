@@ -368,6 +368,7 @@ Le 2 janvier 2027, heures de fusion à Bangui. Les décisions suivantes portent 
 - **01 h 10 · [nº 51](https://github.com/LABBAYKHaj/Labbayk-V8/pull/51#issuecomment-8294354899)** — Distinguer lits publiés et attribués à l’écran ? Oui, pour rester fidèle à T5. Fusion `5d5b076`. Le commit mentionne la relecture de Claude. Son commentaire d’accord est horodaté 27 secondes après la fusion.
 - **01 h 45 · [nº 52](https://github.com/LABBAYKHaj/Labbayk-V8/pull/52#issuecomment-8294989133)** — Intégrer les quatre décisions du lot 3b après correction du texte sur la délégation ? Oui. Écart documentaire, accord sur la paire et 21 contrôles réussis. Fusion `3e18d46`.
 - **01 h 59 · [nº 53](https://github.com/LABBAYKHaj/Labbayk-V8/pull/53#issuecomment-8295240266)** — Ajouter l’aide sur l’heure et compléter l’historique ? Oui. Les 22 contrôles de la tête sont passés. L’arbre intégré sur la base actualisée est celui de la relecture de Claude. Fusion `386c51e`. Rendu simulé uniquement.
+- **02 h 13 · [nº 54](https://github.com/LABBAYKHaj/Labbayk-V8/pull/54#issuecomment-8295492193)** — Raccorder le portail LAB et son banc au module gelé du lot 2 ? Oui. Le build courant à 69 méthodes bloquait la répétition à 46 méthodes. Les 22 contrôles ont réussi et Claude a vérifié les deux variantes et 48 échanges locaux. Fusion `560f939`. Le nº 19 reste soumis aux contrôles préalables à toute opération en ligne.
 
 ## Points encore ouverts, mineurs
 
