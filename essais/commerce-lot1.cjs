@@ -94,9 +94,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const sheet=ok(await C(chiefA.key).sellerSheet(sA));test('C-27','La fiche privee du vendeur les contient',sheet.paymentInfo,'Mobile money fictif 70 00 00 01');
   test('C-27b','La fiche privee porte le nom et l etat lus au registre, jamais une valeur par defaut',[sheet.profile.name,sheet.profile.active].join(','),'Agence Alpha,true');
   // ----- Plateforme : l'administrateur est celui du registre -----
-  test('C-28','Un chef d agence ne peut pas agreer le Hajj',code(await C(chiefA.key).setHajjApproved(A,0n,true)),'forbidden');
-  test('C-29','Le proprietaire agree une agence pour le Hajj',J(await C(admin).setHajjApproved(A,0n,true)),J({ok:1n}));
-  test('C-29b','Agrement Hajj sur un numero d agence qui n existe pas : refuse pour le proprietaire (introuvable), et sans indice pour un autre',[code(await C(admin).setHajjApproved(9999n,0n,true)),code(await C(chiefA.key).setHajjApproved(9999n,0n,true))].join(','),'notFound,forbidden');
+  test('C-28','Un chef d agence ne peut pas agreer le Hajj',code(await C(chiefA.key).setHajjApproval(A,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231})),'forbidden');
+  test('C-29','Le proprietaire agree une agence pour le Hajj',J(await C(admin).setHajjApproval(A,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231})),J({ok:1n}));
+  test('C-29b','Agrement Hajj sur un numero d agence qui n existe pas : refuse pour le proprietaire (introuvable), et sans indice pour un autre',[code(await C(admin).setHajjApproval(9999n,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231})),code(await C(chiefA.key).setHajjApproval(9999n,0n,{country:'CF',authority:'Autorite fictive du Hajj',number:'AGR-FICTIF-001',season:1448,validUntil:20281231}))].join(','),'notFound,forbidden');
   test('C-30','Version attendue depassee sur l agrement',code(await C(admin).setHajjApproved(A,0n,false)),'stale');
   test('C-31','L agrement est visible dans la fiche ; pas chez Beta',[ok(await C(chiefA.key).sellerSheet(sA)).profile.hajjApproved,ok(await C(chiefB.key).sellerSheet(sB)).profile.hajjApproved].join(','),'true,false');
   test('C-32','Reglage : le proprietaire passe les photos a 3 par hotel',J(await C(admin).setSetting('photos.max',0n,3n)),J({ok:1n}));
