@@ -2,12 +2,14 @@
 const lectures = {
   public: ['publicReviews','offerRating','sellerRating','hajjApproval'],
   pilgrim: ['myReview','claimRight','myClosedClaims','caseNotices','myReservation'],
+  commercial: ['sellerClosedClaims'],
   seller: ['sellerReviews','sellerClosedClaims','mySellerCases'],
   admin: ['careStatus','reviewReports','claims','claimReservation','claimLedger',
           'closedClaims','sellerCases','sellerHajjApproval']
 };
 const ecritures = {
   public: [],
+  commercial: [],
   pilgrim: ['postReview','reportReview','openClaim'],
   seller: ['replyReview','reportReview','openSellerCase'],
   admin: ['reportReview','setReviewHidden','closeClaim','closeSellerCase',
@@ -24,6 +26,16 @@ const erreurs = {
   suspended:'Cet accès est suspendu.', tooLate:'Le délai est écoulé.',
   unauthenticated:'Ouvrez votre espace.', unavailable:'Le service est indisponible.'
 };
+const champs = {
+  displayName:'le prénom', comment:'le commentaire', rating:'la note', text:'le texte',
+  reason:'le motif', conclusion:'la conclusion', country:'le pays', authority:'l’autorité',
+  number:'le numéro', season:'la saison hégirienne', validUntil:'l’échéance'
+};
+export function borne(value,max,label) {
+  if ([...value].length > max)
+    throw Error('Vérifiez ' + label + ' (' + (max === 1000 ? '1 000' : max) + ' signes maximum).');
+  return value;
+}
 export function transport(actor,role,current) {
   const ensure=()=>{if(!current())throw Error('Session terminée.')};
   return async (write,method,...args)=>{
@@ -37,12 +49,14 @@ export function transport(actor,role,current) {
       if(!result || Object.hasOwn(result,'ok')===Object.hasOwn(result,'err'))throw Error();
     }catch{
       throw Object.assign(Error(write?'Réponse incertaine. Relisez le dossier avant toute nouvelle saisie.':
-        'Résultat indisponible. Relisez votre espace.'),{reset:true});
+        'Résultat indisponible. Relisez votre espace.'),{reset:true,uncertain:write});
     }
     ensure();
     if(Object.hasOwn(result,'ok'))return result.ok;
     const code=Object.keys(result.err??{})[0];
-    const message=Object.hasOwn(erreurs,code)?erreurs[code]:'Action indisponible.';
+    const field=result.err?.invalid;
+    const message=code==='invalid' && typeof field==='string' && Object.hasOwn(champs,field)
+      ? 'Vérifiez '+champs[field]+'.' : Object.hasOwn(erreurs,code)?erreurs[code]:'Action indisponible.';
     throw Object.assign(Error(message),{code,reset:['unauthenticated','suspended','registry','stale','noClaim','forbidden','closed'].includes(code)});
   };
 }

@@ -1,3 +1,4 @@
+import {borne} from './contrat.js';
 // Lot 3b. Le service décide des droits et vérifie la version à l’écriture.
 const card = body => '<article class="card stack">' + body + '</article>';
 const hint = text => '<p class="muted">' + text + '</p>';
@@ -8,7 +9,7 @@ const description = (label, name) =>
 function requiredText(data, name) {
   const value = data.get(name)?.trim();
   if (!value) throw Error('Saisissez un texte avant de continuer.');
-  return value;
+  return borne(value, 1000, name === 'conclusion' ? 'la conclusion' : 'le texte');
 }
 
 function check(ok) {
@@ -103,11 +104,25 @@ async function seller(ui) {
     conclusions ? 'conclusions' : 'mine');
   if (conclusions) return nav + history(ui, await ui.page('sellerClosedClaims', ui.seller));
   const page = await ui.page('mySellerCases', ui.seller);
-  const key = crypto.randomUUID();
+  const key = ui.caseKeys.get(ui.reservation) ?? crypto.randomUUID();
+  function submit(data) {
+    const message = requiredText(data, 'text');
+    // Aucune relance automatique. Après perte de réponse, une nouvelle saisie
+    // présente la même clé au service, qui compare le contenu sans le dupliquer.
+    ui.caseKeys.delete(ui.reservation);
+    return ui.write('openSellerCase', ui.reservation, key, message).catch(error => {
+      if (error.uncertain) ui.caseKeys.set(ui.reservation, key);
+      if (error.code === 'conflict') {
+        ui.caseKeys.delete(ui.reservation);
+        error.reset = true;
+      }
+      throw error;
+    });
+  }
   return nav + card('<h3>Nouvelle réclamation de l’agence</h3>' +
     hint('Réservation n° ' + ui.esc(ui.reservation) + ' · Le pèlerin verra seulement la date du dépôt.') +
     ui.form('Ouvrir un dossier', description('Motif de l’agence', 'text'),
-      data => ui.write('openSellerCase', ui.reservation, key, requiredText(data, 'text')))) +
+      submit)) +
     list(page, row => sellerCase(ui, row), 'Aucun dossier déposé par l’agence.');
 }
 
@@ -174,6 +189,8 @@ async function admin(ui) {
 export async function reclamations(ui) {
   switch (ui.role) {
     case 'pilgrim': return pilgrim(ui);
+    case 'commercial':
+      return '<h3>Réclamations des pèlerins</h3>' + history(ui, await ui.page('sellerClosedClaims', ui.seller));
     case 'seller': return seller(ui);
     case 'admin': return admin(ui);
     default: throw Error('Cet espace nécessite une connexion.');

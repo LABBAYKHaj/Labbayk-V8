@@ -19,7 +19,8 @@ const sections = {
 const profiles = {
   pilgrim: ['Mon séjour', 'Séjour à La Mecque · Agence Démo', ['personal', 'claims', 'public', 'hajj']],
   seller: ['Mon agence', 'Chef d’agence · Agence Démo', ['seller', 'claims', 'public', 'hajj']],
-  admin: ['Suivi des dossiers', 'Espace du propriétaire', ['overview', 'moderation', 'claims', 'hajj']],
+  commercial: ['Mon agence', 'Commercial · Agence Démo', ['claims', 'hajj']],
+  admin: ['Suivi des dossiers', 'Espace du propriétaire', ['overview', 'moderation', 'public', 'claims', 'hajj']],
   public: ['Agence Démo', 'Séjour à La Mecque · Visite libre', ['public', 'hajj']]
 };
 const role = document.querySelector('#role'), nav = document.querySelector('nav');
@@ -27,6 +28,8 @@ const title = document.querySelector('h1'), context = document.querySelector('#c
 const root = document.querySelector('#result'), message = document.querySelector('#message');
 let revision = 0, busy = false;
 const callbacks = new Map();
+// Seules les clés d'opérations incertaines survivent à la relecture du même profil.
+let caseKeys = new Map();
 
 function notify(text = '', error = false) {
   message.hidden = !text;
@@ -87,7 +90,7 @@ async function show(view, params = {}, success = '') {
   view ??= tabs[0];
   if (!tabs.includes(view)) return fail(Error('Vue indisponible.'), true);
   const [label, render] = sections[view];
-  const invoke = transport(actorFor(who), who, current);
+  const invoke = transport(actorFor(who, who === 'commercial' ? {commercial:1n} : undefined), who, current);
 
   // Les données et les actions du détail ne sont jamais dans l’URL ou l’historique.
   function bind(fn) {
@@ -97,7 +100,7 @@ async function show(view, params = {}, success = '') {
     return id;
   }
   const ui = {
-    role:who, reservation:1n, agency:1n, seller:{agency:1n}, offer:1n, params,
+    caseKeys, role:who, reservation:1n, agency:1n, seller:{agency:1n}, offer:1n, params,
     esc, money, date,
     call:(...args) => invoke(false, ...args),
     page:(...args) => page(ui, ...args),
@@ -148,9 +151,9 @@ root.addEventListener('submit', event => {
   event.preventDefault();
   execute(event.target.dataset.form, new FormData(event.target));
 });
-role.addEventListener('change', () => show());
+role.addEventListener('change', () => { caseKeys = new Map(); show(); });
 document.addEventListener('visibilitychange', () => document.hidden ? clear() : show());
-window.addEventListener('pagehide', clear);
+window.addEventListener('pagehide', () => { caseKeys = new Map(); clear(); });
 window.addEventListener('pageshow', event => {
   if (event.persisted && !nav.childElementCount) show();
 });

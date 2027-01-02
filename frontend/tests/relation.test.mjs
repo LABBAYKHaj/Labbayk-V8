@@ -25,7 +25,7 @@ function screen(role, actor) {
   const invoke = transport(actor, role, () => true);
   const actions = new Map(), writes = [];
   const ui = {
-    role, agency:1n, reservation:1n, seller:{agency:1n}, offer:1n, esc, date,
+    today:20270102, role, agency:1n, reservation:1n, seller:{agency:1n}, offer:1n, esc, date,
     action(label, fn) {
       if (!actions.has(label)) actions.set(label, fn);
       return '<button>' + esc(label) + '</button>';
@@ -100,7 +100,7 @@ test('Un signalement, deux listes de modération, notes retirées sous le seuil 
   assert.match(visible,/&lt;motif&gt;/);
   assert.doesNotMatch(visible,/Rétablir cet avis/);
   await admin.click('Confirmer le masquage',{reason:'À vérifier'});
-  assert.deepEqual(admin.writes[0],['setReviewHidden',1n,2n,true,'À vérifier']);
+  assert.deepEqual(admin.writes[0],['setReviewHidden',1n,1n,true,'À vérifier']);
   const reduced = await visitor.show(publics);
   assert.equal(reduced.match(/Note non publiée/g).length,2);
   assert.doesNotMatch(reduced,/Amina|À vérifier/);
@@ -108,7 +108,7 @@ test('Un signalement, deux listes de modération, notes retirées sous le seuil 
   assert.match(hidden,/À vérifier/);
   assert.doesNotMatch(hidden,/Masquer cet avis/);
   await admin.click('Confirmer le rétablissement',{reason:'Vérifié'});
-  assert.deepEqual(admin.writes[1],['setReviewHidden',1n,3n,false,'Vérifié']);
+  assert.deepEqual(admin.writes[1],['setReviewHidden',1n,2n,false,'Vérifié']);
   assert.match(await visitor.show(publics),/3 avis/);
 });
 
@@ -147,7 +147,7 @@ test('Les vues refusent les lignes étrangères et les champs réservés', async
   await assert.rejects(screen('pilgrim',actor).show(personnel), /dossier/);
 });
 
-const doc = {country:' cf ', authority:'Autorité <locale>', number:'LAB-2', season:'2028', validUntil:'2028-02-29'};
+const doc = {country:' cf ', authority:'Autorité <locale>', number:'LAB-2', season:'1449', validUntil:'2028-02-29'};
 test('Agrément, affichage public, retrait, nouvelle attribution et version conservée', async () => {
   const demo = createDemo({now:() => Date.UTC(2027,0,2)});
   const a = screen('admin',demo('admin')), visitor = screen('public',demo('public'));
@@ -157,7 +157,7 @@ test('Agrément, affichage public, retrait, nouvelle attribution et version cons
   assert.match(await visitor.show(agrement),/Aucun agrément/);
   assert.doesNotMatch(await a.show(agrement),/Confirmer le retrait/);
   await a.click('Enregistrer l’agrément',doc);
-  assert.deepEqual(a.writes[1],['setHajjApproval',1n,2n,{...doc,country:'CF',season:2028,validUntil:20280229}]);
+  assert.deepEqual(a.writes[1],['setHajjApproval',1n,2n,{...doc,country:'CF',season:1449,validUntil:20280229}]);
   const visible = await visitor.show(agrement);
   assert.match(visible,/Autorité &lt;locale&gt;/);
   assert.match(visible,/29\/02\/2028/);
@@ -214,4 +214,86 @@ test('Pagination, une modification entre deux lectures invalide la page suivante
     ui.call = async () => ({items:[1,2],total:10n,anchor:3n,...delta});
     await assert.rejects(page(ui,'reviews'), {reset:true});
   }
+});
+
+test('Note seule, prénom en signes Unicode et motif borné avant tout envoi', async () => {
+  const demo = createDemo(), p = screen('pilgrim',demo('pilgrim'));
+  assert.match(await p.show(personnel),/facultatif/);
+  const note = {rating:'5', displayName:'🌙'.repeat(40), comment:'  '};
+  await assert.rejects(p.click('Publier mon avis',{...note,displayName:note.displayName+'a'}), /prénom/i);
+  await p.click('Publier mon avis',note);
+  assert.equal(p.writes.length,1);
+  assert.equal(p.writes[0][3].comment,'');
+  await p.show(publics);
+  await assert.rejects(p.click('Envoyer le signalement',{reason:'a'.repeat(301)}),/300/);
+  assert.equal(p.writes.length,1);
+});
+
+test('Deux signalements du même avis ne changent ni le nombre d’avis signalés ni la version', async () => {
+  const demo = createDemo(), a = demo('admin');
+  await demo('pilgrim').reportReview(2n,'Signalement distinct');
+  assert.equal((await a.careStatus()).ok.reviewReports,1n);
+  assert.equal((await a.reviewReports(false,0n,10n)).ok.items[0].version,1n);
+  assert.equal((await a.setReviewHidden(2n,1n,true,'Contrôle')).ok,2n);
+  assert.equal((await a.careStatus()).ok.reviewReports,0n);
+});
+
+test('Retrait de sûreté explicite, sans repli depuis une version périmée ni rétablissement à zéro', async () => {
+  const demo = createDemo(), a = demo('admin'), admin = screen('admin',a);
+  assert.match(await admin.show(publics), /dernière version/);
+  await demo('seller').replyReview(1n,1n,'Réponse après lecture');
+  assert.ok((await a.setReviewHidden(1n,1n,true,'Vérifier')).err.stale === null);
+  await admin.click('Confirmer le retrait de sûreté',{reason:'Vérifier'});
+  assert.deepEqual(admin.writes,[['setReviewHidden',1n,0n,true,'Vérifier']]);
+  assert.deepEqual((await a.setReviewHidden(1n,0n,true,'Bis')).err,{conflict:null});
+  assert.deepEqual((await a.setReviewHidden(1n,0n,false,'Bis')).err,{stale:null});
+  const hidden = await admin.show(moderation,{hidden:true});
+  assert.doesNotMatch(hidden,/Amina|Réponse après lecture/);
+  await admin.click('Confirmer le rétablissement',{reason:'Vérifié'});
+  assert.equal(admin.writes[1][2],3n);
+});
+
+test('Saison hégirienne, bornes incluses et dernier jour UTC valable', async () => {
+  const base = {...doc,validUntil:'2027-01-02'};
+  for (const season of ['1400','1600'])
+    assert.equal(saisie(fields({...base,season}),20270102).validUntil,20270102);
+  for (const bad of [{season:'2027'},{season:'1399'},{season:'1601'},{authority:'a'.repeat(121)},
+      {number:'n'.repeat(61)},{validUntil:'2027-01-01'},{validUntil:'2101-01-01'}])
+    assert.throws(()=>saisie(fields({...base,...bad}),20270102), /Vérifiez/);
+  const demo = createDemo({now:()=>Date.UTC(2027,0,2)});
+  assert.match(await screen('public',demo('public')).show(agrement), /1448 H .*hégirienne/);
+  const a = demo('admin');
+  const data = {...base,country:'CF',season:1448,validUntil:20270101};
+  assert.deepEqual((await a.setHajjApproval(1n,1n,data)).err,{invalid:'validUntil'});
+});
+
+test('Un refus de champ indique le libellé connu sans renvoyer un texte arbitraire', async () => {
+  for (const [invalid,re] of [['validUntil',/échéance/],['<secret>',/^Vérifiez les informations saisies\.$/]]) {
+    const invoke = transport({setHajjApproval:async()=>({err:{invalid}})},'admin',()=>true);
+    await assert.rejects(invoke(true,'setHajjApproval',1n,1n,{}),e=>re.test(e.message));
+  }
+});
+
+test('Dossiers vendeur, limite de vingt, reprise sans doublon et place rendue après clôture', async () => {
+  const demo=createDemo(), chef=demo('seller'), admin=demo('admin');
+  // Le jeu contient déjà un dossier ouvert.
+  for(let i=1;i<=19;i++) assert.equal((await chef.openSellerCase(1n,'clé'+i,'Test')).ok,BigInt(i+2));
+  assert.equal((await chef.openSellerCase(1n,'clé1','Test')).ok,3n);
+  assert.deepEqual((await chef.openSellerCase(1n,'suite','Test')).err,{limit:null});
+  assert.equal((await admin.closeSellerCase(3n,1n,'Fini')).ok,2n);
+  assert.equal((await chef.openSellerCase(1n,'suite','Test')).ok,22n);
+});
+
+test('Signalements par profil et jour UTC avec une limite réduite, et note répétée sans effet', async () => {
+  let now=Date.UTC(2027,0,2,23,59);
+  const demo=createDemo({now:()=>now,reportsPerDay:1}), p=demo('pilgrim');
+  assert.equal((await p.reportReview(1n,'A')).ok,null);
+  assert.deepEqual((await p.reportReview(2n,'B')).err,{limit:null});
+  assert.equal((await demo('seller').reportReview(2n,'B')).ok,null);
+  now+=60000;
+  assert.equal((await p.reportReview(2n,'B')).ok,null);
+  const note={rating:4,displayName:'Test',comment:''};
+  assert.equal((await p.postReview(1n,0n,note)).ok,1n);
+  assert.equal((await p.postReview(1n,1n,note)).ok,1n);
+  assert.deepEqual((await p.myReview(1n)).ok.review[0].editedAt,[]);
 });

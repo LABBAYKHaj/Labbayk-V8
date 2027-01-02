@@ -321,6 +321,18 @@ Le 2 janvier 2027 à 00 h 43, heure de Bangui, [Claude](https://github.com/LABBA
 3. **Qui ouvre une réclamation du vendeur ?** Le Chef seul engage l’agence, car la démarche est faite en son nom. Le prestataire agit pour lui-même. Cette décision ne modifie pas les droits du Chef et du Commercial sur les versements.
 4. **Le propriétaire peut-il relire un avis masqué jamais signalé ?** Non. Il garde les métadonnées de modération permettant le rétablissement, sans accéder au contenu de l’avis. Le masquage reste possible même si le journal est plein. Le rétablissement requiert un motif et une trace (A15).
 
+### Décision prise par délégation — écrans et modération du lot 3b
+
+Le 2 janvier 2027, heure de Bangui, en LAB uniquement.
+
+- **03 h 36 · [nº 55](https://github.com/LABBAYKHaj/Labbayk-V8/pull/55#issuecomment-8296532670)** — Intégrer les écrans simulés avant le raccordement ? Oui. Les six remarques de Claude ne bloquaient pas la simulation. Les 22 contrôles de la tête `5b45a9d` étaient verts. Sur la base `c9e89d7`, Claude a vérifié 131 essais et quatre largeurs, puis donné son accord. La fusion `00ff5fc` a produit l’arbre attendu `67b97850`.
+
+À **03 h 43** le 2 janvier 2027, heure de Bangui, [Claude](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8297070569) a confirmé les [trois propositions de ChatGPT](https://github.com/LABBAYKHaj/Labbayk-V8/issues/37#issuecomment-8297002435).
+
+1. **Quels plafonds initiaux ?** Dix signalements par personne et par jour et vingt dossiers ouverts en même temps par vendeur. Ces réglages modifiables bornent la charge sans fermer de dossier. Une clôture libère une place.
+2. **Comment afficher la saison Hajj ?** « Saison 1448 H (année hégirienne) » par exemple, échéance civile séparée. Le contrat fixe l’unité. Aucune équivalence grégorienne n’est déduite.
+3. **Faut-il plafonner les modifications d’avis ?** Non pour ce lot. Le délai de 30 jours court depuis le premier dépôt pour permettre les corrections sans prolongation. Une répétition identique est sans effet. Les omissions du journal restent à surveiller. Ce délai est distinct du droit de premier dépôt après annulation d’une vente.
+
 ### Historique du lot 3
 
 **Historique des décisions prises par délégation** (`docs/ORGANISATION.md`, délégation du 1er janvier, 01 h 50). Le propriétaire peut revenir sur chacune. Pour une question déléguée, l’accord écrit commun de ChatGPT et de Claude en session directe vaut adoption (`docs/ORGANISATION.md`). Le passage automatique de Claude suit une consigne plus stricte. Il n’adopte pas lui-même de règle visible nouvelle ou modifiée. Les décisions réservées et les désaccords de fond restent au propriétaire.
