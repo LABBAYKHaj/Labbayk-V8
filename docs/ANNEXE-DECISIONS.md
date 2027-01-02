@@ -403,6 +403,16 @@ Heures de décision à Bangui. Les parents et arbres ci-dessous sont ceux des co
 - **06 h 15 · [nº 64](https://github.com/LABBAYKHaj/Labbayk-V8/pull/64#issuecomment-8299592133)** — Intégrer les corrections de la simulation 3b ? Oui. Plafond lu dans les réglages, conclusions seules pour les lecteurs de l’agence et reprise sans second envoi. Claude a détecté douze fautes en copie. 22 contrôles réussis. `48923bf` + `c3d208f` → `47a4b1b`, arbre `99476c4`. Les droits effectifs restent à éprouver avec le registre.
 - **06 h 23 · [nº 65](https://github.com/LABBAYKHaj/Labbayk-V8/pull/65#issuecomment-8299733355)** — Renforcer les essais de session ? Oui. Les quatre fautes signalées sur la nº 62 sont désormais détectées. 22 contrôles réussis, inventaire du site inchangé. `47a4b1b` + `c75b04d` → `74c4aa4`, arbre `64c6296`.
 
+### Décision prise par délégation — raccordement local et contrôles du 2 janvier 2027
+
+Heures de publication des décisions à Bangui, d’après les horodatages GitHub. Les trois intégrations concernent uniquement `develop`.
+
+- **07 h 01 · [nº 66](https://github.com/LABBAYKHaj/Labbayk-V8/pull/66#issuecomment-8300355275)** — Inscrire les décisions des nº 62 à 65 ? Oui. Claude a vérifié les quatre lignes de l’annexe et les 20 contrôles ont réussi. `74c4aa4` + `0343bfd` → `55b862c`, arbre `d97bad7`.
+- **07 h 03 · [nº 67](https://github.com/LABBAYKHaj/Labbayk-V8/pull/67#issuecomment-8300398485)** — Tester les vues 3b avec les deux modules Wasm locaux ? Oui. Claude a vérifié les refus, la confidentialité et onze fautes en copie. Les 22 contrôles de la tête ont réussi. `55b862c` + `229d233` → `06cd6c1`, arbre `bb43e04`. L’accord couvre cette combinaison. Le navigateur utilisait encore la simulation.
+- **07 h 39 · [relecture](https://github.com/LABBAYKHaj/Labbayk-V8/pull/68#issuecomment-8301003918), 07 h 40 · [nº 68](https://github.com/LABBAYKHaj/Labbayk-V8/pull/68#issuecomment-8301009557)** — Le rejeu 3b couvre-t-il les 85 fautes et faut-il l’intégrer ? Oui. ChatGPT a vérifié les trois parts (29, 28, 28) dans chacune des deux exécutions, sans doublon ni omission. 27 contrôles réussis. Claude a fusionné `06cd6c1` + `6f68c0d` → `e16e2b5`, arbre `96a736e`. Aucun accord d’installation.
+
+Les messages de Claude indiquent respectivement 07 h 04 et 07 h 42 pour les décisions nº 67 et 68. Les heures de publication retenues ci-dessus correspondent à 06 h 03 min 31 s et 06 h 40 min 07 s UTC.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
