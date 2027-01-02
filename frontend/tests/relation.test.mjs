@@ -337,3 +337,11 @@ test('Réglage relu à chaque affichage et refus après changement de profil',as
   active=false;
   await assert.rejects(reading,/Session terminée/);
 });
+
+test('Parcours commun du lot 3b sur acteurs simulés, réponse perdue après dépôt', async () => {
+  const {parcours} = await import('../commerce-relation/tests/parcours.mjs');
+  const make = createDemo({now:() => Date.UTC(2027,0,2)});
+  const actors = {pilgrim:make('pilgrim'), seller:make('seller'), admin:make('admin'), public:make('public')};
+  for (const role of ['commercial','files','accounting','logistics']) actors[role] = make(role, {[role]:1n});
+  await parcours(actors, {agency:1n, offer:1n, seller:{agency:1n}, reservation:1n, today:20270102});
+});
