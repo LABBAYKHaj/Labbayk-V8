@@ -14,7 +14,7 @@ const code=r=>'ok' in r?'ok':Object.keys(r.err)[0];
 const ok=r=>{if(!(r&&'ok' in r))throw new Error('preparation : '+J(r));return r.ok};
 let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)===String(expected);g?pass++:fail++;console.log((g?'PASS ':'FAIL ')+id+' '+label+' → '+String(value)+(g?'':' (attendu '+expected+')'))};
 (async()=>{
- const didBuilt=fs.readFileSync(path.join(B,'Commerce/build/Commerce.did')),didFrozen=fs.readFileSync(path.resolve(__dirname,'../contrat/Commerce-lot3a.did'));
+ const didBuilt=fs.readFileSync(path.join(B,'Commerce/build/Commerce.did')),didFrozen=fs.readFileSync(path.resolve(__dirname,'../contrat/Commerce-lot3b.did'));   // lot 3b : le contrat gele en vigueur ; contrat-lot3a-inchange prouve que les 69 methodes precedentes n'ont pas bouge
  test('C-0','Le service compile produit exactement le contrat gele, octet pour octet',didBuilt.equals(didFrozen),true);
  const server=await PocketIcServer.start();let pic;
  try{

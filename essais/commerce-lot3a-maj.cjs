@@ -65,7 +65,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const annulee=await vendre(p3,'annulee',await dem('ANNULEE','H',2n,[]),100_000n);ok(await C(p3.key).cancelReservation(annulee,2n,'Voyage reporte (fictif)'));
   const simple=ok(await C(p4.key).reserve('simple',await dem('SIMPLE','H',2n,[])));
   const pv=(await anonyme.settings()).find(x=>x.key==='places.max').version;ok(await prop.setSetting('places.max',pv,777n));
-  const photo=async()=>J([ok(await C(p1.key).myReservations(0n,50n)),ok(await C(p2.key).myReservations(0n,50n)).items,ok(await C(p3.key).myReservations(0n,50n)).items,ok(await C(p4.key).myReservations(0n,50n)).items,ok(await chef.sellerOffers(sA,0n,50n)).items,ok(await chef.sellerHotels(sA,0n,50n)).items,(await anonyme.settings()).filter(x=>!/^(payments|plan|rooms|dashboard|couples)\./.test(x.key))]);
+  const photo=async()=>J([ok(await C(p1.key).myReservations(0n,50n)),ok(await C(p2.key).myReservations(0n,50n)).items,ok(await C(p3.key).myReservations(0n,50n)).items,ok(await C(p4.key).myReservations(0n,50n)).items,ok(await chef.sellerOffers(sA,0n,50n)).items,ok(await chef.sellerHotels(sA,0n,50n)).items,(await anonyme.settings()).filter(x=>!/^(payments|plan|rooms|dashboard|couples|review|reports|claim|sellerCases)\./.test(x.key))]);
   const avant=await photo();const soldAt=ok(await C(p1.key).myReservation(avec)).soldAt[0];
   test('M-0','Le module de depart est bien celui du lot 2 : il n a aucune methode de suivi (son filtre d entree refuse l appel)',lot2,'filtre');
   for(let i=0;i<6;i++)await pic.tick();

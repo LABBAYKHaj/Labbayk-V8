@@ -431,6 +431,13 @@ persistent actor class Commerce(registry : Principal) {
     ("rooms.perOffer", 1, 5_000, 500),                                 // lot 3a : chambres par offre
     ("dashboard.soonDays", 1, 365, 30),                                // lot 3a : fenetre des departs proches, en jours
     ("couples.lockOnBed", 0, 1, 1),                                    // lot 3a : INTERRUPTEUR. 1 : un couple ne se modifie plus tant qu'un de ses membres a un lit (proprietaire, 1er janvier 2027, 19 h 17)
+    ("review.editDays", 1, 365, 30),                                   // lot 3b : jours pendant lesquels l'auteur peut modifier son avis
+    ("review.afterCancelDays", 1, 365, 30),                            // lot 3b : jours apres l'annulation d'une vente pour un premier avis (A18) ; jamais zero : ce droit ne se ferme pas par reglage
+    ("review.ratingMin", 1, 1_000, 3),                                 // lot 3b : avis visibles a partir desquels la moyenne et le nombre sont affiches
+    ("review.commentMax", 100, 1_000, 1_000),                          // lot 3b : signes au plus dans un avis et dans la reponse de l'agence
+    ("reports.perDay", 1, 100, 10),                                    // lot 3b : signalements par personne et par jour
+    ("claim.reopenDays", 1, 365, 30),                                  // lot 3b : jours apres une cloture pour ouvrir une nouvelle reclamation
+    ("sellerCases.openPerSeller", 1, 1_000, 20),                       // lot 3b : reclamations ouvertes en meme temps par vendeur
      // poids total des photos du service        // plus grand nombre de places accepte pour un hotel d'une offre
   ];
   func settingDef(k : Text) : ?(Text, Nat, Nat, Nat) { Array.find(SETTINGS, func(s : (Text, Nat, Nat, Nat)) : Bool { s.0 == k }) };
@@ -1624,9 +1631,7 @@ persistent actor class Commerce(registry : Principal) {
   public shared func closeSellerCase(id : CaseId, expected : Version, conclusion : Text) : async CareResult<Version> { #err(#unavailable) };
   // hidden = false : avis visibles ayant au moins un signalement. hidden = true : TOUS les avis masques, signales ou non, avec leur version,
   // pour que le proprietaire puisse toujours relire et retablir ce qu'il a masque.
-  public shared func reviewReports(hidden : Bool, offset : Nat, limit : Nat) : async CareResult<Page<ReviewReport>> { #err(#unavailable) };
   // Masquer passe toujours (retrait de surete) ; retablir exige la trace. Un avis masque sort des listes publiques et des moyennes.
-  public shared func setReviewHidden(review : ReviewId, expected : Version, hidden : Bool, reason : Text) : async CareResult<Version> { #err(#unavailable) };
   // SEULE voie d'octroi : enregistrer ou renouveler l'agrement Hajj d'une agence, d'apres le document officiel ; trace obligatoire.
   // expected = HajjApprovalState.version (= SellerSheet.hajjVersion) ; une version perimee rend #stale.
   // SEULE voie de retrait : setHajjApproved(agence, version, false) du lot 1, jamais empeche ; il efface le detail et avance le meme compteur.
@@ -1634,8 +1639,6 @@ persistent actor class Commerce(registry : Principal) {
   public shared func setHajjApproval(agency : AgencyId, expected : Version, input : HajjApprovalInput) : async CareResult<Version> { #err(#unavailable) };
   public shared func careStatus() : async CareResult<CareStatus> { #err(#unavailable) };
   // ===== LOT 3b — Vendeur : droits existants du registre, aucun droit nouveau =====
-  public shared func sellerReviews(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerReview>> { #err(#unavailable) };           // readRequests
-  public shared func replyReview(review : ReviewId, expected : Version, text : Text) : async CareResult<Version> { #err(#unavailable) };                // decideRequest ; une seule reponse
   public shared func sellerClosedClaims(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerClosedClaim>> { #err(#unavailable) }; // readRequests
   public shared func openSellerCase(reservation : ReservationId, key : Text, text : Text) : async CareResult<CaseId> { #err(#unavailable) };            // manageTeam pour une agence, ou le prestataire lui-meme ; cle de rejeu
   public shared func mySellerCases(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerCase>> { #err(#unavailable) };
@@ -1644,17 +1647,151 @@ persistent actor class Commerce(registry : Principal) {
   // Avis : expected = 0 pour le premier depot, sinon MyReview.version. Possible des « Vendu » ; modifiable 30 jours ; apres l'annulation d'une vente,
   // le premier depot reste possible pendant les 30 jours qui suivent l'annulation (A18). Un avis deja publie est garde apres l'annulation.
   // Refus : #notSold (jamais vendue), #tooLate (delai depasse), #stale (version perimee), #conflict (premier depot alors qu'un avis existe).
-  public shared func postReview(reservation : ReservationId, expected : Version, input : ReviewInput) : async CareResult<Version> { #err(#unavailable) };
-  public shared func myReview(reservation : ReservationId) : async CareResult<MyReviewState> { #err(#unavailable) };
   // Nouvelle reclamation : openClaim du lot 2, signature inchangee. Refus rendus par cette methode : #conflict si une reclamation est deja ouverte,
   // #forbidden si le delai apres la derniere cloture est depasse. claimRight dit d'avance lequel s'applique, avec l'echeance.
   public shared func claimRight(reservation : ReservationId) : async CareResult<ClaimRight> { #err(#unavailable) };
-  public shared func reportReview(review : ReviewId, reason : Text) : async CareResult<()> { #err(#unavailable) };                                      // tout inscrit ; une fois par personne et par avis
   public shared func myClosedClaims(reservation : ReservationId, offset : Nat, limit : Nat) : async CareResult<Page<MyClosedClaim>> { #err(#unavailable) };
   public shared func caseNotices(reservation : ReservationId) : async CareResult<[CaseNotice]> { #err(#unavailable) };                                  // reclamations du vendeur sur SA reservation : existence et date
   // ===== LOT 3b — Lectures publiques rapides (soumises au reglage de visite libre, comme le catalogue) =====
-  public query func publicReviews(filter : ReviewFilter, offset : Nat, limit : Nat) : async CareResult<Page<PublicReview>> { #err(#unavailable) };
-  public query func sellerRating(seller : Seller) : async CareResult<?Rating> { #err(#unavailable) };
-  public query func offerRating(offer : OfferId) : async CareResult<?Rating> { #err(#unavailable) };
   public query func hajjApproval(agency : AgencyId) : async CareResult<?PublicHajjApproval> { #err(#unavailable) };                                     // null : aucun agrement en cours (absent, retire ou echu)
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // LOT 3b, partie 1 : avis, reponse de l'agence, signalement, moderation, notes affichees.
+  // Apres la derniere attente du registre, plus aucune attente : tout est relu, verifie et ecrit dans la meme etape.
+  // ----------------------------------------------------------------------------------------------------------------------------------
+  // Ligne d'un avis. account, replyBy, hiddenBy : gardes avec la ligne, jamais rendus par une methode du contrat.
+  type ReviewRow = {id : ReviewId; reservation : ReservationId; account : AccountId; seller : Seller; offer : OfferId; offerTitle : Text;
+    rating : Nat8; comment : Text; displayName : Text; at : Time; editedAt : ?Time; reply : ?Reply; replyBy : ?Principal;
+    hidden : Bool; version : Version; reports : Nat; lastReason : ?Text; lastAt : ?Time; hiddenReason : ?Text; hiddenAt : ?Time; hiddenBy : ?Principal};
+  var nextReview : Nat = 1; var careSeq : Nat = 0;   // careSeq : repere des listes du lot 3b ; il ne touche pas celui des lots precedents
+  let reviewRows = Map.empty<Nat, ReviewRow>();
+  let reviewOfRes = Map.empty<Nat, Nat>();           // un avis par reservation : reservation -> avis
+  let reportMarks = Map.empty<Text, Time>();         // (avis, compte) : ce compte a deja signale cet avis
+  let reportDays = Map.empty<Nat, (Int, Nat)>();     // par compte : (jour, signalements ce jour-la)
+  // Journal du lot 3b : a part des deux autres, pour qu'aucun avis ni signalement ne prive « Vendu », les versements ou le proprietaire de leurs traces.
+  // Les actes du proprietaire (masquer, retablir, clore, agreer) vont au journal principal, budget de l'administration, comme bloquer et debloquer.
+  let careJournal = Map.empty<Nat, Event>(); var nextCare : Nat = 0; var careMust : Nat = 0; var careOrd : Nat = 0; var careUnlogged : Nat = 0;
+  transient let MAX_CARE_MUST : Nat = 20_000; transient let MAX_CARE_ORD : Nat = 20_000;
+  func clog(who : Principal, what : Text, subject : Nat) {
+    if (careOrd >= MAX_CARE_ORD) { careUnlogged += 1; unlogged += 1; return };
+    Map.add(careJournal, Nat.compare, nextCare, {at = Time.now(); who; what; subject; sensitive = false}); nextCare += 1; careOrd += 1 };
+  func cMust(who : Principal, what : Text, subject : Nat) : Bool {
+    if (careMust >= MAX_CARE_MUST) { careUnlogged += 1; unlogged += 1; return false };
+    Map.add(careJournal, Nat.compare, nextCare, {at = Time.now(); who; what; subject; sensitive = true}); nextCare += 1; careMust += 1; true };
+  func daysNs(k : Text) : Int { setting(k) * DAY_NS };
+  // Le pelerin et SA reservation : compte lu au registre a chaque appel ; la reservation d'un autre est « introuvable », jamais « interdite ».
+  func mineC(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : Error} {
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.account != acc) return #err(#notFound); #ok(r) };
+  func myReviewView(w : ReviewRow) : MyReview { {id = w.id; reservation = w.reservation; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle; rating = w.rating; comment = w.comment;
+    displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply; hidden = w.hidden; version = w.version} };
+  // Droit de l'auteur, calcule a un seul endroit : myReview le rend, postReview l'applique. Une echeance atteinte reste permise ; depassee, c'est trop tard.
+  func reviewState(r : Reservation) : (MyReviewState, ?ReviewRow) {
+    let now = Time.now();
+    let row : ?ReviewRow = switch (Map.get(reviewOfRes, Nat.compare, r.id)) { case (?id) Map.get(reviewRows, Nat.compare, id); case null null };
+    switch row {
+      case (?w) { let until = w.at + daysNs("review.editDays"); ({review = ?myReviewView(w); post = if (now > until) ?#tooLate else null; until = ?until}, row) };
+      case null {
+        if (r.soldAt == null) return ({review = null; post = ?#notSold; until = null}, null);   // jamais vendue
+        switch (r.status, r.cancelledAt) {
+          // Vente annulee : le premier avis reste possible pendant le delai regle apres l'annulation (A18).
+          case (#cancelled, ?c) { let until = c + daysNs("review.afterCancelDays"); ({review = null; post = if (now > until) ?#tooLate else null; until = ?until}, null) };
+          case _ ({review = null; post = null; until = null}, null) } } } };
+  public shared ({caller}) func postReview(reservation : ReservationId, expected : Version, input : ReviewInput) : async CareResult<Version> {
+    if (input.rating < 1 or input.rating > 5) return #err(#invalid("rating"));
+    if (input.comment.size() > setting("review.commentMax")) return #err(#invalid("comment"));
+    if (not okText(input.displayName, 40)) return #err(#invalid("displayName"));
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    let (st, row) = reviewState(r); let now = Time.now();
+    switch row {
+      case null {
+        switch (st.post) { case (?#notSold) return #err(#notSold); case (?#tooLate) return #err(#tooLate); case null {} };
+        if (expected != 0) return #err(#stale);
+        let id = nextReview; nextReview += 1;
+        // Le titre est celui du bon, fige a la reservation : un changement de l'offre ne reecrit pas l'avis.
+        Map.add(reviewRows, Nat.compare, id, {id; reservation = r.id; account = r.account; seller = r.seller; offer = r.offer; offerTitle = r.snapshot.offerTitle;
+          rating = input.rating; comment = input.comment; displayName = input.displayName; at = now; editedAt = null; reply = null; replyBy = null;
+          hidden = false; version = 1; reports = 0; lastReason = null; lastAt = null; hiddenReason = null; hiddenAt = null; hiddenBy = null});
+        Map.add(reviewOfRes, Nat.compare, r.id, id); careSeq += 1; clog(caller, "review.posted", id); #ok(1) };
+      case (?w) {
+        if (expected == 0) return #err(#conflict);           // premier depot alors qu'un avis existe
+        if (st.post != null) return #err(#tooLate);
+        if (w.version != expected) return #err(#stale);
+        // Repetition identique : meme reponse, rien d'ecrit, aucune ligne de journal.
+        if (w.rating == input.rating and w.comment == input.comment and w.displayName == input.displayName) return #ok(w.version);
+        let n = {w with rating = input.rating; comment = input.comment; displayName = input.displayName; editedAt = ?now; version = w.version + 1};
+        Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; clog(caller, "review.edited", w.id); #ok(n.version) } } };
+  public shared ({caller}) func myReview(reservation : ReservationId) : async CareResult<MyReviewState> {
+    let r = switch (await* mineC(caller, reservation)) { case (#ok r) r; case (#err e) return #err(e) };
+    #ok(reviewState(r).0) };
+  func reviewsWhere(pred : ReviewRow -> Bool) : [ReviewRow] { Array.reverse(Array.filter(Iter.toArray(Map.values(reviewRows)), pred)) };   // les plus recents d'abord
+  // ----- Vendeur : il lit tous les avis recus, masques compris ; il repond une fois ; il ne masque ni ne supprime -----
+  public shared ({caller}) func sellerReviews(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerReview>> {
+    switch (await* asSeller(caller, seller, #readRequests)) { case (?e) return #err(e); case null {} };
+    let all = reviewsWhere(func(w : ReviewRow) : Bool { w.seller == seller });
+    // Ni reservation, ni compte, ni numero public : l'avis ne designe pas son auteur a l'agence.
+    #ok({items = Array.map<ReviewRow, SellerReview>(page(all, offset, limit), func(w : ReviewRow) : SellerReview { {id = w.id; offer = w.offer; offerTitle = w.offerTitle; rating = w.rating;
+      comment = w.comment; displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply; hidden = w.hidden; version = w.version} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func replyReview(review : ReviewId, expected : Version, text : Text) : async CareResult<Version> {
+    if (not okText(text, setting("review.commentMax"))) return #err(#invalid("text")); if (anon(caller)) return #err(#unauthenticated);
+    let ?w0 = Map.get(reviewRows, Nat.compare, review) else return #err(#forbidden);   // avis inconnu : meme refus qu'a un appelant sans droit
+    switch (await* asSeller(caller, w0.seller, #decideRequest)) { case (?e) return #err(e); case null {} };
+    let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
+    if (w.version != expected) return #err(#stale); if (w.reply != null) return #err(#conflict);   // une seule reponse, non modifiable
+    let n = {w with reply = ?{text; at = Time.now()}; replyBy = ?caller; version = w.version + 1};
+    Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; clog(caller, "review.replied", w.id); #ok(n.version) };
+  // ----- Signalement : tout inscrit, une fois par personne et par avis, nombre par jour regle -----
+  public shared ({caller}) func reportReview(review : ReviewId, reason : Text) : async CareResult<()> {
+    if (not okText(reason, 300)) return #err(#invalid("reason"));
+    let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
+    let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
+    if (w.hidden) return #err(#notFound);                 // un avis masque n'est plus public : il ne se signale pas et son existence n'est pas confirmee
+    let mark = k2(review, acc); if (Map.get(reportMarks, Text.compare, mark) != null) return #err(#conflict);
+    let now = Time.now(); let day : Int = now / DAY_NS;
+    let today : Nat = switch (Map.get(reportDays, Nat.compare, acc)) { case (?(d, n)) { if (d == day) n else 0 }; case null 0 };
+    if (today >= setting("reports.perDay")) return #err(#limit);
+    Map.add(reportMarks, Text.compare, mark, now); Map.add(reportDays, Nat.compare, acc, (day, today + 1));
+    // Un signalement ne change pas la version de l'avis : il ne peut pas perimer le geste du proprietaire.
+    Map.add(reviewRows, Nat.compare, w.id, {w with reports = w.reports + 1; lastReason = ?reason; lastAt = ?now}); careSeq += 1; clog(caller, "review.reported", w.id); #ok(()) };
+  // ----- Moderation par le proprietaire : deux listes distinctes (document du lot 3b, « Moderation, deux listes ») -----
+  public shared ({caller}) func reviewReports(hidden : Bool, offset : Nat, limit : Nat) : async CareResult<Page<ReviewReport>> {
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let all = reviewsWhere(func(w : ReviewRow) : Bool { if hidden w.hidden else (not w.hidden and w.reports > 0) });
+    #ok({items = Array.map<ReviewRow, ReviewReport>(page(all, offset, limit), func(w : ReviewRow) : ReviewReport {
+      // A18 : un avis masque jamais signale ne rend que les metadonnees de moderation ; son contenu est vide (note a zero, aucune reponse).
+      let bare = w.hidden and w.reports == 0;
+      {review = w.id; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle; rating = if bare 0 else w.rating; comment = if bare "" else w.comment;
+        displayName = if bare "" else w.displayName; at = w.at; reply = if bare null else w.reply; hidden = w.hidden; version = w.version;
+        reports = w.reports; lastReason = w.lastReason; lastAt = w.lastAt; hiddenReason = w.hiddenReason; hiddenAt = w.hiddenAt} }); total = all.size(); anchor = careSeq}) };
+  public shared ({caller}) func setReviewHidden(review : ReviewId, expected : Version, hidden : Bool, reason : Text) : async CareResult<Version> {
+    if (not okText(reason, 300)) return #err(#invalid("reason"));
+    switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
+    let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
+    if (w.version != expected) return #err(#stale); if (w.hidden == hidden) return #err(#conflict);
+    // Masquer est un retrait de surete : il passe toujours, l'omission de trace est comptee. Retablir exige sa trace (A15) : sinon refus, rien ne change.
+    if (hidden) { logSensitive(caller, "review.hidden", review) } else { if (not logMust(caller, "review.restored", review, false)) return #err(#unavailable) };
+    // hiddenReason et hiddenAt portent le DERNIER masquage ; un retablissement ne les efface pas.
+    let n = if hidden ({w with hidden = true; hiddenReason = ?reason; hiddenAt = ?Time.now(); hiddenBy = ?caller; version = w.version + 1}) else ({w with hidden = false; version = w.version + 1});
+    Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; #ok(n.version) };
+  // ----- Lectures publiques rapides : meme porte que le catalogue ; seulement les avis visibles d'un vendeur presentable -----
+  func sellerShown(s : Seller) : Bool { switch s {
+    case (#agency a) { switch (Map.get(seen, Nat.compare, a)) { case (?x) x.state == #active; case null false } };
+    case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.active; case null false } } } };
+  func ratingOf(pred : ReviewRow -> Bool) : ?Rating {
+    var count : Nat = 0; var sum : Nat = 0;
+    for (w in Map.values(reviewRows)) { if (not w.hidden and pred(w)) { count += 1; sum += Nat8.toNat(w.rating) } };
+    // Sous le seuil regle : ni moyenne ni nombre. Moyenne x 100, arrondie au plus proche.
+    if (count == 0 or count < setting("review.ratingMin")) null else ?{average100 = (sum * 100 + count / 2) / count; count} };
+  public query ({caller}) func publicReviews(filter : ReviewFilter, offset : Nat, limit : Nat) : async CareResult<Page<PublicReview>> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    let all = reviewsWhere(func(w : ReviewRow) : Bool { not w.hidden and sellerShown(w.seller)
+      and (switch (filter.seller) { case (?s) w.seller == s; case null true }) and (switch (filter.offer) { case (?o) w.offer == o; case null true }) });
+    #ok({items = Array.map<ReviewRow, PublicReview>(page(all, offset, limit), func(w : ReviewRow) : PublicReview { {id = w.id; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle;
+      rating = w.rating; comment = w.comment; displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply} }); total = all.size(); anchor = careSeq}) };
+  public query ({caller}) func sellerRating(seller : Seller) : async CareResult<?Rating> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    if (not sellerShown(seller)) return #ok(null);
+    #ok(ratingOf(func(w : ReviewRow) : Bool { w.seller == seller })) };
+  public query ({caller}) func offerRating(offer : OfferId) : async CareResult<?Rating> {
+    switch (gate(caller)) { case (#err e) return #err(e); case (#ok _) {} };
+    #ok(ratingOf(func(w : ReviewRow) : Bool { w.offer == offer and sellerShown(w.seller) })) };
 };
