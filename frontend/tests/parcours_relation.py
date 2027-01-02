@@ -54,6 +54,7 @@ const actorFor = (...args) => {
             page.on("pageerror", lambda exc: erreurs.append(str(exc)))
             page.goto(origine + "index.html")
             _verifier_ecrans(page)
+            _verifier_pagination(page, fichiers, origine)
             assert page.url == origine + "index.html"
             assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
             assert not erreurs, (largeur, erreurs)
@@ -238,3 +239,54 @@ def _verifier_ecrans(page):
     expect(resultat).to_contain_text("Aucun agrément en cours")
     expect(resultat.locator("form, summary")).to_have_count(0)
     absents(demande, motif, conclusion, "RECU-1", "LAB-2027-01")
+
+
+def _verifier_pagination(page, fichiers, origine):
+    # Sept avis fictifs dans cette seule copie. Identifiants distincts des rangs.
+    url = origine + "demo.js"
+    source = fichiers[url]
+    repere = b"let ownReview;"
+    assert source.count(repere) == 1
+    fichiers[url] = source.replace(repere, b"""
+    for (let n = 5; n <= 11; n++) {
+      reviews.push({...reviews[0], id: BigInt(300 + n), comment: 'Etape ' + n,
+                    reply: [], reporters: new Set()});
+    }
+    let ownReview;""")
+    try:
+        page.reload()
+        page.locator("#role").select_option("seller")
+        resultat = page.locator("#result")
+
+        def bouton(nom):
+            return resultat.get_by_role("button", name=nom, exact=True)
+
+        def seconde_page():
+            bouton("Suivant").click()
+            expect(resultat).to_contain_text("9 – 11 sur 11")
+            expect(resultat.locator("article")).to_have_count(3)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        seconde_page()
+        cartes = resultat.locator("article")
+        cible = cartes.filter(has_text="Etape 10")
+        texte = "Retour fictif sur la deuxième page"
+        cible.get_by_role("textbox", name="Réponse publique de l’agence · avis 10 sur 11", exact=True).fill(texte)
+        bouton("Publier la réponse · avis 10 sur 11").click()
+        # Après écriture, la vue repart de la première page avec la nouvelle version.
+        expect(resultat).to_contain_text("1 – 8 sur 11")
+        expect(resultat.locator("blockquote")).to_have_count(0)
+        seconde_page()
+        expect(cible.locator("blockquote")).to_contain_text(texte)
+        expect(cible.locator("form")).to_have_count(0)
+        expect(resultat.locator("blockquote")).to_have_count(1)
+        for rang in (9, 11):
+            voisine = cartes.filter(has_text=f"Etape {rang}")
+            nom = f"Publier la réponse · avis {rang} sur 11"
+            expect(voisine.get_by_role("button", name=nom, exact=True)).to_have_count(1)
+        expect(resultat).not_to_contain_text("310")
+        bouton("Précédent").click()
+        expect(resultat).to_contain_text("1 – 8 sur 11")
+        print(f"Lot 3b · réponse sur la deuxième page et rangs voisins OK ({page.viewport_size['width']} px)")
+    finally:
+        fichiers[url] = source
