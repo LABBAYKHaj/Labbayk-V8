@@ -1679,7 +1679,7 @@ persistent actor class Commerce(registry : Principal) {
   // Le pelerin et SA reservation : compte lu au registre a chaque appel ; la reservation d'un autre est « introuvable », jamais « interdite ».
   func mineC(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : Error} {
     let acc = switch (await* asAccount(caller)) { case (#ok a) a; case (#err e) return #err(e) };
-    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.account != acc) return #err(#notFound); #ok(r) };
+    let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound); if (r.account == acc) #ok(r) else #err(#notFound) };
   func myReviewView(w : ReviewRow) : MyReview { {id = w.id; reservation = w.reservation; seller = w.seller; offer = w.offer; offerTitle = w.offerTitle; rating = w.rating; comment = w.comment;
     displayName = w.displayName; at = w.at; editedAt = w.editedAt; reply = w.reply; hidden = w.hidden; version = w.version} };
   // Droit de l'auteur, calcule a un seul endroit : myReview le rend, postReview l'applique. Une echeance atteinte reste permise ; depassee, c'est trop tard.
@@ -1862,10 +1862,11 @@ persistent actor class Commerce(registry : Principal) {
   let caseRows = Map.empty<Nat, CaseRow>();
   func casesWhere(pred : CaseRow -> Bool) : [CaseRow] { Array.reverse(Array.filter(Iter.toArray(Map.values(caseRows)), pred)) };
   // A18 : le Chef seul agit pour l'agence (au registre, le droit de gerer l'equipe, que lui seul detient) ; le prestataire agit pour lui-meme.
+  func asChief(caller : Principal, s : Seller) : async* ?Error { await* asSeller(caller, s, #manageTeam) };
   public shared ({caller}) func openSellerCase(reservation : ReservationId, key : Text, text : Text) : async CareResult<CaseId> {
     if (not okText(key, 64)) return #err(#invalid("key")); if (not okText(text, 1000)) return #err(#invalid("text")); if (anon(caller)) return #err(#unauthenticated);
     let ?r0 = Map.get(reservations, Nat.compare, reservation) else return #err(#forbidden);   // reservation inconnue : meme refus qu'a un appelant sans droit
-    switch (await* asSeller(caller, r0.seller, #manageTeam)) { case (?e) return #err(e); case null {} };
+    switch (await* asChief(caller, r0.seller)) { case (?e) return #err(e); case null {} };
     let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);
     let content = to_candid (reservation, text);
     switch (replay(r.seller, "sellerCase", key, content)) { case (#same id) return #ok(id); case (#conflict) return #err(#conflict); case (#fresh) {} };
@@ -1875,7 +1876,7 @@ persistent actor class Commerce(registry : Principal) {
     Map.add(caseRows, Nat.compare, id, {id; reservation = r.id; code = r.code; seller = r.seller; at = Time.now(); text; closedAt = null; conclusion = null; version = 1; openedBy = caller; closedBy = null});
     remember(r.seller, "sellerCase", key, content, id); careSeq += 1; clog(caller, "sellerCase.opened", id); #ok(id) };
   public shared ({caller}) func mySellerCases(seller : Seller, offset : Nat, limit : Nat) : async CareResult<Page<SellerCase>> {
-    switch (await* asSeller(caller, seller, #manageTeam)) { case (?e) return #err(e); case null {} };
+    switch (await* asChief(caller, seller)) { case (?e) return #err(e); case null {} };
     let all = casesWhere(func(x : CaseRow) : Bool { x.seller == seller });
     #ok({items = Array.map<CaseRow, SellerCase>(page(all, offset, limit), func(x : CaseRow) : SellerCase {
       {id = x.id; reservation = x.reservation; code = x.code; at = x.at; text = x.text; closedAt = x.closedAt; conclusion = x.conclusion; version = x.version} }); total = all.size(); anchor = careSeq}) };
@@ -1912,11 +1913,11 @@ persistent actor class Commerce(registry : Principal) {
     if (input.season < 1400 or input.season > 1600) return #err(#invalid("season"));
     if (not validDay(input.validUntil) or hajjPast(input.validUntil)) return #err(#invalid("validUntil"));   // on n'enregistre pas un agrement deja echu
     let t0 = Time.now();
-    let exists : Bool = try { let fa = reg.isAdmin(caller); let fb = reg.agenciesBrief([agency]); let ra = await fa; let rb = await fb;
+    let found : Bool = try { let fa = reg.isAdmin(caller); let fb = reg.agenciesBrief([agency]); let ra = await fa; let rb = await fb;
       if (late(t0)) { registryFailures += 1; return #err(#registry) };
       switch ra { case (#ok true) {}; case (#ok false) return #err(#forbidden); case (#err e) return #err(mapErr(e)) };
       switch rb { case (#ok x) x.items.size() == 1; case (#err e) return #err(mapErr(e)) } } catch (_) { return #err(#registry) };
-    if (not exists) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
+    if (not found) return #err(#notFound);   // jamais d'agrement pose d'avance sur un numero d'agence qui n'existe pas
     let s = #agency agency; let r = sellerRow(s); if (r.hajjVersion != expected) return #err(#stale);
     if (hajjPast(input.validUntil)) return #err(#invalid("validUntil"));   // relu apres l'attente : le jour a pu changer
     if (not logMust(caller, "hajj.approved", agency, false)) return #err(#unavailable);   // accorder exige sa trace

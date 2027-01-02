@@ -18,6 +18,7 @@
     "test:fautes-lot1": "node essais/commerce-lot1-fautif.cjs",
     "test:fautes-lot2": "node essais/commerce-lot2-fautif.cjs",
     "test:fautes-lot3a": "node essais/commerce-lot3a-fautif.cjs",
+    "test:fautes-lot3b": "node essais/commerce-lot3b-fautif.cjs",
     "test:commerce": "npm run test:commerce-essais && npm run test:fautes-lot1 && npm run test:fautes-lot2 && npm run test:fautes-lot3a && npm run test:fautes-lot3b",
     "test:avant-essai-t2": "npm run test:livraison-essai-t2 && npm run test:repetition-essai-t2",
     "test:sans-fautes-commerce": "npm run test:negatif && npm run test:t1 && npm run test:regressions && npm run test:quota && npm run test:codes && npm run test:criteres && npm run test:essai-1c && npm run test:securite && npm run test:livraison-r3 && npm run test:registre-r4 && npm run test:commerce-essais && npm run test:avant-essai-t2",
