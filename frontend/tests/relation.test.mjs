@@ -164,6 +164,7 @@ test('Agrément, affichage public, retrait, nouvelle attribution et version cons
   assert.doesNotMatch(visible,/Retirer|Renouveler|<locale>/);
   const status = await a.show(synthese);
   assert.match(status,/Agréments Hajj/);
+  assert.match(status,/Avis visibles signalés/);
   assert.doesNotMatch(status,/LAB-2|DEMO-001|Amina/);
 });
 

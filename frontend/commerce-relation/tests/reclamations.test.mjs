@@ -28,7 +28,7 @@ function screen(role, actor) {
     }
   };
   return {
-    show:ui.go, calls, params:() => ui.params,
+    show:ui.go, calls, caseKeys:ui.caseKeys, params:() => ui.params,
     click(label, data = {}) {
       assert.ok(actions.has(label), 'Action absente ' + label);
       return actions.get(label)(new Map(Object.entries(data)));
@@ -190,9 +190,13 @@ test('Le Commercial consulte les conclusions sans aucun appel réservé au Chef'
   assert.match(html,/Solution convenue/);
   assert.doesNotMatch(html,/Texte initial|Ouvrir un dossier|Clôturer|Dossiers de l’agence/);
   assert.deepEqual(view.calls.map(([method])=>method),['sellerClosedClaims']);
-  const invoke = transport(actor,'commercial',()=>true);
+  // Un refus du faux service ne doit pas dissimuler une fuite du transport.
+  const sent=[];
+  const probe = name => async()=>{ sent.push(name); return {ok:null}; };
+  const invoke = transport({mySellerCases:probe('lecture'),openSellerCase:probe('écriture')},'commercial',()=>true);
   await assert.rejects(invoke(false,'mySellerCases',{agency:1n},0n,5n),/autorisée/);
   await assert.rejects(invoke(true,'openSellerCase',1n,'clé','texte'),/autorisée/);
+  assert.deepEqual(sent,[]);
   assert.deepEqual((await actor.openSellerCase(1n,'clé','texte')).err,{forbidden:null});
   assert.deepEqual((await demo('commercial',{commercial:2n}).sellerClosedClaims({agency:1n},0n,5n)).err,{forbidden:null});
 });
@@ -208,8 +212,48 @@ test('Dossier vendeur, réponse perdue puis relecture et reprise explicite avec 
   await seller.show();
   const keys = () => seller.calls.filter(([name])=>name==='openSellerCase').map(row=>row[2]);
   assert.equal(keys().length,1);
+  assert.match(keys()[0],/^[a-f0-9-]{36}$/);
+  assert.deepEqual([...seller.caseKeys],[[1n,keys()[0]]]);
   const html = await seller.click(save,data);
   assert.equal(keys().length,2);
   assert.equal(keys()[0],keys()[1]);
   assert.equal(html.match(/Exemple unique/g).length,1);
+});
+
+test('Réponse perdue, dossier reconnu sur relecture, autre dossier sans conflit ni envoi implicite', async () => {
+  const actor=createDemo()('seller'), open=actor.openSellerCase;
+  const seller=screen('seller',actor), save='Ouvrir un dossier';
+  await seller.show();
+  actor.openSellerCase=async(...args)=>{await open(...args);throw Error()};
+  await assert.rejects(seller.click(save,{text:'Premier dossier'}),/incertaine/);
+  actor.openSellerCase=open;
+  const html=await seller.show();
+  assert.match(html,/Premier dossier/);
+  assert.match(html,/Je reconnais le dossier nº 3/);
+  assert.doesNotMatch(html,/Je reconnais le dossier nº 2/);
+  await seller.click('Je reconnais le dossier nº 3');
+  const writes=()=>seller.calls.filter(row=>row[0]==='openSellerCase');
+  assert.equal(writes().length,1);
+  assert.equal(seller.caseKeys.size,0);
+  await seller.click(save,{text:'Autre dossier'});
+  assert.equal(writes().length,2);
+  assert.notEqual(writes()[0][2],writes()[1][2]);
+});
+
+test('Le profil et la sortie de page isolent aussi les réponses tardives', async () => {
+  const {caseSession}=await import('../contrat.js');
+  const profile=new EventTarget(), win=new EventTarget(), current=caseSession(profile,win);
+  for(const [target,type] of [[profile,'change'],[win,'pagehide']]){
+    const previous=current();
+    previous.set(1n,'clé');
+    target.dispatchEvent(new Event(type));
+    previous.set(2n,'tardif');
+    assert.equal(current().size,0);
+    assert.notEqual(current(),previous);
+  }
+});
+
+test('Réponse vendeur à un avis inconnu, même refus que le service', async () => {
+  const seller=createDemo()('seller');
+  assert.deepEqual((await seller.replyReview(999n,1n,'Réponse')).err,{forbidden:null});
 });

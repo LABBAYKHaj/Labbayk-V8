@@ -167,7 +167,7 @@ export function createDemo({now=Date.now,providerId,moderationLog=[],moderationL
     },
     replyReview(id,expected,message){
       const r=reviews.find(r=>r.id===id);
-      if(!r)return err('notFound');
+      if(!r)return err('forbidden');
       if(r.version!==expected)return err('stale');
       if(r.reply.length)return err('conflict');
       if(!text(message)||[...message].length>1000)return invalid('text');

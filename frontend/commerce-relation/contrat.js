@@ -80,3 +80,12 @@ export async function page(ui,method,...args){
     (end<p.total?move('Suivant',end):'')+'</div>':'';
   return {...p,pager};
 }
+
+// Une réponse tardive ne doit jamais repeupler le profil suivant.
+export function caseSession(profile, win) {
+  let keys = new Map();
+  const reset = () => { keys.clear(); keys = new Map(); };
+  profile.addEventListener('change', reset);
+  win.addEventListener('pagehide', reset);
+  return () => keys;
+}
