@@ -1,6 +1,7 @@
 import {localId,onChange,session,acquire,commerce,read,enabled} from './session.js';
 import {allowed,adminCalls,publicCalls,lifetime,failure,rightsSignature} from './droits.js';
 import {vault} from '../src/vault.js';
+import {retenir,restituer} from './reprise.js';
 import {offres} from './offres.js';
 import {reservations} from './reservations.js';
 
@@ -8,9 +9,11 @@ const $=id=>document.getElementById(id);
 const portal=$('portal19'),panel=$('commerce'),nav=$('nav19'),root=$('content19'),note=$('notice19');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pending=new Map();
+let capture, reprise;
 let generation=0,wake,deadline;
 const key=()=>crypto.randomUUID();
 function reset(){
+  capture=null;
   generation++;
   clearTimeout(wake);clearTimeout(deadline);
   nav.hidden=root.hidden=false;
@@ -22,7 +25,7 @@ function back(){
   reset();portal.hidden=false;panel.hidden=true;
   $('open19').focus({preventScroll:true});
 }
-onChange(()=>{pending.clear();if(!panel.hidden)back()});
+onChange(()=>{reprise=null;pending.clear();if(!panel.hidden)back()});
 $('back19').onclick=back;
 $('lock19').onclick=()=>{
   back();
@@ -46,8 +49,11 @@ function busy(yes){
 // Le portail intercepte les soumissions de ses propres boîtes de dialogue.
 panel.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation()});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&!panel.hidden)back();
+  if(document.hidden&&!panel.hidden){
+    try{reprise=capture?.()}finally{back()}
+  }
 });
+window.addEventListener('pagehide',()=>{reprise=null;if(!panel.hidden)back()});
 const sellerId=s=>'agency' in s?'a'+s.agency:'p'+s.provider;
 async function rights(s){
   const start=performance.now();
@@ -126,7 +132,7 @@ function menu(ui,page,args,rights){
   if(provider)branch(provider.name,{provider:account});
   if(admin){add('Administration','admin');add('Réclamations','reclamations')}
 }
-async function go(page,args={}){
+async function go(page,args={},draft=null){
   reset();portal.hidden=true;panel.hidden=false;
   $('lock19').hidden=!session();
   const turn=generation;
@@ -151,6 +157,11 @@ async function go(page,args={}){
     const s=await acquire();ensure();
     const snapshot=await freshRights(s,present);ensure();
     const {account,admin,members,provider}=snapshot;
+    if(draft&&(draft.principal!==s.principal||draft.signature!==snapshot.signature||
+       !allowed(args.seller,'sell',members,provider)||!allowed(args.seller,'readOffers',members,provider))){
+      draft=null;
+      throw failure('locked');
+    }
     // Contrôler l’échéance du serveur et celle du client, même si la réponse tarde.
     const schedule=({until,validUntil})=>{
       expires=until;clearTimeout(wake);clearTimeout(deadline);
@@ -206,6 +217,20 @@ async function go(page,args={}){
     menu(ui,page,args,snapshot);
     if(['catalogue','gestion','admin'].includes(page)||page.startsWith('offre-'))await offres(ui,page,args);
     else await reservations(ui,page,args);
+    ensure();
+    if(draft){
+      const saved=draft;
+      draft=null;
+      if(!restituer(root,saved.data))return stop('La fiche a changé. Rouvrez le formulaire.');
+    }
+    if(account!==null&&args.seller&&!args.offer&&!args.hotel&&
+       (page==='offre-saisie'||page==='offre-hotel')){
+      capture=()=>{
+        if(running||!ui.can(args.seller,'sell'))return;
+        const data=retenir(root,page,args);
+        if(data)return {page,seller:args.seller,principal:s.principal,signature:snapshot.signature,data};
+      };
+    }
   });
 }
 if(enabled){
@@ -216,6 +241,9 @@ if(enabled){
   };
   $('open19').onclick=()=>{
     if(document.body.hasAttribute('aria-busy') || $('panel').open)return;
+    const saved=reprise;
+    reprise=null;
+    if(saved)return go(saved.page,{seller:saved.seller},saved);
     go('catalogue');
   };
 }else $('start19').textContent='Banc de test local uniquement.';
