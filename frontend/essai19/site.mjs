@@ -33,16 +33,21 @@ export function sources(){
   connection=once(connection,'retryTimes:0','retryTimes:0,ingressExpiryInMinutes:3');
   connection=once(connection,'if(id!==version)throw stale();\n  current=',
     'if(id!==version||current){agent.invalidateIdentity();throw stale()}\n  current=');
+  connection=once(connection,'async function connect(identity,ii=false){','async function openAgent(identity,ii){');
   connection+='\n'+read('liaison.txt');
   let entry=once(read('../commerce-local/entree.js'),'localId,onChange','onChange');
   entry=once(entry,"  $('public19').textContent=localId();\n",'');
   entry=once(entry,'Banc de test local uniquement.','Utilisez l’adresse sécurisée de l’interface d’essai.');
-  const shell=once(read('../commerce-local/portail.html'),'Commerce local','Commerce en essai')
+  const rights=once(read('../commerce-local/droits.js'),'La passerelle locale ne répond pas.',
+    'Le service Commerce ne répond pas.');
+  const shell=once(once(read('../commerce-local/portail.html'),'Commerce local','Commerce en essai'),
+    '<p>En simulation locale, la marge prévue est de 120 secondes d’avance. Elle ne prolonge pas vos droits d’accès.</p>',
+    '<p>Les réglages de l’heure ne prolongent pas vos droits d’accès.</p>')
     .replaceAll('Essai local','Essai').replace('Banc local','Essai')
     .replace(/Une identité de test est créée[\s\S]*?<\/details>/,
       'Utilisez seulement votre compte d’essai. Aucun paiement réel.</p>');
   if(shell.includes('public19')||entry.includes('localId'))throw Error('Entrée locale encore présente');
-  return {session,connection,entry,shell};
+  return {session,connection,entry,shell,rights};
 }
 
 export async function site(){
@@ -52,7 +57,7 @@ export async function site(){
   if(hash(portal)!=='3b31ef089a5ce37802e4e244fdeafca8a622bb216e58dead95768349b38540f8' ||
      hash(read('../reference/Entreprise.idl.cjs'))!=='543b06beac22e05a39e0e9fca8ee2886f4d8d50215c68f8fa50f6393db8899fb')
     throw Error('Référence R4 différente');
-  const {session,connection,entry,shell}=sources();
+  const {session,connection,entry,shell,rights}=sources();
   const local=file('../commerce-local/entree.js');
   const plugin={name:'essai19',setup(b){
     b.onResolve({filter:/^\.\/session\.js$/},args=>{
@@ -60,6 +65,7 @@ export async function site(){
       return {path:session};
     });
     b.onLoad({filter:/[\\/]connection\.js$/},args=>args.path===session?{contents:connection,loader:'js'}:undefined);
+    b.onLoad({filter:/[\\/]droits\.js$/},args=>args.path===file('../commerce-local/droits.js')?{contents:rights,loader:'js'}:undefined);
     b.onLoad({filter:/[\\/]entree\.js$/},args=>args.path===local?{contents:entry,loader:'js'}:undefined);
   }};
   const built=await build({entryPoints:[local],format:'iife',target:'es2022',platform:'browser',

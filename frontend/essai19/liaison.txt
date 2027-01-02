@@ -3,6 +3,24 @@ import {commerceActor} from '../commerce-local/transport.js';
 import {failure, mutations, methods, publicCalls, unpackCommerce} from '../commerce-local/droits.js';
 const changes = new Set();
 export function onChange(fn){ changes.add(fn); }
+// Le portail R4 et Commerce partagent l'ouverture anonyme d'une même génération.
+// Ne jamais attendre une identification pour exécuter ensuite un appel de visiteur.
+let opening=null, deviceVersion=null;
+async function connect(identity,ii=false){
+  const id=version;
+  if(identity){
+    if(!ii)deviceVersion=id;
+    try{await openAgent(identity,ii)}
+    finally{if(deviceVersion===id)deviceVersion=null}
+  }else{
+    if(client||deviceVersion===id)throw stale();
+    if(opening?.id!==id)opening={id,promise:openAgent()};
+    const attempt=opening;
+    try{await attempt.promise}
+    finally{if(opening===attempt)opening=null}
+  }
+  if(id!==version)throw stale();
+}
 export async function acquire(){
   assertTarget();
   if(!current)await connect();
