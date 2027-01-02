@@ -39,3 +39,5 @@ Le branchement au service 3b et les essais croisés avec le registre restent à 
 Le formulaire d’avis et celui de réponse relisent `review.commentMax` dans le vecteur `settings()` avant la saisie. Le simulateur fournit ce réglage avec les bornes du contrat de service. Une valeur absente, dupliquée ou incohérente rend la saisie indisponible. Le service reste responsable de la validation à l’écriture.
 
 Le parcours Chromium remplace en mémoire la fabrique d’acteurs du LAB. Il vérifie un plafond réduit puis une réponse perdue après enregistrement, la relecture et la reconnaissance explicite sans second envoi. Il ne valide ni un lecteur d’écran ni un téléphone physique.
+
+Dans le seul sélecteur de la simulation, Dossiers, Comptabilité et Logistique partagent avec le Commercial la vue des conclusions de l’agence. Ces profils ne remplacent jamais une vérification de `readRequests` par le registre. Le dossier du vendeur reste réservé au Chef de l’agence.
