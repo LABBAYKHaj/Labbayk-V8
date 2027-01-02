@@ -27,6 +27,12 @@
 #commerce summary {cursor:pointer;min-height:40px;padding-block:8px}
 #commerce main {padding:0}
 #nav19 {margin:16px 0 20px}
+/* Pendant le contrôle, conserver la hauteur et la position de chaque champ.
+   Les noms, les choix du vendeur et le résultat précédent sont masqués. */
+#commerce[data-draft-check] #nav19 {position:relative}
+#commerce[data-draft-check] #nav19 [role=status] {position:absolute;inset-inline:0;color:var(--green);font-weight:600}
+#commerce[data-draft-check] :is(#who19,#notice19,#nav19 button,.offers-view>h2,#checkResult,select[name=makkah],select[name=madinah],select[name=rubric]) {visibility:hidden}
+#commerce[data-draft-check] button:disabled {opacity:.55;cursor:wait}
 #notice19 {padding:14px 16px;background:#fff1da;color:#673b00;margin-bottom:18px;border-radius:12px}
 #commerce[aria-busy=true] #nav19:after {content:'Lecture en cours…';color:var(--green)}
 #commerce [inert] {opacity:.72}
