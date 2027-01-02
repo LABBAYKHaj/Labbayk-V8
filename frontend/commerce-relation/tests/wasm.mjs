@@ -51,7 +51,7 @@ async function refresh(sim, service) {
   }
 }
 
-export async function verifier() {
+export async function avecVente(run) {
   const sim = Local.create();
   const now = Date.UTC(2027,0,2,12);
   const sender = fixture('initialisation');
@@ -119,13 +119,23 @@ export async function verifier() {
     }));
     ok(await shop.markSold(reservation, 1n, 100000n));
     const context = {agency, offer, reservation, seller, today:20270102};
+    await run(actors, context, async () => {
+      ok(await admin.setSetting('public.browse', 0n));
+      await refresh(sim, commerce);
+    });
+  } finally {
+    sim.tearDown();
+  }
+}
+
+export async function verifier() {
+  await avecVente(async (actors, context, fermerVisite) => {
     await parcours(actors, context);
     // Même vue que les autres lecteurs, mais le registre décide pour ce compte.
     const denied = screen(actors.readOnly, 'commercial', context);
     await assert.rejects(denied.render(reclamations), {code:'forbidden', reset:true});
-    assert.deepEqual(await actors.commercial.mySellerCases(seller,0n,8n), {err:{forbidden:null}});
-    ok(await admin.setSetting('public.browse', 0n));
-    await refresh(sim, commerce);
+    assert.deepEqual(await actors.commercial.mySellerCases(context.seller,0n,8n), {err:{forbidden:null}});
+    await fermerVisite();
     const visitor = screen(actors.public, 'public', context);
     for (const view of [publics, agrement]) {
       await assert.rejects(visitor.render(view), {code:'browseClosed'});
@@ -133,7 +143,5 @@ export async function verifier() {
     ok(await actors.pilgrim.hello());
     assert.match(await screen(actors.pilgrim, 'pilgrim', context).render(publics), /Réponse fictive/);
     console.log('Lot 3b · vues sur Wasm locaux, reprise, quatre lecteurs, lecture seule refusée et visite fermée OK');
-  } finally {
-    sim.tearDown();
-  }
+  });
 }
