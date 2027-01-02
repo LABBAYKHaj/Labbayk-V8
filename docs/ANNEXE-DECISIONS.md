@@ -353,6 +353,15 @@ Le 2 janvier 2027 à 00 h 43, heure de Bangui, [Claude](https://github.com/LABBA
 - Limite écrite : ce refus apprend au titulaire qu'au moins un lit du couple est attribué, sans dire le membre, l'hôtel, la chambre ni le lit. C'est la seule information sur les lits qui peut atteindre le pèlerin avant publication (prouvé, S-52b). Un texte neutre à l'écran ne masquerait pas la réponse du service.
 - Aucun changement de contrat ni de service. Le choix A (T5) reste entier : ni le dossier, ni le compteur, ni « Prêt au départ » ne changent.
 
+### Décision prise par délégation — fusions des lots 2 et 3
+
+Le 1er janvier 2027, heures de Bangui indiquées dans les bilans de décision. Chaque accord porte sur la révision relue et sa base dans `develop`. Aucun de ces accords ne vaut autorisation en ligne.
+
+- **20 h 56 · [nº 47](https://github.com/LABBAYKHaj/Labbayk-V8/pull/47#issuecomment-8289565769)** — Fusionner le correctif d’horloge malgré le changement de base ? Oui. Seuls deux documents avaient changé dans la base depuis la sonde locale. Le test des enveloppes a été rejoué et les 18 contrôles étaient verts. Fusion `6c80e5c`. La marge de 120 secondes d’avance est issue du modèle local, sans prolongation des droits ni validation sur téléphone.
+- **21 h 04 · [nº 48](https://github.com/LABBAYKHaj/Labbayk-V8/pull/48#issuecomment-8289757493)** — Fusionner les écrans 3a avant le service ? Oui. Le contrat était gelé, les tests unitaires indépendants et les 18 contrôles réussis. Fusion `0d9c5f3`. [Essais complémentaires sur le service de la nº 44](https://github.com/LABBAYKHaj/Labbayk-V8/pull/44#issuecomment-8290606562).
+- **23 h 08 · [nº 49](https://github.com/LABBAYKHaj/Labbayk-V8/pull/49#issuecomment-8292111214)** — Intégrer les messages de refus d’agrément Hajj et de visite libre ? Oui. Ils reprennent les textes du portail, sans changer les droits. Accord renouvelé et 22 contrôles réussis. Fusion `a3b2845`.
+- **23 h 48 · [nº 46](https://github.com/LABBAYKHaj/Labbayk-V8/pull/46#issuecomment-8292819016)** — Geler le contrat 3b ? Oui pour les signatures, les types et leurs contrôles, après relecture croisée et 22 contrôles réussis. Fusion `6a0d8c3`. Le service et ses essais de confidentialité restent à vérifier séparément.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.

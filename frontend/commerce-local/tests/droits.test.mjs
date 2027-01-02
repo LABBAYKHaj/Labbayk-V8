@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {rightsSignature,lifetime} from '../droits.js';
@@ -33,7 +34,7 @@ test('Une signature stable ne prolonge pas une autorisation expirée',()=>{
 test('Même durée pour la visite et le compte, quelle que soit l’heure du téléphone',t=>{
   const server=1798761600123456789n;
   const clock=t.mock.method(Date,'now');
-  for(const skew of [-40,0,10,20,40]){
+  for(const skew of [-40,0,10,20,40,120,121]){
     clock.mock.mockImplementation(()=>Number(server/1000000n)+skew*1000);
     for(const id of [null,7n]){
       const info={account:id?[id]:[],admin:false,certifiedAt:server,validUntil:server+15000999999n};
@@ -63,4 +64,16 @@ test('Aucune durée de secours quand le temps du service manque ou que la répon
   for(const certifiedAt of [115000000000n,116000000000n,114700000000n]){
     assert.throws(()=>lifetime({...base,certifiedAt},null,false,100,500),{code:'expired'});
   }
+});
+
+test('Le portail explique la marge d’avance avant connexion sans prolonger les droits',()=>{
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const start=read('portail.html').match(/<section id="start19"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  const help=start?.match(/<details>\s*<summary>Heure du téléphone<\/summary>([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(help,'Aide sur l’heure absente avant connexion');
+  assert.match(help,/heure automatique/i);
+  assert.match(help,/simulation locale/i);
+  // À la seconde zéro, l’arrondi ne retranche rien à la durée des enveloppes.
+  const minutes=Number(read('transport.js').match(/ingressExpiryInMinutes:\s*(\d+)/)?.[1]);
+  assert.equal(Number(help.match(/(\d+) secondes d’avance/)?.[1]),300-60*minutes);
 });
