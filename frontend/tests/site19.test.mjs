@@ -60,7 +60,8 @@ test('19 · textes du site distincts du banc local',()=>{
 });
 
 // Même code de connexion, sans charger le SDK ni exposer de réseau au module.
-function bench(){
+const registryInfo=()=>({service:'entreprise',contract:3n,schema:1n});
+function bench(info=registryInfo){
   const {connection,rights}=sources();
   const policy=readFileSync(new URL('../src/policy.js',import.meta.url),'utf8');
   const script=s=>s.replace(/^import .*$/gm,'').replace(/^export /gm,'');
@@ -81,12 +82,12 @@ function bench(){
       return {failure,mutations,methods,publicCalls,unpackCommerce};
     })();
     ${script(connection)}
-    ({acquire,read,logout,signInII,commerce,connectDevice})
+    ({acquire,read,session,logout,signInII,commerce,connectDevice})
   `,{
     window:win,location:{origin:'https://test.invalid',protocol:'https:'},
     __DESTINATION__:{origin:'https://test.invalid',registry:'registre',commerce:'commerce'},
     HttpAgent:{async create(){agents++;return {invalidateIdentity(){}}}},
-    idlFactory:{},Actor:{createActor:()=>({info:async()=>({service:'entreprise',contract:3n,schema:1n})})},
+    idlFactory:{},Actor:{createActor:()=>({info})},
     AuthClient,MemoryCredentialStorage:class {},MemoryStateStorage:class {},
     commerceActor:()=>({hello:async()=>{calls++;throw Error()},reserve:async()=>{calls++;throw Error()}})
   },{timeout:2000});
@@ -130,4 +131,56 @@ test('19 · après verrouillage un visiteur repart avec un autre agent',async()=
   await assert.rejects(old,{code:'locked'});
   assert.equal((await fresh).principal,'');
   assert.equal(b.agents(),2);
+});
+
+// Une barrière par réponse, sans attente chronométrée ni accès au réseau.
+function delayed(){
+  const entered=Promise.withResolvers(), reply=Promise.withResolvers();
+  return {started:entered.promise,release:()=>reply.resolve(registryInfo()),
+    fail:()=>reply.reject(Error('registre fictif indisponible')),
+    info(){entered.resolve();return reply.promise}};
+}
+test('19 · après une ouverture partagée en échec une nouvelle visite est possible',async()=>{
+  const first=delayed();
+  let count=0;
+  const b=bench(()=>++count===1?first.info():registryInfo());
+  const a=b.acquire(), c=b.acquire();
+  await first.started;
+  first.fail();
+  await Promise.all([assert.rejects(a,/registre fictif/),assert.rejects(c,/registre fictif/)]);
+  assert.equal(b.agents(),1);
+  assert.equal((await b.acquire()).principal,'');
+  assert.equal(b.agents(),2);
+});
+test('19 · appareil refusé puis réouverture anonyme',async()=>{
+  const first=delayed();
+  let count=0;
+  const b=bench(()=>++count===1?first.info():registryInfo());
+  const device=b.connectDevice(b.identity);
+  await first.started;
+  await assert.rejects(b.acquire(),{code:'locked'});
+  assert.equal(b.agents(),1);
+  first.fail();
+  await assert.rejects(device,/registre fictif/);
+  assert.equal(b.session(),null);
+  assert.equal((await b.acquire()).principal,'');
+  assert.equal(b.agents(),2);
+});
+test('19 · appareil précédent terminé pendant une autre connexion',async()=>{
+  const first=delayed(), second=delayed(), queue=[first,second];
+  const b=bench(()=>queue.shift()?.info()??registryInfo());
+  const a=b.connectDevice(b.identity);
+  await first.started;
+  const c=b.connectDevice(b.identity);
+  await second.started;
+  await assert.rejects(b.acquire(),{code:'locked'});
+  first.release();
+  await assert.rejects(a,{code:'locked'});
+  await assert.rejects(b.acquire(),{code:'locked'});
+  assert.equal(b.agents(),2);
+  second.release();
+  await c;
+  const current=await b.acquire();
+  assert.equal(current.identity,b.identity);
+  assert.equal(current.ii,false);
 });
