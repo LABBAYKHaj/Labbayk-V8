@@ -132,6 +132,7 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   const lot=async(h=hM)=>ok(await logi.offerRooms(o1,h,0n,50n));const room=async(id,h=hM)=>(await lot(h)).items.find(x=>x.id===id);
   const plc=async(id,t,h=hM)=>(await SF(logi,id)).placements.find(x=>x.traveler===t&&x.hotel===h);
   const put=async(who,roomId,res,t,bed,h=hM)=>who.assignBed(roomId,(await room(roomId,h)).version,res,t,(await plc(res,t,h)).version,bed);
+  const liberer0=async(res,t,h=hM)=>logi.unassignBed(res,t,h,(await plc(res,t,h)).version);
   test('S-31','Affecter un lit : refuse au Commercial ; lit hors de la chambre ; version de chambre depassee ; version de placement depassee ; voyageur inconnu',[code(await vente.assignBed(D2,1n,r1,0n,0n,1)),code(await logi.assignBed(D2,1n,r1,0n,0n,3)),code(await logi.assignBed(D2,9n,r1,0n,0n,1)),code(await logi.assignBed(D2,1n,r1,0n,5n,1)),code(await logi.assignBed(D2,1n,r1,7n,0n,1))].join(','),'forbidden,invalid,stale,stale,invalid');
   {const ro2=await vendre(p4,'ro2',await dem('DEUX','H',1n,[4],0,o2),0n);
    test('S-31b','Un lit de cette offre n est jamais attribue a la reservation d une autre offre',code(await logi.assignBed(D2,1n,ro2,0n,0n,1)),'notFound')}
@@ -146,6 +147,9 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   {ok(await put(logi,Q1,r4,0n,4));const ou=async q=>(await room(q)).occupants.filter(o=>o.reservation===r4&&o.traveler===0n).length;const a=await ou(Q1);ok(await put(logi,Q2,r4,0n,2));
    test('S-37','Deplacer : le lit de depart est libere dans la meme operation',a+'>'+await ou(Q1)+'/'+await ou(Q2),'1>0/1')}
   // Publication
+  // T5 (decision du proprietaire, choix A, 1er janvier 2027, annexe A18) : avant publication, rien de ce que recoit le pelerin ne depend des lits attribues.
+  {const a=await MF(p3,r3);const va=(await SF(logi,r3)).progress;ok(await liberer0(r3,0n));const b=await MF(p3,r3);const vb=(await SF(logi,r3)).progress;ok(await put(logi,Q1,r3,0n,1));const c=await MF(p3,r3);
+   test('S-37b','T5 : chambres non publiees, le dossier du pelerin est IDENTIQUE avant et apres un lit retire puis rendu ; son compteur de lits reste a 0 ; le vendeur garde le compte complet',[J(a)===J(b),J(b)===J(c),a.progress.bedsAssigned+'/'+a.progress.bedsTotal,a.beds.length,va.bedsAssigned+'>'+vb.bedsAssigned].join(','),'true,true,0/4,0,2>1')}
   {const avant=await MF(p1,r1);const perime=(await lot()).setVersion;ok(await logi.createRoom(o1,'q3',ch(hM,'Chambre 403',4)));
    const a=code(await logi.publishRooms(o1,hM,perime,true));const L2=await lot();const b=code(await vente.publishRooms(o1,hM,L2.setVersion,true));const c=await logi.publishRooms(o1,hM,L2.setVersion,true);const apres=await MF(p1,r1);
    test('S-38','Chambre non publiee : invisible du pelerin ; publier un etat modifie depuis la lecture : stale ; refuse au Commercial ; apres relecture : publie, le pelerin voit SA chambre et SON lit',[avant.beds.length,a,b,code(c),apres.beds.map(x=>x.roomName+':'+x.bed).join('+')].join(' | '),'0 | stale | forbidden | ok | Chambre 201:1+Chambre 201:2')}
@@ -172,6 +176,8 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   {ok(await logi.createRoom(o1,'m1',ch(hD,'Medine 21',2)));const M=(await lot(hD)).items[0].id;ok(await put(logi,M,r1,0n,1,hD));ok(await put(logi,M,r1,1n,2,hD));
    let dv=(await SF(dossiers,r1)).versions.docs;for(const t of [0n,1n])for(const d of [1n,2n])dv=ok(await dossiers.setDocState(r1,dv,t,d,{validated:null},''));
    const a=(await SF(vente,r1)).progress;const g=await SF(vente,r1);ok(await vente.addPayment(r1,'solde',g.ledger.version,pay(g.ledger.dueXaf)));const b=await SF(vente,r1);
+   {const m0=(await MF(p1,r1)).progress;ok(await logi.publishRooms(o1,hM,(await lot()).setVersion,true));const m1=(await MF(p1,r1)).progress;ok(await logi.publishRooms(o1,hD,(await lot(hD)).setVersion,true));const m2=(await MF(p1,r1)).progress;
+    test('S-46b','T5 : tout est complet pour le vendeur, chambres non publiees : le pelerin ne recoit ni compteur ni « pret » ; un hotel publie : ses lits seulement ; les deux : le calcul complet',[b.progress.ready,m0.bedsAssigned+'/'+m0.bedsTotal+':'+m0.ready,m1.bedsAssigned+'/'+m1.bedsTotal+':'+m1.ready,m2.bedsAssigned+'/'+m2.bedsTotal+':'+m2.ready].join(','),'true,0/4:false,2/4:false,4/4:true')}
    const last=b.ledger.payments.at(-1).id;ok(await chef.reversePayment(r1,last,b.ledger.version,'correction fictive'));const c=(await MF(p1,r1)).progress;
    test('S-46','« Pret au depart » est calcule : faux tant que le paiement manque, vrai quand tout est complet, retire par une contre-ecriture',[a.ready,a.docsValidated+'/'+a.docsTotal,a.bedsAssigned+'/'+a.bedsTotal,b.progress.ready,c.ready,c.paymentComplete].join(','),'false,4/4,4/4,true,false,false')}
 
@@ -195,9 +201,10 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   // ===== Couples : les autres paires restent modifiables =====
   {const r5=await vendre(p2,'r5',await dem('CINQ-COUPLES','HFHF',1n,[2],2),0n);const D5=ok(await logi.createRoom(o1,'d5',ch(hD,'Medine 22',2)));
    const a=code(await C(p2.key).setCouples(r5,0n,[{a:0n,b:1n},{a:2n,b:3n}]));ok(await put(logi,D5,r5,1n,1,hD));   // seule la femme du premier couple a un lit, a Medine seulement
+   const vus=(await MF(p2,r5)).beds.length;   // T5b : ce lit n'est pas publie, le pelerin ne le voit pas, et pourtant le refus ci-dessous le lui apprend
    const g=[code(await C(p2.key).setCouples(r5,1n,[{a:2n,b:3n}])),code(await C(p2.key).setCouples(r5,1n,[{a:0n,b:3n},{a:2n,b:1n}])),code(await C(p2.key).setCouples(r5,1n,[{a:0n,b:1n}])),code(await C(p2.key).setCouples(r5,2n,[{a:0n,b:1n},{a:3n,b:2n}]))];
    ok(await liberer(r5,1n,hD));const h=code(await C(p2.key).setCouples(r5,3n,[{a:2n,b:3n}]));
-   test('S-52b','Deux couples, un seul membre loge, dans un seul des deux hotels : sa paire ne se retire ni ne s echange ; l AUTRE paire se retire et se remet ; le lit libere, la premiere se retire',[a,...g,h].join(','),'ok,bedAssigned,bedAssigned,ok,ok,ok')}
+   test('S-52b','Deux couples, un seul membre loge, dans un seul des deux hotels : sa paire ne se retire ni ne s echange ; l AUTRE paire se retire et se remet ; le lit libere, la premiere se retire ; au moment du refus, le lit (non publie) est absent du dossier du pelerin',[a,...g,h,vus].join(','),'ok,bedAssigned,bedAssigned,ok,ok,ok,0')}
   // ===== Vente annulee =====
   {const x=ok(await C(p4.key).myReservation(r4));ok(await C(p4.key).cancelReservation(r4,x.version,'Voyage reporte (fictif)'));
    const f=await SF(chef,r4),m=await MF(p4,r4);const encore=(await lot()).items.flatMap(r=>r.occupants).filter(o=>o.reservation===r4).length;

@@ -61,6 +61,7 @@ const FAUTES=[
  [AT,"les cinq accords du dossier du vendeur juges un par un, pendant les attentes","          let d1 = await f1; let d2 = await f2; let d3 = await f3; let d4 = await f4; let d5 = await f5;\n          let y1 = yes(d1); let y2 = yes(d2); let y3 = yes(d3); let y4 = yes(d4); let y5 = yes(d5);\n","          let y1 = yes(await f1); let y2 = yes(await f2); let y3 = yes(await f3); let y4 = yes(await f4); let y5 = yes(await f5);\n",["W3-3", "W3-4"]],
  [AT,"un accord echu du dossier du vendeur traite comme un simple refus de ce droit","if (y1 == #registry or y2 == #registry or y3 == #registry or y4 == #registry) { registryFailures += 1; return #err(#registry) };","",["W3-3", "W3-4"]],
  [AT,"un versement qui se fie a la reservation lue AVANT l attente du registre","let ?r = Map.get(reservations, Nat.compare, reservation) else return #err(#notFound);   // relu apres l'attente\n    // Rejeu","let r = r0;\n    // Rejeu",["W3-7"]],
+ [E,"T5 : l avancement du pelerin compte ses lits attribues dans une chambre non publiee","progress = progressOf(r, plan, true); couplesVersion","progress = progressOf(r, plan, false); couplesVersion",["S-37b", "S-46b"]],
 ];
 // Chaque ouvrier compile une copie fautive puis rejoue aussitot sa suite, avec son propre serveur PocketIC et ses propres dossiers
 // temporaires : plusieurs fautes avancent en meme temps (autant que de processeurs, 4 au plus). Aucun cas n'est retire ; les

@@ -60,7 +60,7 @@ function summary(ui,f,r){
   return '<section class="card stack"><h2>Préparation du départ</h2><div class="grid">'+
     [payment,
      ['Pièces validées',p.docsValidated+' / '+p.docsTotal],
-     ['Lits attribués',p.bedsAssigned+' / '+p.bedsTotal],
+     [ui.seller?'Lits attribués':'Lits publiés',p.bedsAssigned+' / '+p.bedsTotal],
      ['Étapes obligatoires',p.stepsDone+' / '+p.stepsRequired]]
       .map(([title,value])=>'<div><div class="muted">'+title+'</div><strong>'+value+'</strong></div>').join('')+
     '</div><h3>Voyageurs</h3><ul>'+r.travelers.map(t=>'<li dir="auto">'+ui.esc(t.name)+'</li>').join('')+'</ul></section>';

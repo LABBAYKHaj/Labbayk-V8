@@ -102,3 +102,22 @@ test('Le suivi explique les refus d’agrément Hajj et de visite libre',async t
     'Cette opération est indisponible.'
   ]);
 });
+
+test('T5 : le pèlerin lit les lits publiés et le vendeur les attributions, sans déduire le départ du compteur',async()=>{
+  const r={id:1n,code:'LAB',seller:{agency:7n},status:{sold:null},soldAt:[1n],
+    travelers:[{name:'A'},{name:'B'}],snapshot:{offerTitle:'Essai',totalXaf:100n}};
+  for(const [seller,count,ready] of [[null,0n,false],[null,2n,false],[null,4n,false],[null,4n,true],[r.seller,4n,true]]){
+    const progress={bedsAssigned:count,bedsTotal:4n,ready,paymentComplete:true,
+      docsValidated:2n,docsTotal:2n,stepsDone:ready?1n:0n,stepsRequired:1n};
+    const f={reservation:r.id,code:r.code,status:r.status,progress,steps:[],
+      ledger:{reservation:r.id,totalXaf:100n,dueXaf:0n},
+      ...(seller?{placements:[]}:{beds:Array.from({length:Number(count)},()=>({}))})};
+    const ui={seller,can:()=>false,action:()=>'',esc:String,
+      call:async method=>({myReservation:r,sellerReservations:{items:[r]},myFile:f,sellerFile:f})[method]};
+    const html=await render(ui,{view:'file',id:r.id,code:r.code,offset:0n,tab:'summary'});
+    const label=seller?'Lits attribués':'Lits publiés';
+    assert.ok(html.includes(label+'</div><strong>'+count+' / 4</strong>'),label);
+    assert.doesNotMatch(html,seller?/Lits publiés/:/Lits attribués/);
+    assert.equal(html.includes('Prêt au départ'),ready);
+  }
+});

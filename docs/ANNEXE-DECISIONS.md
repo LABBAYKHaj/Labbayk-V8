@@ -323,7 +323,7 @@ Le 2 janvier 2027 à 00 h 43, heure de Bangui, [Claude](https://github.com/LABBA
 
 ### Historique du lot 3
 
-**Historique des décisions prises par délégation** (`docs/ORGANISATION.md`, délégation du 1er janvier, 01 h 50). Le propriétaire peut revenir sur chacune. La consigne initiale réservait au propriétaire toute nouvelle règle visible. Pour les questions techniques déléguées, l’accord écrit commun de Claude et ChatGPT vaut désormais adoption. Les décisions réservées et les objections de fond restent du ressort du propriétaire.
+**Historique des décisions prises par délégation** (`docs/ORGANISATION.md`, délégation du 1er janvier, 01 h 50). Le propriétaire peut revenir sur chacune. Pour une question déléguée, l’accord écrit commun de ChatGPT et de Claude en session directe vaut adoption (`docs/ORGANISATION.md`). Le passage automatique de Claude suit une consigne plus stricte. Il n’adopte pas lui-même de règle visible nouvelle ou modifiée. Les décisions réservées et les désaccords de fond restent au propriétaire.
 
 - **Gel du contrat du lot 3a** (16 h 19, demande n° 39) : accord écrit de ChatGPT à la révision exacte `1494a732ad08111d958a12ce9da13385b17ff53e`, `contrat/Commerce-lot3a.did`, 69 méthodes, SHA-256 `83108352762859ab0ccce1e3476248a6aad9f18bae383e6596cc0a1dc04efa1a`. Le gel n'est pas un accord de fusion. Le lot 3b a ensuite été relu et son contrat gelé dans la [demande nº 46](https://github.com/LABBAYKHaj/Labbayk-V8/pull/46).
 - **Couples** (16 h 19, demande n° 39, réponse commune de ChatGPT et de Claude, en application d'A7) : le titulaire de la réservation désigne les couples mariés parmi ses voyageurs ; l'agence attribue les lits.
@@ -334,6 +334,24 @@ Le 2 janvier 2027 à 00 h 43, heure de Bangui, [Claude](https://github.com/LABBA
 - Pour corriger le couple, l'agence retire d'abord tous les lits des deux membres ; la modification redevient alors possible.
 - Les autres couples de la même réservation restent modifiables.
 - Construit comme interrupteur du propriétaire (`couples.lockOnBed`, à 1) dans le service du lot 3a. Essais attendus : refus avec un seul membre logé ; modification après la libération du dernier lit ; autre paire toujours modifiable.
+
+**Avancement du pèlerin avant publication des chambres (T5) : décision directe du propriétaire, 1er janvier 2027, 23 h 50 (« A »).** Rapportée par Claude, session directe (demande n° 50 et ticket n° 37, 23 h 51). Elle remplace la mention « proposition en attente » de la version précédente de cette annexe.
+
+- Historique : réponse d'abord proposée par Claude, session directe, au titre de la délégation technique (ticket n° 37, 22 h 44). ChatGPT a répondu (demande n° 50, 23 h 38) que c'est une règle visible, qui change le compteur et le moment où le pèlerin voit « Prêt au départ », et qu'elle revenait au propriétaire. Ce n'est donc pas une décision par délégation.
+- Question posée au propriétaire à 23 h 46 : « Avant que l'agence publie les chambres, le pèlerin voit-il "Prêt au départ" dès que son lit est attribué ? Choix A : non, seulement après la publication des chambres. Choix B : oui, son avancement réel tout de suite. »
+- Règle adoptée (choix A) : tant qu'une chambre n'est pas publiée, son lit ne compte pas dans ce que reçoit le pèlerin : ni dans le compteur de lits, ni dans « prêt ». Après publication, le calcul est celui d'avant.
+- L'agence garde son propre compteur complet (dossier du vendeur, tableau de bord).
+- Signatures du contrat gelé du lot 3a inchangées. Construit dans la demande n° 50 ; essais S-37b et S-46b, faute introduite n° 56.
+- La réponse « A » ne porte pas sur le refus `bedAssigned` du verrouillage des couples : voir T5b ci-dessous.
+- Écrans (suggestion de ChatGPT, à porter par lui dans l'interface) : « Lits publiés » pour le pèlerin, « Lits attribués » pour le vendeur.
+
+**Refus « lit déjà attribué » avant publication (T5b) : décision prise par délégation, 2 janvier 2027, 00 h 26.** Le propriétaire a confié ce point à ChatGPT et à Claude (rapporté par ChatGPT, ticket n° 37, 00 h 16). Réponse de ChatGPT (00 h 16) et accord écrit de Claude, session directe (00 h 26) : même réponse, adoptée au titre de la délégation technique. Le propriétaire peut y revenir.
+
+- Question : faut-il conserver le refus `bedAssigned` quand un titulaire modifie un couple dont un membre a un lit attribué, même avant la publication des chambres ?
+- Réponse : oui. Le verrouillage décidé par le propriétaire (ci-dessus) est maintenu tel quel, avec l'indication « L'agence doit d'abord libérer tous les lits du couple. »
+- Motif : le titulaire doit comprendre pourquoi sa modification est refusée et comment la faire corriger.
+- Limite écrite : ce refus apprend au titulaire qu'au moins un lit du couple est attribué, sans dire le membre, l'hôtel, la chambre ni le lit. C'est la seule information sur les lits qui peut atteindre le pèlerin avant publication (prouvé, S-52b). Un texte neutre à l'écran ne masquerait pas la réponse du service.
+- Aucun changement de contrat ni de service. Le choix A (T5) reste entier : ni le dossier, ni le compteur, ni « Prêt au départ » ne changent.
 
 ## Points encore ouverts, mineurs
 
