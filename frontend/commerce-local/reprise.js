@@ -7,7 +7,29 @@ const options=form=>[...form.querySelectorAll('.offer-option')];
 const tarifs=box=>box.querySelectorAll('.offer-rate').length;
 const details=form=>[...form.querySelectorAll('details')];
 
-export function retenir(root,page,args){
+// Même référence que newRecord, contrôlée avec le compte et la session.
+export function cleCreation(page,seller){
+  const method=page==='offre-saisie'?'createOffer':page==='offre-hotel'?'createHotel':null;
+  const kind=seller&&Object.keys(seller)[0];
+  if(!method||!['agency','provider'].includes(kind)||typeof seller[kind]!=='bigint')return null;
+  return method+'/'+kind+'/'+seller[kind];
+}
+
+export function repriseAutorisee(draft,page,seller,principal,snapshot){
+  return !!draft.ref && draft.principal===principal && draft.account===snapshot.account &&
+    draft.signature===snapshot.signature && draft.ref===cleCreation(page,seller);
+}
+
+// La confirmation d'une opération incertaine reste prioritaire, sans copie de ses champs.
+export function saisieEnAttente(root,page,args,pending){
+  const ref=cleCreation(page,args.seller);
+  if(!ref||args.hotel||args.offer)return;
+  if(pending.has(ref))return {ref,data:null};
+  const data=retenir(root,page,args);
+  if(data)return {ref,data};
+}
+
+function retenir(root,page,args){
   if(!args.seller||args.hotel||args.offer)return;
   const id=page==='offre-hotel'?'hotelForm':page==='offre-saisie'?'offerForm':null;
   const form=id&&root.querySelector('#'+id);

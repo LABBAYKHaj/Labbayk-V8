@@ -34,6 +34,7 @@ export async function commerce(_,method,seller,token,input){
   if(method==='settings')return [{key:'options.max',value:5n}];
   if(method==='createHotel'||method==='createOffer'){
     envois.push([method,input.name??input.title]);
+    if(window.incertain)throw Object.assign(Error('Réponse perdue'),{code:'unknown'});
     if(window.attente)await new Promise(resolve=>window.reponse=resolve);
     return {id:1n};
   }
@@ -94,6 +95,11 @@ def essai(browser, cas, largeur):
         page.evaluate('window.attente=true')
         clic('Enregistrer')
         page.wait_for_function('!!window.reponse')
+    if cas == 'incertain':
+        page.evaluate('window.incertain=true')
+        clic('Enregistrer')
+        expect(page.locator('#notice19')).to_have_text('Réponse perdue')
+        champ.fill('Ne pas reprendre')
     avant = page.evaluate('controles')
     page.evaluate("""()=>{
       Object.defineProperty(document,'hidden',{value:true, configurable:true});
@@ -124,7 +130,12 @@ def essai(browser, cas, largeur):
     if cas == 'tardif':
         page.evaluate('verrouiller()')
     page.evaluate('window.pause=false; suite()')
-    if cas not in ('hôtel','offre'):
+    if cas == 'incertain':
+        expect(page.get_by_role('heading',name='Confirmation non reçue')).to_be_visible()
+        assert champ.count() == 0
+        assert 'Ne pas reprendre' not in page.locator('#content19').inner_text()
+        assert not page.locator('#content19 input[type=checkbox]').is_checked()
+    elif cas not in ('hôtel','offre'):
         page.wait_for_function("!document.querySelector('#commerce').hasAttribute('aria-busy')")
         assert champ.count() == 0
         assert 'Essai <A>' not in page.locator('#content19').inner_text()
@@ -143,7 +154,7 @@ def essai(browser, cas, largeur):
             clic('Enregistrer')
             clic('Ajouter un hôtel')
             expect(champ).to_have_value('')
-    assert page.evaluate('envois') == ([['createHotel','Essai <A>']] if cas in ('hôtel','envoi') else [])
+    assert page.evaluate('envois') == ([['createHotel','Essai <A>']] if cas in ('hôtel','envoi','incertain') else [])
     assert page.evaluate('!localStorage.length && !sessionStorage.length')
     assert not erreurs, erreurs
     print(cas, largeur, 'OK', flush=True)
@@ -155,6 +166,6 @@ if __name__ == '__main__':
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND','--disable-gpu'])
         for largeur in (320,390,820,1366):
             for cas in ('hôtel','offre','retrait','verrouillage','fermeture','envoi',
-                        'agence','indisponible','modification','tardif'):
+                        'agence','indisponible','modification','tardif','incertain'):
                 essai(browser,cas,largeur)
         browser.close()

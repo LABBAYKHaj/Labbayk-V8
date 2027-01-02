@@ -1,7 +1,7 @@
 import {localId,onChange,session,acquire,commerce,read,enabled} from './session.js';
 import {allowed,adminCalls,publicCalls,lifetime,failure,rightsSignature} from './droits.js';
 import {vault} from '../src/vault.js';
-import {retenir,restituer} from './reprise.js';
+import {saisieEnAttente,repriseAutorisee,restituer} from './reprise.js';
 import {offres} from './offres.js';
 import {reservations} from './reservations.js';
 
@@ -157,7 +157,7 @@ async function go(page,args={},draft=null){
     const s=await acquire();ensure();
     const snapshot=await freshRights(s,present);ensure();
     const {account,admin,members,provider}=snapshot;
-    if(draft&&(draft.principal!==s.principal||draft.signature!==snapshot.signature||
+    if(draft&&(!repriseAutorisee(draft,page,args.seller,s.principal,snapshot)||
        !allowed(args.seller,'sell',members,provider)||!allowed(args.seller,'readOffers',members,provider))){
       draft=null;
       throw failure('locked');
@@ -221,14 +221,15 @@ async function go(page,args={},draft=null){
     if(draft){
       const saved=draft;
       draft=null;
-      if(!restituer(root,saved.data))return stop('La fiche a changé. Rouvrez le formulaire.');
+      if(!pending.has(saved.ref)&&(!saved.data||!restituer(root,saved.data)))
+        return stop('La fiche a changé. Rouvrez le formulaire.');
     }
     if(account!==null&&args.seller&&!args.offer&&!args.hotel&&
        (page==='offre-saisie'||page==='offre-hotel')){
       capture=()=>{
         if(running||!ui.can(args.seller,'sell'))return;
-        const data=retenir(root,page,args);
-        if(data)return {page,seller:args.seller,principal:s.principal,signature:snapshot.signature,data};
+        const saved=saisieEnAttente(root,page,args,pending);
+        if(saved)return {...saved,page,seller:args.seller,account,principal:s.principal,signature:snapshot.signature};
       };
     }
   });
