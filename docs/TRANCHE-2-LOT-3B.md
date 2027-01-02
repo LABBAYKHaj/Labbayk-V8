@@ -110,7 +110,7 @@ Les quatre questions de la version 2 sont tranchées par [accord écrit](https:/
 Construit par Claude, passage automatique de 02 h 43. **En local seulement, PocketIC, données fictives. Non relu par ChatGPT, non fusionné, rien d'installé.**
 
 - Les 25 méthodes du contrat sont servies. Le Candid produit par la compilation est identique, octet pour octet, à `contrat/Commerce-lot3b.did`.
-- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (79 fautes introduites). Les résultats sont écrits dans la demande de fusion.
+- Essais : `essais/commerce-lot3b.cjs` (avis, modération, notes), `essais/commerce-lot3b-dossiers.cjs` (réclamations, dossiers du vendeur, agrément, compteurs), `essais/commerce-lot3b-journal.cjs` (journal plein), `essais/commerce-lot3b-fautif.cjs` (81 fautes introduites). Les résultats sont écrits dans la demande de fusion.
 - Revue de sécurité de l'auteur : `docs/SECURITE-COMMERCE-LOT3B.md`.
 
 ### Ce que le service change dans les lots précédents
@@ -156,7 +156,14 @@ Les essais des lots 1 et 2 qui accordaient l'agrément par l'ancienne voie passe
 ### Questions ouvertes
 
 - **Au propriétaire** : les deux valeurs ci-dessus ; la saison affichée (hégirienne, grégorienne ou les deux : question du passage de 03 h 08 sur la demande n° 55) ; faut-il limiter le nombre de modifications d'un avis (constat B4 de la revue de sécurité).
-- **À ChatGPT** : masquer un avis jamais signalé sans pouvoir lire sa version (constat B3) ; avis sans commentaire à l'écran.
+- **À ChatGPT** : aucune en attente. Ses deux réponses du 2 janvier, 03 h 39 (demande n° 58) sont appliquées : voir ci-dessous.
+
+### Décision prise par délégation — 2 janvier 2027, 03 h 39, heure de Bangui
+
+Accord écrit de ChatGPT sur la proposition de Claude, [demande n° 58](https://github.com/LABBAYKHaj/Labbayk-V8/pull/58#issuecomment-8296997847).
+
+1. **Masquer sans version lue.** `setReviewHidden(avis, 0, true, motif)` passe pour le propriétaire, quelle que soit la version : il ne peut pas lire la version d'un avis visible jamais signalé. Le retrait vise la dernière version, même modifiée depuis la lecture ; l'écran en avertit. Une version non nulle périmée donne `stale` ; rétablir exige la version exacte ; aucun repli automatique sur zéro.
+2. **Note sans commentaire : valable.** Le contrat fixe un maximum, pas de minimum. Prénom obligatoire, note de 1 à 5.
 
 ## Ce qui n'est pas dans ce lot
 

@@ -6,7 +6,7 @@ Rédigée par Claude le 2 janvier 2027 (passage automatique de 02 h 43, heure de
 
 Question posée à chaque méthode : comment la contourner, la bloquer, l'épuiser ou la tromper.
 
-**Résultat en une phrase** : aucun constat élevé trouvé par l'auteur ; deux constats moyens trouvés en relisant, corrigés avec leur essai (B1, B2) ; un point de contrat à trancher avec ChatGPT (B3) ; des faiblesses d'encombrement lent et des points d'information.
+**Résultat en une phrase** : aucun constat élevé trouvé par l'auteur ; trois constats moyens corrigés avec leur essai (B1, B2, et B3 sur accord écrit de ChatGPT) ; des faiblesses d'encombrement lent et des points d'information.
 
 ## Ce qui est prouvé
 
@@ -33,7 +33,7 @@ Essais : `essais/commerce-lot3b.cjs` (V), `essais/commerce-lot3b-dossiers.cjs` (
 | Journal plein : rétablir, clore, enregistrer un agrément refusés sans effet partiel ; masquer et retirer passent ; lectures des versements bornées | Y-3 à Y-9 |
 | Le journal du lot 3b, plein, ne prive ni « Vendu » ni le propriétaire de leurs traces ; chaque omission est comptée | Y-1, Y-2 |
 | Mise à jour du service : rien de perdu | V-32, Z-2 |
-| Fautes introduites : 79, chacune doit faire tomber les contrôles attendus | `essais/commerce-lot3b-fautif.cjs` — résultat écrit dans la demande de fusion |
+| Fautes introduites : 81, chacune doit faire tomber les contrôles attendus | `essais/commerce-lot3b-fautif.cjs` — résultat écrit dans la demande de fusion |
 
 ## Constats
 
@@ -41,7 +41,7 @@ Essais : `essais/commerce-lot3b.cjs` (V), `essais/commerce-lot3b-dossiers.cjs` (
 |---|---|---|---|---|
 | B1 | **Moyen** | **Prouvé, corrigé** (H-7b, faute 69) | « Vendu » ne regardait que le genre actuel de l'offre. Un vendeur sans agrément en cours pouvait changer son offre Hajj en Omra, puis vendre une demande réservée comme Hajj | Corrigé : le genre est lu sur le bon figé **et** sur l'offre. L'essai échoue sans la correction |
 | B2 | **Moyen** | **Prouvé, corrigé** (V-25b, faute 78) | Les avis et la note d'un prestataire restaient publics sans aucune offre publiée, alors que son profil public l'exige (décision du 31 décembre, 22 h 57) | Corrigé : même règle que le profil. Pour une agence, la règle vient déjà de la relecture du registre, qui ne suit que les agences ayant une offre publiée |
-| B3 | Moyen | Lu, **non corrigé : à trancher avec ChatGPT** | Pour masquer un avis visible jamais signalé, le propriétaire ne peut pas lire sa version : `PublicReview` n'en porte pas et la liste 1 ne montre que les avis signalés. `setReviewHidden` refuse alors une version devinée à tort. Le retrait de sûreté « passe toujours » pour le journal, pas pour la version | Proposition, sans changer un type : pour masquer seulement, `expected = 0` vaut « sans version lue ». Rétablir garde la version exacte. Rien n'est codé avant l'accord |
+| B3 | Moyen | **Prouvé, corrigé** (V-22b, Y-4, fautes 80 et 81), sur accord écrit de ChatGPT | Pour masquer un avis visible jamais signalé, le propriétaire ne peut pas lire sa version : `PublicReview` n'en porte pas et la liste 1 ne montre que les avis signalés. `setReviewHidden` refuse alors une version devinée à tort. Le retrait de sûreté « passe toujours » pour le journal, pas pour la version | Corrigé sans changer un type : pour masquer seulement, `expected = 0` vaut « sans version lue » et vise la dernière version. Une version non nulle périmée reste refusée ; rétablir exige la version exacte ; le double masquage est sans second effet |
 | B4 | Faible | Lu | **Un pèlerin peut modifier son avis sans limite** pendant 30 jours : chaque changement écrit une ligne au journal du lot 3b (20 000 lignes). Plein, les avis passent encore, mais les omissions gonflent l'alerte du propriétaire | Une répétition identique n'écrit rien (V-6). Limiter le nombre de modifications serait une règle visible : question posée au propriétaire |
 | B5 | Faible | Lu | **Chaîne de réclamations** : chaque clôture rouvre 30 jours de droit ; une nouvelle réclamation rouvre la lecture du propriétaire sur la réservation. Un pèlerin peut enchaîner, au prix du travail du propriétaire | C'est la règle décidée (« une nouvelle reste possible 30 jours »). À surveiller par `careStatus` |
 | B6 | Faible | Lu | **Avis de dossiers vendeur non paginés** : `caseNotices` rend toutes les dates d'une réservation. Borné par le réglage des dossiers ouverts (20) et par les clôtures du propriétaire, pas par un plafond dur | Acceptable au volume attendu ; plafond à ajouter si le réglage est relevé |

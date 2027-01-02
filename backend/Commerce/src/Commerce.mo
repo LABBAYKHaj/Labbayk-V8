@@ -1761,10 +1761,13 @@ persistent actor class Commerce(registry : Principal) {
         displayName = if bare "" else w.displayName; at = w.at; reply = if bare null else w.reply; hidden = w.hidden; version = w.version;
         reports = w.reports; lastReason = w.lastReason; lastAt = w.lastAt; hiddenReason = w.hiddenReason; hiddenAt = w.hiddenAt} }); total = all.size(); anchor = careSeq}) };
   public shared ({caller}) func setReviewHidden(review : ReviewId, expected : Version, hidden : Bool, reason : Text) : async CareResult<Version> {
+    // Pour MASQUER seulement, expected = 0 vaut « sans version lue » (accord ecrit de ChatGPT, demande n° 58) : le proprietaire ne peut pas lire la
+    // version d'un avis visible jamais signale, et le retrait de surete vise alors la derniere version. Toute version non nulle perimee reste refusee ;
+    // retablir exige la version exacte (les versions commencent a 1 : zero est toujours perime).
     if (not okText(reason, 300)) return #err(#invalid("reason"));
     switch (await* asAdmin(caller)) { case (?e) return #err(e); case null {} };
     let ?w = Map.get(reviewRows, Nat.compare, review) else return #err(#notFound);
-    if (w.version != expected) return #err(#stale); if (w.hidden == hidden) return #err(#conflict);
+    if (w.version != expected and not (hidden and expected == 0)) return #err(#stale); if (w.hidden == hidden) return #err(#conflict);
     // Masquer est un retrait de surete : il passe toujours, l'omission de trace est comptee. Retablir exige sa trace (A15) : sinon refus, rien ne change.
     if (hidden) { logSensitive(caller, "review.hidden", review) } else { if (not logMust(caller, "review.restored", review, false)) return #err(#unavailable) };
     // hiddenReason et hiddenAt portent le DERNIER masquage ; un retablissement ne les efface pas.

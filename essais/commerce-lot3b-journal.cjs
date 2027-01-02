@@ -82,8 +82,8 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
   ok(await C(p1.key).openClaim(r1,(await RV(p1,r1)).version,'Reclamation fictive 1'));ok(await C(p2.key).openClaim(r2,(await RV(p2,r2)).version,'Reclamation fictive 2'));
   test('Y-3','Tant qu il reste de la place : masquer, retablir et clore une reclamation passent (trois lignes, budget plein ensuite)',
    [J(await prop.setReviewHidden(a1,2n,true,'Masquage fictif')),J(await prop.setReviewHidden(a1,3n,false,'Retablissement fictif')),code(await prop.closeClaim(r1,(await RV(p1,r1)).version,'Conclusion fictive')),await omis()-u0].join(' | '),J({ok:3n})+' | '+J({ok:4n})+' | ok | 4');
-  test('Y-4','Budget plein : MASQUER passe toujours (retrait de surete), l omission est comptee ; l avis sort bien de la liste publique',
-   [J(await prop.setReviewHidden(a2,1n,true,'Masquage fictif')),await omis()-u0,ok(await anonyme.publicReviews({seller:[],offer:[]},0n,50n)).items.some(x=>x.id===a2)].join(' | '),J({ok:2n})+' | 5 | false');
+  test('Y-4','Budget plein : MASQUER passe toujours, meme sans version lue (retrait de surete), l omission est comptee ; l avis sort bien de la liste publique',
+   [J(await prop.setReviewHidden(a2,0n,true,'Masquage fictif')),await omis()-u0,ok(await anonyme.publicReviews({seller:[],offer:[]},0n,50n)).items.some(x=>x.id===a2)].join(' | '),J({ok:2n})+' | 5 | false');
   test('Y-5','Budget plein : RETABLIR est refuse (unavailable) ; l avis reste masque, sa version ne bouge pas ; le refus est compte',
    [code(await prop.setReviewHidden(a2,2n,false,'Retablissement fictif')),(x=>x.hidden+'/'+x.version)(ok(await vente.sellerReviews(sA,0n,50n)).items.find(x=>x.id===a2)),await omis()-u0].join(' | '),'unavailable | true/2 | 6');
   {const v=(await RV(p2,r2)).version;
