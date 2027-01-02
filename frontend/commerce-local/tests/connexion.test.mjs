@@ -17,7 +17,7 @@ test('Limiter les deux cibles à la boucle locale et interdire une confusion d�
   for(const id of ['aaaaa-aa','2vxsx-fae','',null,'0'])assert.throws(()=>targets(4980,r,id));
 });
 test('Contrat du lot 2, noms et sens des 46 appels',()=>{
-  const {idlFactory}=createRequire(import.meta.url)('../../../backend/Commerce/build/Commerce.idl.cjs');
+  const {idlFactory}=createRequire(import.meta.url)('../../reference/Commerce-lot2.idl.cjs');
   const service=new Map(idlFactory({IDL})._fields);
   assert.equal(service.size,46);
   assert.deepEqual(new Set(service.keys()),methods);
@@ -66,7 +66,7 @@ test('Le SDK associe le certificat au bon hello sans lecture supplémentaire',as
   const {commerceActor}=await import('../transport.js');
   const {LookupPathStatus}=await import('@icp-sdk/core/agent');
   const {lebEncode}=await import('@icp-sdk/core/candid');
-  const {idlFactory}=createRequire(import.meta.url)('../../../backend/Commerce/build/Commerce.idl.cjs');
+  const {idlFactory}=createRequire(import.meta.url)('../../reference/Commerce-lot2.idl.cjs');
   const hello=new Map(idlFactory({IDL})._fields).get('hello');
   const now=1798761600123456789n;
   let response={ok:{browseOpen:true,account:[],admin:false,validUntil:now+15000000000n}};

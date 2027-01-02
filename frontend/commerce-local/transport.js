@@ -1,7 +1,7 @@
 import {HttpAgent,Actor,lookupResultToBuffer} from '@icp-sdk/core/agent';
 import {lebDecode,PipeArrayBuffer} from '@icp-sdk/core/candid';
 import {idlFactory as r4} from '../src/registry.cjs';
-import {idlFactory as commerce} from '../../backend/Commerce/build/Commerce.idl.cjs';
+import {idlFactory as commerce} from '../reference/Commerce-lot2.idl.cjs';
 
 // Seul hello a besoin du certificat déjà vérifié par le SDK pour cet appel.
 // Garder l'heure en nanosecondes. Aucun appel d'heure ni changement de Candid.

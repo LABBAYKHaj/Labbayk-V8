@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {IDL} from '@icp-sdk/core/candid';
-import {idlFactory} from '../../../backend/Commerce/build/Commerce.idl.cjs';
+import {idlFactory} from '../../reference/Commerce-lot2.idl.cjs';
 import {allowed,rates,reservations,sendBooking} from '../reservations.js';
 import {fromReservation,bookingDate} from '../reservations-pdf.js';
 

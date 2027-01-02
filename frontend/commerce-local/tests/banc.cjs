@@ -1,6 +1,6 @@
 'use strict';
 // Entrée/sortie standard réservée à la répétition navigateur. Aucun serveur.
-// Les appels passent par les deux Wasm recompilés et leurs interfaces Candid.
+// Les appels passent par R4 recompilé et Commerce lot 2 gelé et leurs interfaces Candid.
 // V8 simule l'API IC, les identités de test et l'horloge, sans filtre d'entrée
 // de la réplique, consensus, signature ni essai de coût. Rejouer sur PocketIC.
 const assert = require('node:assert/strict');
@@ -28,8 +28,9 @@ function load(dir, name, contract, interfaceHash) {
 }
 const registry = load('essai-1c/Entreprise', 'Entreprise', 'contrat/Entreprise.did',
   '543b06beac22e05a39e0e9fca8ee2886f4d8d50215c68f8fa50f6393db8899fb');
-const commerce = load('Commerce', 'Commerce', 'contrat/Commerce-lot2.did',
-  '0a21dfac1c2f9656dc49ecb41033f6e0721ce61864d51ef82e4b2f3a309a70ba');
+const lot2 = require('../lot2.cjs')();
+const {idlFactory} = require('../../reference/Commerce-lot2.idl.cjs');
+const commerce = {wasm: lot2, idlFactory, methods: new Map(idlFactory({IDL})._fields)};
 assert.equal(commerce.methods.size, 46);
 const sim = Local.create();
 const principal = text => Principal.fromText(text);
