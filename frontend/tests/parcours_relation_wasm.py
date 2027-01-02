@@ -1,6 +1,7 @@
 """Les écrans du lot 3b utilisent deux modules Wasm en mémoire, sans serveur."""
 import json
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
 
@@ -80,6 +81,8 @@ def _scenario(browser, width, height, proc):
         page = ctx.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.expose_function("appelLab", request)
+        # Même date fictive que celle des deux modules, y compris pour l’échéance.
+        page.clock.set_fixed_time(datetime(2027, 1, 2, 12, tzinfo=timezone.utc))
         page.goto(URL + "index.html")
         page.set_default_timeout(5000)
         _views(page, calls, exchange)
@@ -148,7 +151,10 @@ def _views(page, calls, exchange):
     absent(reason)
     click("Relire mon espace")
     visit("seller", "claims")
-    row = root.locator("article").filter(has_text=reason)
+    # La fiche est imbriquée dans la carte qui porte le bouton de reprise.
+    expect(root.get_by_text(reason, exact=True)).to_have_count(1)
+    recognize = page.get_by_role("button", name="Je reconnais le dossier")
+    row = root.locator("article").filter(has_text=reason, has=recognize)
     expect(row).to_have_count(1)
     row.get_by_role("button", name="Je reconnais le dossier").click()
     ready()
