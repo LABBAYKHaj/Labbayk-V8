@@ -55,7 +55,7 @@ test('Les 25 méthodes 3b et les cinq appels antérieurs sont les seuls exposés
   const methods=[...results].filter(([,r])=>r.startsWith('CareResult')).map(([m])=>m);
   assert.equal(methods.length,25);
   assert.deepEqual(Object.keys(createDemo()('public')).sort(),[...methods,
-    'setHajjApproved','openClaim','myReservation','claims','claimReservation'].sort());
+    'settings','setHajjApproved','openClaim','myReservation','claims','claimReservation'].sort());
 });
 
 test('Avis, délais, réponse unique et pagination sans mélange entre profils',async()=>{

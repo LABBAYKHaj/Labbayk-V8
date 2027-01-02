@@ -12,6 +12,26 @@ def parcours_relation(browser):
         for nom in ("index.html", "style.css", "app.js", "contrat.js", "demo.js",
                     "avis.js", "agrement.js", "reclamations.js")
     }
+    # Seulement dans la copie interceptée. Le simulateur enregistre le dossier,
+    # puis la première réponse se perd. Compter aussi tout envoi en double.
+    source = fichiers[origine + "app.js"]
+    cible = b"const actorFor = createDemo();"
+    assert source.count(cible) == 1
+    fichiers[origine + "app.js"] = source.replace(cible, b"""
+const simulate = createDemo({commentMax:120});
+window.depots = 0;
+const actorFor = (...args) => {
+  const actor = simulate(...args);
+  const submit = actor.openSellerCase;
+  actor.openSellerCase = async (...fields) => {
+    const n = ++window.depots;
+    const result = await submit(...fields);
+    if (n === 1 && 'ok' in result) throw Error('perte simulee');
+    return result;
+  };
+  return actor;
+};
+""")
     types = {"html": "text/html", "js": "text/javascript", "css": "text/css"}
 
     for largeur, hauteur in ((320, 640), (390, 844), (820, 1180), (1366, 768)):
@@ -75,6 +95,7 @@ def _verifier_ecrans(page):
             assert valeur not in contenu, f"Donnée restée à l'écran : {valeur}"
 
     ouvrir("pilgrim", "personal")
+    expect(resultat).to_contain_text("120 caractères maximum")
     resultat.locator('input[name="rating"][value="4"]').check()
     resultat.locator('[name="displayName"]').fill("Démo")
     avis = "Séjour fictif <em>très agréable</em>"
@@ -87,6 +108,7 @@ def _verifier_ecrans(page):
 
     ouvrir("seller", "seller")
     recu = resultat.locator("article").filter(has_text=avis)
+    expect(recu).to_contain_text("120 caractères maximum")
     recu.locator('[name="reply"]').fill("Merci pour ce retour.")
     bouton("Publier la réponse", recu)
     expect(recu.locator("form")).to_have_count(0)
@@ -119,7 +141,17 @@ def _verifier_ecrans(page):
     absents(demande)
     resultat.locator('[name="text"]').fill(motif)
     bouton("Ouvrir un dossier")
+    expect(page.get_by_role("status")).to_contain_text("Réponse incertaine")
+    absents(motif)
+    bouton("Relire mon espace")
+    ouvrir("seller", "claims")
+    expect(resultat).to_contain_text("Réponse incertaine")
     expect(resultat).to_contain_text(motif)
+    bouton("Je reconnais le dossier nº 3")
+    expect(resultat).not_to_contain_text("Réponse incertaine")
+    expect(resultat).to_contain_text("Nouvelle réclamation de l’agence")
+    expect(resultat.get_by_text(motif, exact=True)).to_have_count(1)
+    assert page.evaluate("window.depots") == 1
     ouvrir("pilgrim", "claims")
     expect(resultat.locator("li")).to_have_count(2)
     absents(motif)
@@ -153,10 +185,12 @@ def _verifier_ecrans(page):
     bouton("Réclamations des pèlerins")
     expect(resultat).to_contain_text(conclusion)
     absents(demande, "RECU-1")
-    ouvrir("commercial", "claims")
-    expect(resultat).to_contain_text(conclusion)
-    expect(resultat.locator("form")).to_have_count(0)
-    absents(demande, motif, "RECU-1", "Dossiers de l’agence", "Clôturer le dossier")
+    for profil in ("commercial", "files", "accounting", "logistics"):
+        ouvrir(profil, "claims")
+        expect(resultat).to_contain_text(conclusion)
+        expect(resultat.locator("form")).to_have_count(0)
+        absents(demande, motif, "RECU-1", "Dossiers de l’agence", "Clôturer le dossier")
+        expect(navigation.locator('[data-view="seller"]')).to_have_count(0)
     ouvrir("pilgrim", "claims")
     expect(resultat).to_contain_text(conclusion)
     expect(resultat).to_contain_text(demande)

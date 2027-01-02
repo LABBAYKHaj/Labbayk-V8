@@ -257,3 +257,22 @@ test('Réponse vendeur à un avis inconnu, même refus que le service', async ()
   const seller=createDemo()('seller');
   assert.deepEqual((await seller.replyReview(999n,1n,'Réponse')).err,{forbidden:null});
 });
+
+for (const role of ['files','accounting','logistics']) {
+  test('Conclusions seules dans la bonne agence · '+role,async()=>{
+    const demo=createDemo();
+    const v=(await demo('pilgrim').openClaim(1n,1n,'Message privé')).ok;
+    await demo('admin').closeClaim(1n,v,'Réponse partagée');
+    const actor=demo(role,{[role]:1n});
+    const view=screen('commercial',actor);
+    const html=await view.show();
+    assert.match(html,/Réponse partagée/);
+    assert.doesNotMatch(html,/Message privé|Ouvrir un dossier|Clôturer|Dossiers de l’agence/);
+    assert.deepEqual(view.calls.map(([name])=>name),['sellerClosedClaims']);
+    for(const wrong of [{[role]:2n},{chef:1n},{}]){
+      await assert.rejects(screen('commercial',demo(role,wrong)).show(),/autorisée/);
+    }
+    assert.deepEqual(await actor.mySellerCases({agency:1n},0n,8n),{err:{forbidden:null}});
+    assert.deepEqual(await actor.openSellerCase(1n,'clé','motif'),{err:{forbidden:null}});
+  });
+}

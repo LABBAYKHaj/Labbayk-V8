@@ -298,3 +298,42 @@ test('Signalements par profil et jour UTC avec une limite réduite, et note rép
   assert.equal((await p.postReview(1n,1n,note)).ok,1n);
   assert.deepEqual((await p.myReview(1n)).ok.review[0].editedAt,[]);
 });
+
+test('Le plafond du service borne le commentaire et la réponse en signes Unicode',async()=>{
+  const demo=createDemo({commentMax:120});
+  const p=screen('pilgrim',demo('pilgrim')), s=screen('seller',demo('seller'));
+  const max='🌙'.repeat(120);
+  assert.match(await p.show(personnel),/120 caractères maximum/);
+  await assert.rejects(p.click('Publier mon avis',{...input,comment:max+'x'}),/120 signes/);
+  assert.equal(p.writes.length,0);
+  await p.click('Publier mon avis',{...input,comment:max});
+  assert.match(await s.show(agence),/120 caractères maximum/);
+  await assert.rejects(s.click('Publier la réponse',{reply:max+'x'}),/120 signes/);
+  assert.equal(s.writes.length,0);
+  await s.click('Publier la réponse',{reply:max});
+  assert.equal(s.writes[0].at(-1),max);
+});
+
+test('Réglage absent, ambigu ou invalide, aucune saisie fondée sur une limite inventée',async()=>{
+  const good={key:'review.commentMax',value:300n,min:100n,max:1000n,default:1000n,version:1n};
+  for(const bad of [[],[good,good],...[99n,1001n,'200',undefined].map(value=>[{...good,value}]),{ok:[good]}]){
+    const actor=createDemo()('pilgrim');
+    actor.settings=async()=>bad;
+    await assert.rejects(screen('pilgrim',actor).show(personnel),/indisponible/);
+  }
+});
+
+test('Réglage relu à chaque affichage et refus après changement de profil',async()=>{
+  const actor=createDemo()('pilgrim');
+  let value=200n;
+  actor.settings=async()=>[{key:'review.commentMax',value,min:100n,max:1000n,default:1000n,version:1n}];
+  const p=screen('pilgrim',actor);
+  assert.match(await p.show(personnel),/200 caractères/);
+  value=100n;
+  assert.match(await p.show(personnel),/100 caractères/);
+  let active=true;
+  const invoke=transport(actor,'pilgrim',()=>active);
+  const reading=invoke(false,'settings');
+  active=false;
+  await assert.rejects(reading,/Session terminée/);
+});

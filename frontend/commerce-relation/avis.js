@@ -54,6 +54,16 @@ export async function publics(ui){
         reason=>ui.write('reportReview',r.id,reason));
     });
 }
+async function reviewLimit(ui){
+  const rows=(await ui.call('settings')).filter(row=>row?.key==='review.commentMax');
+  const value=rows[0]?.value;
+  // Bornes du lot 3b, jamais de valeur de secours si le réglage est absent.
+  if(rows.length!==1 || typeof value!=='bigint' || value<100n || value>1000n)
+    throw Error('Limite des commentaires indisponible. Relisez votre espace.');
+  return Number(value);
+}
+const limitHint=max=>(max===1000?'1 000':String(max))+' caractères maximum.';
+
 export async function personnel(ui){
   const {call,reservation,esc,date}=ui;
   const state=await call('myReview',reservation);
@@ -66,32 +76,34 @@ export async function personnel(ui){
   if(blocked)return summary+'<section class="card stack"><h2>Avis indisponible</h2><p>'+
     ('notSold' in blocked?'La vente reste à confirmer.':'Le délai de publication ou de modification est terminé.')+
     '</p>'+deadline+'</section>';
+  const max=await reviewLimit(ui);
   const rating=[1,2,3,4,5].map(n=>'<label><input type="radio" name="rating" value="'+n+
     '" required '+(r?.rating===n?'checked':'')+'><span>'+n+' ★</span></label>').join('');
   const fields='<fieldset><legend>Votre note sur 5</legend><div class="rating">'+rating+'</div></fieldset>'+
     '<label>Prénom affiché<input name="displayName" autocomplete="off" required value="'+esc(r?.displayName)+'"></label>'+
     '<label>Votre commentaire (facultatif)<textarea name="comment" rows="4">'+esc(r?.comment)+'</textarea></label>'+
-    '<p class="muted">1 000 caractères maximum. Votre prénom et votre avis seront publics. Évitez les coordonnées et les numéros de dossier.</p>';
+    '<p class="muted">'+limitHint(max)+' Votre prénom et votre avis seront publics. Évitez les coordonnées et les numéros de dossier.</p>';
   return summary+'<section class="card stack"><h2>'+(r?'Modifier mon avis':'Comment s’est passé votre séjour ?')+'</h2>'+
     deadline+ui.form(r?'Enregistrer mon avis':'Publier mon avis',fields,fd=>{
       const rating=Number(fd.get('rating')), displayName=text(fd,'displayName'), comment=text(fd,'comment');
       if(!Number.isInteger(rating)||rating<1||rating>5||!displayName)
         throw Error('Vérifiez votre note, le prénom et la longueur du commentaire.');
       borne(displayName,40,'le prénom');
-      borne(comment,1000,'le commentaire');
+      borne(comment,max,'le commentaire');
       return ui.write('postReview',reservation,r?.version??0n,{rating,displayName,comment});
     })+'</section>';
 }
 export async function agence(ui){
   const p=await ui.page('sellerReviews',ui.seller);
   if(p.items.some(r=>'reservation' in r||'account' in r))throw Error('Liste des avis incohérente.');
+  const max=p.items.some(r=>!r.reply.length)?await reviewLimit(ui):null;
   return '<h2>Avis reçus</h2>'+liste(p,r=>(r.hidden?'<span class="badge">Masqué</span>':'')+
     contenu(ui,r)+(r.reply.length?'':ui.form('Publier la réponse',
     '<label>Réponse publique de l’agence<textarea name="reply" rows="2" required></textarea></label>'+
-    '<p class="muted">Une seule réponse par avis.</p>',fd=>{
+    '<p class="muted">Une seule réponse par avis. '+limitHint(max)+'</p>',fd=>{
       const reply=text(fd,'reply');
       if(!reply)throw Error('Saisissez votre réponse.');
-      return ui.write('replyReview',r.id,r.version,borne(reply,1000,'la réponse'));
+      return ui.write('replyReview',r.id,r.version,borne(reply,max,'la réponse'));
     })));
 }
 export async function moderation(ui){

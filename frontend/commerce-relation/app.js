@@ -16,10 +16,13 @@ const sections = {
   moderation: ['Modération', moderation],
   hajj: ['Agrément Hajj', agrement]
 };
+// Profils de la simulation uniquement. Même vue restreinte pour les quatre lecteurs.
+const readers = {commercial:'Commercial',files:'Dossiers',accounting:'Comptabilité',logistics:'Logistique'};
 const profiles = {
   pilgrim: ['Mon séjour', 'Séjour à La Mecque · Agence Démo', ['personal', 'claims', 'public', 'hajj']],
   seller: ['Mon agence', 'Chef d’agence · Agence Démo', ['seller', 'claims', 'public', 'hajj']],
-  commercial: ['Mon agence', 'Commercial · Agence Démo', ['claims', 'hajj']],
+  ...Object.fromEntries(Object.entries(readers).map(([key,name])=>
+    [key,['Mon agence',name+' · Agence Démo',['claims','hajj']]])),
   admin: ['Suivi des dossiers', 'Espace du propriétaire', ['overview', 'moderation', 'public', 'claims', 'hajj']],
   public: ['Agence Démo', 'Séjour à La Mecque · Visite libre', ['public', 'hajj']]
 };
@@ -90,7 +93,9 @@ async function show(view, params = {}, success = '') {
   view ??= tabs[0];
   if (!tabs.includes(view)) return fail(Error('Vue indisponible.'), true);
   const [label, render] = sections[view];
-  const invoke = transport(actorFor(who, who === 'commercial' ? {commercial:1n} : undefined), who, current);
+  const reader = Object.hasOwn(readers,who);
+  const viewRole = reader ? 'commercial' : who;
+  const invoke = transport(actorFor(who, reader ? {[who]:1n} : undefined), viewRole, current);
 
   // Les données et les actions du détail ne sont jamais dans l’URL ou l’historique.
   function bind(fn) {
@@ -100,7 +105,7 @@ async function show(view, params = {}, success = '') {
     return id;
   }
   const ui = {
-    caseKeys:caseKeys(), role:who, reservation:1n, agency:1n, seller:{agency:1n}, offer:1n, params,
+    caseKeys:caseKeys(), role:viewRole, reservation:1n, agency:1n, seller:{agency:1n}, offer:1n, params,
     esc, money, date,
     call:(...args) => invoke(false, ...args),
     page:(...args) => page(ui, ...args),
