@@ -151,8 +151,11 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    [J(await prop.setHajjApproved(A,1n,false)),await etat(),await publicH(),await profilH(),await settle(21_000).then(catalogue)].join(' | '),J({ok:2n})+' | v2/aucun | aucun | false | omra+omra+omra');
   test('H-7','A18 : agrement retire, la demande Hajj en attente est gardee ; « Vendu » est refuse (hajjNotApproved) ; la vente Hajj deja faite n est pas touchee ; une vente Omra passe',
    [code(await vente.markSold(rh1,1n,0n)),Object.keys((await RV(p6,rh1)).status)[0],Object.keys((await RV(p4,rh0)).status)[0],code(await vente.markSold(r2,(await RV(p2,r2)).version,0n))].join(','),'hajjNotApproved,reserved,sold,ok');
+  const hajjMaj=x=>({...hajj,...x,options:[{...hajj.options[0],id:[1n]}]});
+  test('H-7b','Le vendeur change le genre de l offre en Omra : la demande reservee comme Hajj reste refusee a « Vendu » (le bon fige fait foi), et reste une demande',
+   [code(await vente.updateOffer(oH,await OV(oH),hajjMaj({kind:{omra:null},rubric:{lodging:null},tier:[]}))),code(await vente.markSold(rh1,1n,0n)),Object.keys((await RV(p6,rh1)).status)[0]].join(','),'ok,hajjNotApproved,reserved');
   test('H-8','Nouvelle attribution apres retrait : la version se lit dans la reponse vide (2) ; une version perimee est refusee par les deux methodes ; octroi accepte (3) ; « Vendu » repasse',
-   [code(await prop.setHajjApproval(A,1n,AGR)),code(await prop.setHajjApproved(A,1n,false)),J(await prop.setHajjApproval(A,2n,AGR)),await etat(),code(await vente.markSold(rh1,1n,0n))].join(' | '),'stale | stale | '+J({ok:3n})+' | v3/en cours 20281231 | ok');
+   [code(await prop.setHajjApproval(A,1n,AGR)),code(await prop.setHajjApproved(A,1n,false)),J(await prop.setHajjApproval(A,2n,AGR)),await etat(),await vente.updateOffer(oH,await OV(oH),hajjMaj({})).then(async u=>code(u)+'/'+code(await vente.markSold(rh1,1n,0n)))].join(' | '),'stale | stale | '+J({ok:3n})+' | v3/en cours 20281231 | ok/ok');
   test('H-9','Renouvellement par la meme voie : le compteur avance (4), l echeance change ; le retrait reste possible ensuite avec cette version',
    [J(await prop.setHajjApproval(A,3n,{...AGR,number:'AGR-FICTIF-002',validUntil:20270110})),await etat()].join(' | '),J({ok:4n})+' | v4/en cours 20270110');
   test('H-10','Prestataire : jamais d agrement Hajj ; la lecture publique ne rend rien pour un numero qui n est pas une agence agreee',[(r=>'ok' in r?r.ok.length:code(r))(await anonyme.hajjApproval(Bg))].join(','),'0');

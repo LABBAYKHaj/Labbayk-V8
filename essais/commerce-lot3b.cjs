@@ -147,6 +147,17 @@ let pass=0,fail=0;const test=(id,label,value,expected)=>{const g=String(value)==
    ok(await e.setHold(A,false,ok(await e.agency(A)).version));await settle(21_000);
    test('V-25','Agence suspendue au registre : ses avis et ses notes sortent des lectures publiques, puis reviennent a la levee de la suspension',[fermes,(await pub()).total,await note()].join(' | '),'0,aucune,aucune | 3 | 367/3')}
 
+  // Prestataire : meme regle que son profil public — actif ET au moins une offre publiee.
+  {ok(await prop.setProvider(prov.account,0n,'Prestataire Fictif',[{visa:null}],true));const pr=C(prov.key);
+   const oV=ok(await pr.createOffer(sP,'visa',{kind:{omra:null},rubric:{visa:null},tier:[],title:'Visa Essai',about:'fictif',departure:[],return:[],depositXaf:[],options:[opt('Visa seul',[],[prix(null,50_000n)])]}));ok(await pr.publishOffer(oV,1n));await settle(21_000);
+   const vo=async()=>ok(await pr.sellerOffers(sP,0n,50n)).items[0].version;
+   const r9=ok(await C(p9.key).reserve('r9',{offer:oV,option:1n,offerVersion:await vo(),beds:[],travelers:T('R9','H'),couples:0,contact:'+236 70 00 00 01',note:''}));ok(await pr.markSold(r9,1n,0n));
+   ok(await C(p9.key).postReview(r9,0n,avis(5,'Visa rapide (fictif)','Issa')));
+   const vus=async()=>(await pub(anonyme,{seller:[sP],offer:[]})).total;const avant=await vus();
+   ok(await pr.suspendOffer(oV,await vo()));await settle(21_000);const sans=await vus();ok(await pr.resumeOffer(oV,await vo()));await settle(21_000);
+   test('V-25b','Prestataire : son avis est public tant qu il a une offre publiee ; offre retiree, l avis sort des lectures publiques ; offre remise, il revient ; le prestataire le lit toujours',
+    [avant,sans,await vus(),ok(await pr.sellerReviews(sP,0n,50n)).total].join(','),'1,0,1,1')}
+
   // ===== Seuil regle par le proprietaire =====
   {const k='review.ratingMin';const v=(await anonyme.settings()).find(x=>x.key===k);
    test('V-26','Seuil de la note : reglage du proprietaire, refuse a un chef ; a 4, trois avis visibles ne suffisent plus ; a 1, l offre 2 affiche sa note',

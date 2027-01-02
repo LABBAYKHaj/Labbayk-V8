@@ -1142,7 +1142,8 @@ persistent actor class Commerce(registry : Principal) {
     if (paidXaf > r.snapshot.totalXaf) return #err(#invalid("paidXaf"));
     let ?o = Map.get(offers, Nat.compare, r.offer) else return #err(#invalid("offer"));
     // A18 (lot 3b) : agrement Hajj retire ou echu, la demande est gardee et reste annulable, mais « Vendu » est refuse tant que l'agrement n'est pas en cours.
-    if (o.kind == #hajj and not hajjOk(o.seller)) return #err(#hajjNotApproved);
+    // Le genre est lu sur le bon fige ET sur l'offre : changer le genre de l'offre apres coup ne fait pas passer une demande Hajj.
+    if ((o.kind == #hajj or r.snapshot.kind == #hajj) and not hajjOk(o.seller)) return #err(#hajjNotApproved);
     if (o.status != #published or publishable(o) != null) return #err(#invalid("offer"));   // offre retiree, bloquee ou agrement retire : pas de vente
     let ?cur = optionHotels(o, r.option) else return #err(#invalid("option"));
     if (not sameHotels(cur, r.hotels)) return #err(#invalid("option"));   // l'option ne cite plus les hotels du bon : on ne debite jamais un autre hotel
@@ -1668,14 +1669,12 @@ persistent actor class Commerce(registry : Principal) {
   let reportDays = Map.empty<Nat, (Int, Nat)>();     // par compte : (jour, signalements ce jour-la)
   // Journal du lot 3b : a part des deux autres, pour qu'aucun avis ni signalement ne prive « Vendu », les versements ou le proprietaire de leurs traces.
   // Les actes du proprietaire (masquer, retablir, clore, agreer) vont au journal principal, budget de l'administration, comme bloquer et debloquer.
-  let careJournal = Map.empty<Nat, Event>(); var nextCare : Nat = 0; var careMust : Nat = 0; var careOrd : Nat = 0; var careUnlogged : Nat = 0;
-  transient let MAX_CARE_MUST : Nat = 20_000; transient let MAX_CARE_ORD : Nat = 20_000;
+  // Ses lignes sont ordinaires (avis, reponse, signalement, ouverture d'un dossier vendeur) : journal plein, l'action passe et l'omission est comptee.
+  let careJournal = Map.empty<Nat, Event>(); var nextCare : Nat = 0; var careOrd : Nat = 0; var careUnlogged : Nat = 0;
+  transient let MAX_CARE_ORD : Nat = 20_000;
   func clog(who : Principal, what : Text, subject : Nat) {
     if (careOrd >= MAX_CARE_ORD) { careUnlogged += 1; unlogged += 1; return };
     Map.add(careJournal, Nat.compare, nextCare, {at = Time.now(); who; what; subject; sensitive = false}); nextCare += 1; careOrd += 1 };
-  func cMust(who : Principal, what : Text, subject : Nat) : Bool {
-    if (careMust >= MAX_CARE_MUST) { careUnlogged += 1; unlogged += 1; return false };
-    Map.add(careJournal, Nat.compare, nextCare, {at = Time.now(); who; what; subject; sensitive = true}); nextCare += 1; careMust += 1; true };
   func daysNs(k : Text) : Int { setting(k) * DAY_NS };
   // Le pelerin et SA reservation : compte lu au registre a chaque appel ; la reservation d'un autre est « introuvable », jamais « interdite ».
   func mineC(caller : Principal, reservation : ReservationId) : async* {#ok : Reservation; #err : Error} {
@@ -1772,9 +1771,11 @@ persistent actor class Commerce(registry : Principal) {
     let n = if hidden ({w with hidden = true; hiddenReason = ?reason; hiddenAt = ?Time.now(); hiddenBy = ?caller; version = w.version + 1}) else ({w with hidden = false; version = w.version + 1});
     Map.add(reviewRows, Nat.compare, w.id, n); careSeq += 1; #ok(n.version) };
   // ----- Lectures publiques rapides : meme porte que le catalogue ; seulement les avis visibles d'un vendeur presentable -----
+  // Une agence n'est « vue » du service que si elle a au moins une offre publiee (relecture du registre) : sans offre publiee, ni avis ni note publics.
   func sellerShown(s : Seller) : Bool { switch s {
     case (#agency a) { switch (Map.get(seen, Nat.compare, a)) { case (?x) x.state == #active; case null false } };
-    case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.active; case null false } } } };
+    // Prestataire : meme regle que son profil public (31 decembre 2026, 22 h 57) — actif ET au moins une offre publiee.
+    case (#provider p) { switch (Map.get(providerRows, Nat.compare, p)) { case (?x) x.active and Map.any(offers, func(_ : Nat, r : OfferRow) : Bool { r.status == #published and r.seller == s }); case null false } } } };
   func ratingOf(pred : ReviewRow -> Bool) : ?Rating {
     var count : Nat = 0; var sum : Nat = 0;
     for (w in Map.values(reviewRows)) { if (not w.hidden and pred(w)) { count += 1; sum += Nat8.toNat(w.rating) } };
