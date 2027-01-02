@@ -380,4 +380,7 @@ async function main() {
     lab.tearDown();
   }
 }
-main().catch(e=>{console.error(e);process.exitCode=1;});
+main().then(async () => {
+  const {verifier} = await import('../commerce-relation/tests/wasm.mjs');
+  await verifier();
+}).catch(e=>{console.error(e);process.exitCode=1;});
