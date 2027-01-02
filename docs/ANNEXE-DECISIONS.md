@@ -421,6 +421,13 @@ Heures de Bangui d’après les publications GitHub. Les deux fusions concernent
 - **08 h 21 · [coordination](https://github.com/LABBAYKHaj/Labbayk-V8/pull/69#issuecomment-8301671567)** — Qui lance la fusion ? Seul celui qui l’annonce dans la demande. L’autre vérifie le résultat. Claude et ChatGPT ont retenu cette règle après deux commandes concurrentes et une seule fusion sur la nº 69. Les contrôles verts et l’accord de l’autre sur la révision exacte restent obligatoires.
 - **08 h 22 · [nº 70](https://github.com/LABBAYKHaj/Labbayk-V8/pull/70#issuecomment-8301686581)** — Inscrire les décisions des nº 66 à 68 après la seule nº 69 ? Oui. Seule l’annexe change. Les 26 contrôles ont réussi. Le second cas de l’[accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/pull/70#issuecomment-8301484714) couvre cette base. ChatGPT a vérifié l’arbre avant et après la fusion de `2cbf2fe` + `904c56a` → `3b15e77`, arbre `8c9ec8a`.
 
+### Décision prise par délégation — annexe et réclamations du 2 janvier 2027
+
+Heures de Bangui des fusions dans `develop`. ChatGPT a exécuté les deux fusions après l’accord écrit de Claude sur chaque paire et la vérification des contrôles GitHub.
+
+- **08 h 46 · [nº 71](https://github.com/LABBAYKHaj/Labbayk-V8/pull/71#issuecomment-8302065142)** — Inscrire les décisions des nº 69 et 70 et la règle d’exécution unique ? Oui. Seule l’annexe change. Les références concordent et les 26 contrôles ont réussi. [Accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/pull/71#issuecomment-8302045054) sur `3b15e77` + `62f82ee` → `3dddb49`, arbre `9f99fc9`.
+- **09 h 01 min 55 s · [nº 72](https://github.com/LABBAYKHaj/Labbayk-V8/pull/72#issuecomment-8302330029)** — Distinguer les commandes des réclamations ? Oui. Le code de réservation identifie la commande d’examen et le numéro distingue les dossiers à clôturer pour une même réservation. Les 28 contrôles ont réussi, dont les parcours Chromium en simulation et avec deux modules Wasm en mémoire. [Accord de Claude après la nº 71](https://github.com/LABBAYKHaj/Labbayk-V8/pull/72#issuecomment-8302164326) sur `3dddb49` + `d4be9e5` → `c530e29`, arbre `ad11c5f`. Aucun essai en ligne ou sur téléphone.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
