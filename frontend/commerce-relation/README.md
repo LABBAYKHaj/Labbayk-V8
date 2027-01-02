@@ -45,3 +45,9 @@ Le formulaire d’avis et celui de réponse relisent `review.commentMax` dans le
 Le parcours Chromium remplace en mémoire la fabrique d’acteurs du LAB. Il vérifie un plafond réduit puis une réponse perdue après enregistrement, la relecture et la reconnaissance explicite sans second envoi. Il ne valide ni un lecteur d’écran ni un téléphone physique.
 
 Dans le seul sélecteur de la simulation, Dossiers, Comptabilité et Logistique partagent avec le Commercial la vue des conclusions de l’agence. Ces profils ne remplacent jamais une vérification de `readRequests` par le registre. Le dossier du vendeur reste réservé au Chef de l’agence.
+
+### Chromium et modules Wasm sur données fictives
+
+Après le parcours de démonstration, `frontend/tests/parcours-45.py` rejoue les vues à quatre largeurs avec une vente neuve par contexte. Playwright remplace uniquement dans la copie interceptée la fabrique d’acteurs et les identifiants de la vente. Un processus Node reçoit les appels par entrée standard. Le navigateur est hors ligne, la liste des fichiers et des méthodes est fermée et aucune adresse d’écoute n’est créée.
+
+Le test perd la réponse après le premier dépôt enregistré, compte les envois, puis vérifie les deux lectures explicites du propriétaire, les quatre profils lecteurs et l’effacement de la conclusion après un refus. Il couvre aussi l’octroi, le retrait et la fermeture de la visite libre. Le registre contrôle les permissions dans les modules locaux. Le changement d’identité forcé pour le test de lecture seule ne mesure pas un délai de retrait en réseau. Ces tests ne changent ni le site d’essai ni son paquet.
