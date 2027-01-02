@@ -1,0 +1,126 @@
+:root {
+  color-scheme: light;
+  font: 100%/1.5 system-ui, sans-serif;
+  color: #173932;
+  background: #f7f7f0;
+  --green: #065749;
+  --deep: #0b4037;
+  --soft: #e3f2eb;
+  --line: #d6e2da;
+  --edge: #65877b;
+  --muted: #4f665f;
+  --gold: #80591f;
+  --serif: Georgia, "Times New Roman", serif;
+}
+*, *::before, *::after {box-sizing: border-box}
+* {min-width: 0}
+body, h1, h2, h3, p, ul, dl, dd, fieldset, blockquote {margin: 0}
+body {overflow-wrap: anywhere}
+.wrap {max-width: 62rem; margin: auto; padding-inline: clamp(.8rem, 3vw, 2rem)}
+.row, .stack, .head, .brand {display: flex; gap: .65rem; align-items: center; flex-wrap: wrap}
+.stack {align-items: stretch; flex-direction: column; flex-wrap: nowrap; gap: 1rem}
+.head, .apart {justify-content: space-between}
+.grid {display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start}
+header {background: var(--green); border-bottom: 3px solid #dbb977; color: #fff}
+.head {padding-block: .85rem}
+.brand {font: bold clamp(1.3rem, 4vw, 1.75rem) var(--serif); gap: .45rem; flex-wrap: nowrap}
+.head label {font-size: .8rem; color: #e2f5eb; font-weight: 550}
+.head select {width: 12rem; color: white; background: var(--deep); border-color: #94c3b8}
+.intro {padding-block: clamp(1.2rem, 3vw, 2.1rem) 1rem}
+.eyebrow {font-size: .75rem; font-weight: 700; letter-spacing: .085em; text-transform: uppercase; color: var(--gold)}
+h1, h2, h3 {font-family: var(--serif); line-height: 1.2; color: var(--deep)}
+h1 {font-size: clamp(1.85rem, 5vw, 2.5rem); margin-block: .35rem .25rem}
+h2 {font-size: clamp(1.35rem, 3vw, 1.65rem)}
+h3 {font-size: 1.25rem}
+footer, small, .muted {color: var(--muted); font-size: .91rem}
+footer {margin-top: 1.75rem; padding: 1.3rem 0 2rem; text-align: center; border-top: 1px solid var(--line)}
+nav {margin-bottom: 1.25rem}
+nav.row, .tabs.row {gap: .45rem}
+.tabs button {background: transparent; border-color: transparent}
+.tabs .active {background: var(--soft); border-color: #7aa99a; color: var(--deep)}
+.pager {justify-content: center; font-variant-numeric: tabular-nums}
+.card, .scores {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: white;
+  padding: clamp(.9rem, 2.5vw, 1.5rem);
+  box-shadow: 0 2px 4px #17393206;
+}
+.card.stack {gap: .8rem}
+.badge {align-self: flex-start; padding: .2rem .75rem; border-radius: 1rem; background: var(--soft); color: var(--green); font-size: .86rem; font-weight: 650}
+.row .badge {align-self: center}
+dl {display: grid; grid-template-columns: auto 1fr; gap: .55rem 1rem; border-top: 1px solid var(--line); padding-top: .8rem}
+dt {color: var(--muted)}
+dd {text-align: end; font-weight: 650}
+ul {padding-left: 1.2rem}
+li + li {margin-top: .5rem}
+.card .grid {grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr))}
+.grid > label {align-self: end}
+.metrics {grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch}
+.metrics strong, .scores strong {font: bold 2rem/1.35 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--green)}
+.metrics p {color: var(--muted); margin-top: .2rem}
+.scores {display: grid; grid-template-columns: repeat(2, 1fr); text-align: center; color: #fff; background: var(--deep); border: none}
+.scores > div {padding: .25rem}
+.scores > div + div {border-left: 1px solid #ffffff42}
+.scores strong {color: #fff; font-size: clamp(1.75rem, 4vw, 2.4rem)}
+.scores small, .scores p {color: #e2f5eb}
+.scores .eyebrow {color: #f7d693}
+.stars {color: #966313; font-size: 1.25rem; line-height: 1.2; letter-spacing: .06em; white-space: nowrap}
+.message, blockquote p {white-space: pre-wrap}
+blockquote {background: #f3f7f3; border-left: 3px solid #659c8a; padding: .8rem 1rem; border-radius: 0 .6rem .6rem 0}
+blockquote p {margin-block: .3rem}
+details {border-top: 1px solid var(--line)}
+summary {cursor: pointer; font-weight: 650; color: var(--green); padding-block: .75rem; min-height: 44px}
+details[open] > form {margin-block: .25rem .75rem}
+button, select, textarea, input {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: .65rem;
+  background: white;
+  padding: .6rem .85rem;
+  min-height: 44px;
+  max-width: 100%;
+}
+button {font-weight: 650; line-height: 1.3; color: var(--green); cursor: pointer}
+button.primary, nav button[aria-current=page] {background: var(--green); color: white; border-color: var(--green)}
+button.danger {color: #912b1e; border-color: #b87569}
+button:disabled, input:disabled, select:disabled, textarea:disabled {opacity: .68; cursor: not-allowed}
+form.stack {gap: .9rem}
+label, legend {display: block; font-weight: 600}
+select, textarea, input:not([type=radio]) {display: block; width: 100%; margin-top: .3rem; font-weight: 400; font-size: 1rem}
+textarea {resize: vertical; min-height: 5rem}
+fieldset, legend {padding: 0; border: none}
+.rating {display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(.25rem, 1vw, .55rem); max-width: 26rem; margin-top: .45rem}
+.rating label {position: relative; cursor: pointer}
+.rating input {position: absolute; padding: 0; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer}
+.rating span {display: grid; place-items: center; min-height: 46px; border: 1px solid #a37e42; background: #fffbf0; border-radius: .65rem; color: var(--gold)}
+.rating input:checked + span {background: var(--deep); border-color: var(--deep); color: #ffe0a0; font-weight: 750}
+:focus-visible, .rating input:focus-visible + span {outline: 3px solid #a56c13; outline-offset: 3px}
+.head :focus-visible {outline-color: #ffe0a0}
+main:focus {outline: none}
+main[aria-busy=true] {opacity: .7}
+#message {background: var(--soft); color: var(--deep); border-left: 4px solid var(--green); border-radius: .55rem; margin-bottom: 1rem; padding: .75rem 1rem}
+#message.error {color: #84291b; background: #fff0e8; border-color: #ac493b}
+@media (hover: hover) {
+  button:enabled:hover {background: var(--soft); border-color: var(--green)}
+  button.primary:enabled:hover, nav button[aria-current=page]:enabled:hover {background: var(--deep)}
+  button.danger:enabled:hover {background: #fff0e8; border-color: #912b1e}
+  .rating label:hover span {border-color: var(--gold)}
+  summary:hover {text-decoration: underline}
+}
+@media (min-width: 40rem) {
+  .stack > button {align-self: flex-start}
+  .card > form > button, details > form > button {min-width: 11rem}
+}
+@media (max-width: 37rem) {
+  .head label {max-width: 52%}
+  .brand svg {width: 1.5rem}
+  .head select {padding-inline: .45rem}
+  .metrics {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem}
+  nav button, .tabs button {flex: 1 1 7rem; padding-inline: .45rem; font-size: .92rem}
+  .scores .eyebrow {letter-spacing: .03em}
+}
+@media (forced-colors: active) {
+  .rating input:checked + span, button[aria-current=page], .tabs .active {outline: 2px solid Highlight; outline-offset: -4px}
+}

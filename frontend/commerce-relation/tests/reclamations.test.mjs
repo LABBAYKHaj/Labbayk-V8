@@ -1,0 +1,171 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {reclamations} from '../reclamations.js';
+import {createDemo} from '../demo.js';
+import {date,esc,money,page,transport} from '../contrat.js';
+
+function screen(role, actor) {
+  const invoke = transport(actor, role, () => true);
+  const calls = [], actions = new Map();
+  const ui = {
+    role, reservation:1n, seller:{agency:1n}, esc, date, money,
+    action(label, fn) {
+      if (!actions.has(label)) actions.set(label, fn);
+      return '<button>' + esc(label) + '</button>';
+    },
+    form:(label, fields, fn) => fields + ui.action(label, fn),
+    call:(name,...args) => { calls.push([name,...args]); return invoke(false,name,...args); },
+    page:(...args) => page(ui,...args),
+    async write(name,...args) {
+      calls.push([name,...args]);
+      await invoke(true,name,...args);
+      return ui.go({});
+    },
+    async go(params = {}) {
+      ui.params = params;
+      actions.clear();
+      return reclamations(ui);
+    }
+  };
+  return {
+    show:ui.go, calls, params:() => ui.params,
+    click(label, data = {}) {
+      assert.ok(actions.has(label), 'Action absente ' + label);
+      return actions.get(label)(new Map(Object.entries(data)));
+    }
+  };
+}
+
+test('Réclamation du pèlerin, lecture explicite, clôture et conclusions selon le profil', async () => {
+  const demo = createDemo();
+  const mine = screen('pilgrim',demo('pilgrim'));
+  const seller = screen('seller',demo('seller'));
+  const owner = screen('admin',demo('admin'));
+  const open = 'Envoyer la réclamation';
+  assert.match(await mine.show(), /Votre réclamation/);
+  await assert.rejects(mine.click(open,{text:'  '}), /Saisissez/);
+  const sent = await mine.click(open,{text:'  <mon-texte> '});
+  assert.match(sent, /&lt;mon-texte&gt;/);
+  assert.doesNotMatch(sent, /Envoyer la réclamation|<mon-texte>/);
+  assert.deepEqual(mine.calls.filter(([name]) => name === 'openClaim'), [['openClaim',1n,1n,'<mon-texte>']]);
+  const rows = await owner.show();
+  assert.doesNotMatch(rows, /mon-texte|Consulter les versements/);
+  assert.deepEqual(owner.calls, [['claims',0n,8n]]);
+  const detail = await owner.click('Examiner la réclamation');
+  assert.match(detail,/&lt;mon-texte&gt;/);
+  assert.equal(owner.calls.length,2);
+  assert.deepEqual(owner.calls.at(-1), ['claimReservation',1n]);
+  const ledger = await owner.click('Consulter les versements');
+  assert.match(ledger, /RECU-1/);
+  assert.doesNotMatch(ledger, /Consulter les versements/);
+  assert.deepEqual(owner.calls.at(-1), ['claimLedger',1n]);
+  const result = await owner.click('Clôturer la réclamation',{conclusion:'<décision>'});
+  assert.doesNotMatch(result,/RECU-1|mon-texte/);
+  assert.deepEqual(owner.calls.slice(3), [['closeClaim',1n,2n,'<décision>'],['claims',0n,8n]]);
+  await seller.show();
+  for (const html of [await owner.click('Clôturés'),await seller.click('Réclamations des pèlerins')]) {
+    assert.match(html,/&lt;décision&gt;/);
+    assert.doesNotMatch(html,/Votre demande|mon-texte|<décision>|RECU-1|Consulter les versements/);
+  }
+  const history = await mine.show();
+  assert.match(history,/Votre demande/);
+  assert.match(history,/&lt;mon-texte&gt;/);
+  assert.match(history,/&lt;décision&gt;/);
+  assert.match(history,/Envoi possible jusqu’au/);
+  assert.match(history,/Nouvelle réclamation/);
+});
+
+test('Après clôture, un champ texte inattendu reste invisible à l’agence et au propriétaire', async () => {
+  const demo = createDemo();
+  await demo('pilgrim').openClaim(1n,1n,'Message du pèlerin');
+  await demo('admin').closeClaim(1n,2n,'Décision commune');
+  for (const [role,method,tab] of [
+    ['seller','sellerClosedClaims','Réclamations des pèlerins'],
+    ['admin','closedClaims','Clôturés']
+  ]) {
+    const actor = demo(role);
+    const load = actor[method];
+    actor[method] = async (...args) => {
+      const {ok} = await load(...args);
+      return {ok:{...ok,items:ok.items.map(row=>({...row,text:'Champ privé inattendu'}))}};
+    };
+    const view = screen(role,actor);
+    await view.show();
+    const html = await view.click(tab);
+    assert.match(html,/Décision commune/);
+    assert.doesNotMatch(html,/Votre demande|Champ privé inattendu|Message du pèlerin/);
+  }
+});
+
+test('Dossier de l’agence, une date pour le pèlerin avant comme après la clôture', async () => {
+  const demo = createDemo({now:() => Date.UTC(2027,0,2)});
+  const mine = screen('pilgrim',demo('pilgrim'));
+  const seller = screen('seller',demo('seller'));
+  const owner = screen('admin',demo('admin'));
+  await seller.show();
+  const save = 'Ouvrir un dossier';
+  const html = await seller.click(save, {text:'<interne>'});
+  assert.match(html,/&lt;interne&gt;/);
+  assert.match(seller.calls.find(([name]) => name === 'openSellerCase')[2], /^[a-f0-9-]{36}$/);
+  const before = await mine.show();
+  assert.equal(before.match(/Dépôt le/g).length,2);
+  assert.doesNotMatch(before,/interne|rectifier|Rectification/);
+  await owner.show();
+  const cases = await owner.click('Agences');
+  assert.match(cases,/&lt;interne&gt;/);
+  assert.doesNotMatch(cases,/Consulter les versements|Examiner la réclamation/);
+  await owner.click('Clôturer le dossier',{conclusion:'<réponse privée>'});
+  assert.deepEqual(owner.calls.find(([name]) => name === 'closeSellerCase'),['closeSellerCase',3n,1n,'<réponse privée>']);
+  assert.equal(await mine.show(),before);
+  assert.match(await seller.show(), /&lt;réponse privée&gt;/);
+  await owner.click('Agences');
+  assert.match(await owner.click('Clôturés'), /&lt;réponse privée&gt;/);
+  assert.ok(!owner.calls.some(([name]) => ['claimLedger','claimReservation'].includes(name)));
+});
+
+test('Délai expiré entre affichage et écriture, relecture du droit sans renvoi', async () => {
+  let now = Date.UTC(2027,0,2);
+  const demo = createDemo({now:() => now});
+  const mine = screen('pilgrim',demo('pilgrim'));
+  await mine.show();
+  const submit = 'Envoyer la réclamation';
+  await mine.click(submit, {text:'Première demande'});
+  await demo('admin').closeClaim(1n,2n,'Décision');
+  await mine.show();
+  now += 31*86400000;
+  const html = await mine.click(submit,{text:'Nouvelle demande'});
+  assert.match(html,/Délai dépassé/);
+  assert.doesNotMatch(html,/Envoyer la réclamation/);
+  assert.equal(mine.calls.filter(([name]) => name === 'openClaim').length,2);
+  assert.deepEqual(mine.calls[mine.calls.findLastIndex(([name]) => name === 'openClaim')+1],['claimRight',1n]);
+});
+
+test('Une version périmée ou une lecture refusée ne déclenche pas de nouvelle écriture', async () => {
+  for (const code of ['stale','forbidden']) {
+    const actor = createDemo()('pilgrim');
+    actor.openClaim = async () => ({err:{[code]:null}});
+    const mine = screen('pilgrim',actor);
+    await mine.show();
+    await assert.rejects(mine.click('Envoyer la réclamation',{text:'Demande'}), {code});
+    assert.equal(mine.calls.filter(([name]) => name === 'openClaim').length,1);
+  }
+});
+
+test('Pas de consultation hors rôle ni de mélange de réservations', async () => {
+  const demo = createDemo();
+  const visitor = screen('public',demo('public'));
+  await assert.rejects(visitor.show(), /connexion/);
+  assert.deepEqual(visitor.calls,[]);
+  const actor = demo('admin');
+  const owner = screen('admin',actor);
+  const read = actor.claimReservation;
+  await owner.show();
+  actor.claimReservation = async id => ({ok:{...(await read(id)).ok,id:44n}});
+  await assert.rejects(owner.click('Examiner la réclamation'),/dossier a changé/);
+  actor.claimReservation = read;
+  await owner.show();
+  await owner.click('Examiner la réclamation');
+  actor.claimLedger = async id => ({ok:{reservation:id,payments:[{reservation:99n}]}});
+  await assert.rejects(owner.click('Consulter les versements'),/dossier a changé/);
+  assert.ok(!owner.params().ledger);
+});

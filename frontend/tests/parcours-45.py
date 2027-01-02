@@ -2,6 +2,7 @@
 import os,subprocess,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from parcours_relation import parcours_relation
 here=Path(__file__).resolve().parent
 cmd=['node',str(here/'parcours-45.cjs')]
 html=subprocess.check_output(cmd+['--html'])
@@ -148,4 +149,5 @@ with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None,headless=True,args=['--no-sandbox','--disable-gpu','--disable-background-networking','--disable-dev-shm-usage'])
     print('Chromium',b.version,flush=True)
     for wh in ((390,844),(320,690),(820,1080),(1366,870)):scenario(b,*wh)
+    parcours_relation(b)
     b.close()
