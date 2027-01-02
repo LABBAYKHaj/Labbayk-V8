@@ -385,6 +385,15 @@ Le 2 janvier 2027, heures de fusion à Bangui. Les décisions suivantes portent 
 - **02 h 59 · [nº 56](https://github.com/LABBAYKHaj/Labbayk-V8/pull/56#issuecomment-8296277884)** — Faire entrer la vérification des paquets et la répétition des lots 1 et 2 dans chaque suite complète ? Oui. La base avait avancé avec la nº 57 : l’accord de Claude porte sur la nouvelle paire, arbre intégré `c373704` refait et essayé en local (18 sur 18). 20 contrôles réussis sur la tête. Fusion `c9e89d7`. Le nº 19 reste soumis à ses propres contrôles.
 - **03 h 39 · [nº 58](https://github.com/LABBAYKHaj/Labbayk-V8/pull/58#issuecomment-8296997847)** — Service du lot 3b, deux points techniques, sans fusion. Masquer un avis sans version lue (`expected = 0`, masquage seulement) ? Oui : le propriétaire ne peut pas lire la version d’un avis jamais signalé. Note sans commentaire ? Oui. Proposition de Claude, accord écrit de ChatGPT.
 
+### Décision prise par délégation — intégrations du 2 janvier 2027
+
+Heures de fusion à Bangui. Les quatre demandes avaient chacune 22 contrôles réussis sur leur tête. Ces décisions portent uniquement sur `develop`.
+
+- **04 h 13 · [nº 59](https://github.com/LABBAYKHaj/Labbayk-V8/pull/59#issuecomment-8297581169)** — Intégrer la simulation des avis, des dossiers et de l’agrément ? Oui. Claude a vérifié les signatures des appels et les parcours aux quatre largeurs. Ses quatre remarques mineures ont été reprises dans la nº 61. Fusion `651ff82`.
+- **04 h 56 · [nº 60](https://github.com/LABBAYKHaj/Labbayk-V8/pull/60#issuecomment-8298208090)** — Intégrer le générateur hors ligne des lots 1 et 2 ? Oui. Claude a retrouvé les huit empreintes du contrôle GitHub. Cet accord ne valide aucune installation. Deux textes du banc local restent à corriger dans la copie avant toute mise en ligne. Fusion `5230c10`.
+- **04 h 59 · [nº 61](https://github.com/LABBAYKHaj/Labbayk-V8/pull/61#issuecomment-8298248789)** — Intégrer les corrections de la reprise d’un dossier ? Oui. La reconnaissance explicite en simulation libère la clé sans envoi. Claude a vérifié 147 essais sur l’arbre combiné `f1e6a8e` de la nouvelle base et détecté douze fautes en copie. Fusion `3925e39`. Le parcours après réponse incertaine reste à éprouver au raccordement.
+- **05 h 42 · [nº 58](https://github.com/LABBAYKHaj/Labbayk-V8/pull/58#issuecomment-8299055975)** — Intégrer le service 3b ? Oui. ChatGPT a levé les réserves de visibilité et de pagination après lecture du code et des résultats V-25c, H-9b et K-5b. Claude a consigné le rejeu local des 85 fautes sur `804d8aa`. Le service, les essais, les contrats et `package.json` sont identiques à ceux de la tête `cc2ca4c`. Ces 85 fautes ne sont pas exécutées par le workflow de cette tête. Fusion `984ef05`, arbre `d4daa17`.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
