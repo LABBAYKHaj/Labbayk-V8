@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; img-src data:">
+<title>Labbayk · Après la vente</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap head">
+  <span class="brand"><svg width="32" height="38" viewBox="0 0 32 38" aria-hidden="true"><path d="M3 35V17Q3 9 16 2Q29 9 29 17V35M9 35V19Q9 14 16 10Q23 14 23 19V35M0 35H32" stroke="currentColor" stroke-width="2" fill="none"/><path d="m16 19 3 5-3 5-3-5z" fill="#edcc85"/></svg>Labbayk</span>
+  <label>Profil d’essai<select id="role">
+    <option value="pilgrim">Pèlerin</option><option value="seller">Chef d’agence</option>
+    <option value="admin">Propriétaire</option><option value="public">Visiteur</option>
+  </select></label>
+</div></header>
+<div class="wrap">
+  <div class="intro"><p class="eyebrow">Essai local · Données fictives</p><h1></h1><p id="context" class="muted"></p></div>
+  <nav class="row" aria-label="Mon espace"></nav>
+  <p role="status" id="message" hidden></p>
+  <main id="result" class="stack" tabindex="-1"></main>
+  <footer>Simulation sans envoi en ligne. Utilisez uniquement des données fictives.<br>Rechargez la page pour réinitialiser l’essai.</footer>
+</div>
+</body>
+</html>
