@@ -1,8 +1,9 @@
 import {borne} from './contrat.js';
 const text=(fd,k)=>String(fd.get(k)??'').trim();
-function motif(ui,title,button,callback){
-  return '<details><summary>'+title+'</summary>'+ui.form(button,
-    '<label>Motif<textarea name="reason" rows="2" required></textarea></label>',fd=>{
+function motif(ui,title,button,ref,callback){
+  const repere=' · avis '+ref;
+  return '<details><summary>'+ui.esc(title)+'</summary>'+ui.form(button+repere,
+    '<label>Motif'+ui.esc(repere)+'<textarea name="reason" rows="2" required></textarea></label>',fd=>{
       const reason=text(fd,'reason');
       if(!reason)throw Error('Saisissez le motif.');
       return callback(borne(reason,300,'le motif'));
@@ -40,17 +41,20 @@ export async function publics(ui){
     ui.page('publicReviews',filter)]);
   if(p.items.some(r=>!same(seller,r.seller)||(!agency&&r.offer!==offer)||r.hidden||
     'reservation' in r||'account' in r))throw Error('Liste des avis incohérente.');
+  let position=params.offset??0n;
   return '<section class="scores">'+score('Note de l’offre',or)+score('Note de l’agence',sr)+'</section>'+
     '<div class="tabs row">'+action('Cette offre',()=>go({}),agency?'':'active')+
     action('Toute l’agence',()=>go({filter:'agency'}),agency?'active':'')+'</div>'+
     liste(p,r=>{
       const card=contenu(ui,r);
       if(ui.role==='public')return card;
+      position+=1n;
+      const rang=position+' sur '+p.total;
       if(ui.role==='admin')return card +
         '<p>Le retrait de sûreté masque la dernière version de cet avis, même modifiée depuis votre lecture.</p>'+
-        motif(ui,'Retrait de sûreté','Confirmer le retrait de sûreté',
+        motif(ui,'Retrait de sûreté · avis '+rang,'Confirmer le retrait de sûreté',rang,
           reason=>ui.write('setReviewHidden',r.id,0n,true,reason));
-      return card+motif(ui,'Signaler cet avis','Envoyer le signalement',
+      return card+motif(ui,'Signaler cet avis ('+rang+')','Envoyer le signalement',rang,
         reason=>ui.write('reportReview',r.id,reason));
     });
 }
@@ -117,6 +121,7 @@ export async function moderation(ui){
       (r.reports?contenu(ui,r):'<p>Contenu non affiché</p>')+
       (r.reports && r.lastReason.length?'<p>Dernier signalement · '+esc(r.lastReason[0])+'</p>':'')+
       (hidden?'<p>Masqué '+(r.hiddenAt.length?'le '+esc(ui.date(r.hiddenAt[0])):'')+' · '+esc(r.hiddenReason[0])+'</p>':'')+
-      motif(ui,hidden?'Rétablir cet avis':'Masquer cet avis',hidden?'Confirmer le rétablissement':'Confirmer le masquage',
+      motif(ui,(hidden?'Rétablir cet avis nº ':'Masquer cet avis nº ')+r.review,
+        hidden?'Confirmer le rétablissement':'Confirmer le masquage','nº '+r.review,
         reason=>ui.write('setReviewHidden',r.review,r.version,!hidden,reason)));
 }

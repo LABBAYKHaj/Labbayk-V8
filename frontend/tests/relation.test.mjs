@@ -94,12 +94,12 @@ test('Un signalement, deux listes de modération, notes retirées sous le seuil 
   const admin = screen('admin',demo('admin'));
   const visitor = screen('public',demo('public'));
   assert.match(await p.show(publics),/3 avis/);
-  await p.click('Envoyer le signalement',{reason:'<motif>'});
+  await p.click('Envoyer le signalement · avis 1 sur 3',{reason:'<motif>'});
   assert.deepEqual(p.writes[0],['reportReview',1n,'<motif>']);
   const visible = await admin.show(moderation);
   assert.match(visible,/&lt;motif&gt;/);
   assert.doesNotMatch(visible,/Rétablir cet avis/);
-  await admin.click('Confirmer le masquage',{reason:'À vérifier'});
+  await admin.click('Confirmer le masquage · avis nº 1',{reason:'À vérifier'});
   assert.deepEqual(admin.writes[0],['setReviewHidden',1n,1n,true,'À vérifier']);
   const reduced = await visitor.show(publics);
   assert.equal(reduced.match(/Note non publiée/g).length,2);
@@ -107,9 +107,53 @@ test('Un signalement, deux listes de modération, notes retirées sous le seuil 
   const hidden = await admin.show(moderation,{hidden:true});
   assert.match(hidden,/À vérifier/);
   assert.doesNotMatch(hidden,/Masquer cet avis/);
-  await admin.click('Confirmer le rétablissement',{reason:'Vérifié'});
+  await admin.click('Confirmer le rétablissement · avis nº 1',{reason:'Vérifié'});
   assert.deepEqual(admin.writes[1],['setReviewHidden',1n,2n,false,'Vérifié']);
   assert.match(await visitor.show(publics),/3 avis/);
+});
+
+test('Deux avis signalés, choix du second puis rétablissement par numéro et version', async () => {
+  const demo = createDemo();
+  const p = screen('pilgrim',demo('pilgrim'));
+  const admin = screen('admin',demo('admin'));
+  const html = await p.show(publics);
+  for (let n=1;n<=3;n++) {
+    const repere = ' · avis '+n+' sur 3';
+    assert.ok(html.includes('<summary>Signaler cet avis ('+n+' sur 3)</summary>'));
+    assert.ok(html.includes('<label>Motif'+repere+'<textarea'));
+    assert.ok(html.includes('<button>Envoyer le signalement'+repere+'</button>'));
+  }
+  await p.click('Envoyer le signalement · avis 3 sur 3',{reason:'Contrôle'});
+  assert.deepEqual(p.writes,[['reportReview',3n,'Contrôle']]);
+  const rows = await admin.show(moderation);
+  for (const id of [2,3]) {
+    assert.ok(rows.includes('Masquer cet avis nº '+id+'</summary>'));
+    assert.ok(rows.includes('Motif · avis nº '+id+'<textarea'));
+  }
+  await admin.click('Confirmer le masquage · avis nº 3',{reason:'Vérifier'});
+  await admin.show(moderation,{hidden:true});
+  await admin.click('Confirmer le rétablissement · avis nº 4',{reason:'Contrôlé'});
+  assert.deepEqual(admin.writes,[
+    ['setReviewHidden',3n,1n,true,'Vérifier'],
+    ['setReviewHidden',4n,1n,false,'Contrôlé']
+  ]);
+});
+
+test('Retrait de sûreté, rang de la page courante et identifiant de la ligne restent distincts', async () => {
+  const demo = createDemo(), actor = demo('admin');
+  const read = actor.publicReviews;
+  actor.publicReviews = async filter => {
+    const {ok:{items}} = await read(filter,0n,8n);
+    return {ok:{items:[items[2],items[0]],total:10n,anchor:6n}};
+  };
+  const admin = screen('admin',actor);
+  const rows = await admin.show(publics,{offset:8n,total:10n,anchor:6n,filter:'agency'});
+  assert.match(rows,/Retrait de sûreté · avis 9 sur 10/);
+  assert.match(rows,/Motif · avis 10 sur 10/);
+  assert.doesNotMatch(rows,/avis nº |réservation nº /i);
+  await admin.click('Confirmer le retrait de sûreté · avis 10 sur 10',{reason:'Relire'});
+  assert.deepEqual(admin.writes,[['setReviewHidden',1n,0n,true,'Relire']]);
+  assert.doesNotMatch(await screen('public',demo('public')).show(publics),/<summary>|<textarea/);
 });
 
 test('Avis masqué sans signalement, seules les métadonnées servent au rétablissement', async () => {
@@ -226,7 +270,7 @@ test('Note seule, prénom en signes Unicode et motif borné avant tout envoi', a
   assert.equal(p.writes.length,1);
   assert.equal(p.writes[0][3].comment,'');
   await p.show(publics);
-  await assert.rejects(p.click('Envoyer le signalement',{reason:'a'.repeat(301)}),/300/);
+  await assert.rejects(p.click('Envoyer le signalement · avis 1 sur 4',{reason:'a'.repeat(301)}),/300/);
   assert.equal(p.writes.length,1);
 });
 
@@ -244,13 +288,13 @@ test('Retrait de sûreté explicite, sans repli depuis une version périmée ni 
   assert.match(await admin.show(publics), /dernière version/);
   await demo('seller').replyReview(1n,1n,'Réponse après lecture');
   assert.ok((await a.setReviewHidden(1n,1n,true,'Vérifier')).err.stale === null);
-  await admin.click('Confirmer le retrait de sûreté',{reason:'Vérifier'});
+  await admin.click('Confirmer le retrait de sûreté · avis 1 sur 3',{reason:'Vérifier'});
   assert.deepEqual(admin.writes,[['setReviewHidden',1n,0n,true,'Vérifier']]);
   assert.deepEqual((await a.setReviewHidden(1n,0n,true,'Bis')).err,{conflict:null});
   assert.deepEqual((await a.setReviewHidden(1n,0n,false,'Bis')).err,{stale:null});
   const hidden = await admin.show(moderation,{hidden:true});
   assert.doesNotMatch(hidden,/Amina|Réponse après lecture/);
-  await admin.click('Confirmer le rétablissement',{reason:'Vérifié'});
+  await admin.click('Confirmer le rétablissement · avis nº 1',{reason:'Vérifié'});
   assert.equal(admin.writes[1][2],3n);
 });
 
