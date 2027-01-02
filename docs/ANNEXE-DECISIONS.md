@@ -428,6 +428,13 @@ Heures de Bangui des fusions dans `develop`. ChatGPT a exécuté les deux fusion
 - **08 h 46 · [nº 71](https://github.com/LABBAYKHaj/Labbayk-V8/pull/71#issuecomment-8302065142)** — Inscrire les décisions des nº 69 et 70 et la règle d’exécution unique ? Oui. Seule l’annexe change. Les références concordent et les 26 contrôles ont réussi. [Accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/pull/71#issuecomment-8302045054) sur `3b15e77` + `62f82ee` → `3dddb49`, arbre `9f99fc9`.
 - **09 h 01 min 55 s · [nº 72](https://github.com/LABBAYKHaj/Labbayk-V8/pull/72#issuecomment-8302330029)** — Distinguer les commandes des réclamations ? Oui. Le code de réservation identifie la commande d’examen et le numéro distingue les dossiers à clôturer pour une même réservation. Les 28 contrôles ont réussi, dont les parcours Chromium en simulation et avec deux modules Wasm en mémoire. [Accord de Claude après la nº 71](https://github.com/LABBAYKHaj/Labbayk-V8/pull/72#issuecomment-8302164326) sur `3dddb49` + `d4be9e5` → `c530e29`, arbre `ad11c5f`. Aucun essai en ligne ou sur téléphone.
 
+### Décision prise par délégation — réponses aux avis et annexe du 2 janvier 2027
+
+Heures de Bangui des fusions dans `develop`. ChatGPT a exécuté chaque fusion après l’accord de Claude et les contrôles GitHub.
+
+- **09 h 23 min 30 s · [nº 73](https://github.com/LABBAYKHaj/Labbayk-V8/pull/73#issuecomment-8302671489)** — Distinguer les champs et boutons de réponse de l’agence et unifier « nº » ? Oui. Le rang situe l’avis dans la liste affichée sans ajouter d’identifiant au libellé. L’envoi conserve la cible et la version de la ligne. Les essais Node vérifient le ciblage et la pagination, Chromium les noms accessibles aux quatre largeurs. Le lecteur d’écran réel reste à vérifier. [Accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/pull/73#issuecomment-8302581908), 28 contrôles réussis, `c530e29` + `ad19a1b` → `21eef68`, arbre `4906360`.
+- **09 h 30 min 26 s · [nº 74](https://github.com/LABBAYKHaj/Labbayk-V8/pull/74#issuecomment-8302783111)** — Inscrire les décisions des nº 71 et 72 après la seule nº 73 ? Oui. Les sept lignes ajoutées à l’annexe concordent avec les deux fusions. Le second cas de l’[accord de Claude](https://github.com/LABBAYKHaj/Labbayk-V8/pull/74#issuecomment-8302582047) couvre la nouvelle base. 26 contrôles réussis, `21eef68` + `5da2096` → `ab811a6`, arbre `ce744ac`.
+
 ## Points encore ouverts, mineurs
 
 - Conservation des photos : 30 jours proposés, à confirmer.
